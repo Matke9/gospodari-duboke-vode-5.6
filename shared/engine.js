@@ -1,5 +1,5 @@
 // Pure rules engine. State is plain JSON; every change goes through act().
-import { GOODS, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, HOUSES, expansion, markRate, list } from './data.js';
+import { GOODS, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, HOUSES, SILLY, expansion, markRate, list } from './data.js';
 
 export class RuleError extends Error {}
 const need = (ok, msg) => { if (!ok) throw new RuleError(msg); };
@@ -28,7 +28,7 @@ export function newGame(names, opts, seed) {
   S.first = rnd(S, names.length); S.nextFirst = S.first; S.turn = S.first;
   S.comDeck = shuffle(S, ids(S, COMMISSIONS).filter(i => !COMMISSIONS[i].summons)); S.comRow = S.comDeck.splice(0, ROWS.com);
   S.siteDeck = shuffle(S, ids(S, SITES)); S.siteRow = S.siteDeck.splice(0, ROWS.site);
-  S.schemeDeck = shuffle(S, ids(S, SCHEMES)); S.schemeDiscard = [];
+  S.schemeDeck = shuffle(S, ids(S, SCHEMES).filter(i => !(opts.serious && SILLY.includes(SCHEMES[i].name)))); S.schemeDiscard = [];
   const patrons = shuffle(S, Object.keys(PATRONS));
   S.players = names.map((name, i) => ({
     name, house: HOUSES[i], res: { dockhand: 0, smuggler: 0, navigator: 0, scholar: 0, gold: 4 + (i - S.first + names.length) % names.length, renown: 0 },
@@ -164,7 +164,7 @@ function run(S) {
     if (S.pending || S.step === 'over') return;
     if (S.step === 'setup') { S.step = 'place'; continue; }
     if (S.step === 'place') {
-      if (S.players[S.turn].crew > 0 && canPlace(S, S.turn)) return;
+      if (S.players[S.turn].crew > 0 && canPlace(S, S.turn)) { S.turnNo = (S.turnNo || 0) + 1; return; } // exactly once per turn
       if (S.players[S.turn].crew > 0) { log(S, S.turn, `has nowhere to send ${S.players[S.turn].crew > 1 ? 'the remaining crews' : 'a crew'}`); S.players[S.turn].crew = 0; }
     }
     // the turn is finished: find the next player with crew left
@@ -302,6 +302,16 @@ export function moves(S, rand = Math.random) {
   }[q.type]();
   if (q.optional) out.push({ skip: true });
   return out;
+}
+
+// Plays out the current turn for somebody who ran out of time, avoiding commitments where it can.
+export function timeout(S, rand = Math.random) {
+  const no = S.turnNo, pi = actor(S); let T = structuredClone(S); log(T, pi, 'ran out of time');
+  for (let i = 0; i < 100 && T.turnNo === no && actor(T) !== null; i++) {
+    const all = moves(T, rand), calm = all.filter(m => m.skip || (!T.pending && !spotInfo(T, m.spot).ops.some(o => ['play', 'build', 'mark', 'pay', 'payAny'].includes(o[0]))));
+    const from = calm.length ? calm : all; T = act(T, actor(T), from[Math.floor(rand() * from.length)]);
+  }
+  return T;
 }
 
 // What player pi is allowed to see. pi = null for a spectator.

@@ -3,7 +3,8 @@
 export const GOODS = ['dockhand', 'smuggler', 'navigator', 'scholar']; // the four adventurer types
 export const COMMON = ['dockhand', 'smuggler'], SCARCE = ['navigator', 'scholar'];
 export const TRADES = { works: 'Works', salvage: 'Salvage', trade: 'Trade', lore: 'Lore', shadow: 'Shadow' };
-export const HOUSES = ['Heron', 'Otter', 'Pike', 'Cormorant', 'Eel', 'Crab'];
+export const HOUSES = ['Heron', 'Otter', 'Pike', 'Cormorant', 'Eel', 'Crab', 'Swan', 'Newt']; // one per piece a player can pick
+export const TIMERS = [0, 30, 60, 90, 120, 180]; // seconds per turn, 0 is off
 export const ROWS = { com: 4, site: 3 }; // commissions and sites on display
 export const MODULES = {
   vaults: { name: 'The Drowned Vaults', text: 'A separate board where visits leave adventurers or gold on other locations for whoever goes there next, and larger commissions.' },
@@ -179,6 +180,8 @@ s('Notary of Last Resort', 6, [['giveMark'], ['any', 1]], { gold: 2 }, 'market')
 
 // ---------- Schemes (one copy of each). Every one changes the game state ----------
 export const SCHEMES = {};
+// Luck and chaos: serious mode leaves these out.
+export const SILLY = ['Seagull Incident', 'Pass to the Left', 'Mystery Crate', 'Duel at an Inconvenient Hour'];
 const k = (name, ops, mod = null) => { SCHEMES[(mod ? mod[0] : 'b') + Object.keys(SCHEMES).length] = { name, ops, mod }; };
 k('Skeleton Crew', [['crew']]);
 k('Friends at the Sawmill', [g({ dockhand: 3 })]);

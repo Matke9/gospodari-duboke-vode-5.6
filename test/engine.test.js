@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, act, moves, actor, view, RuleError, whyNot, scorePlayer, siteRenown, CREW } from '../shared/engine.js';
-import { COMMISSIONS, SITES, SCHEMES, PATRONS, SPOTS, PLOTS, describe, describePerk, describePatron, markRate } from '../shared/data.js';
+import { newGame, act, moves, actor, view, RuleError, whyNot, scorePlayer, siteRenown, CREW, timeout } from '../shared/engine.js';
+import { COMMISSIONS, SITES, SCHEMES, PATRONS, SPOTS, PLOTS, describe, describePerk, describePatron, markRate, SILLY } from '../shared/data.js';
 
 const rng = s => () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
 const scheme = name => 'b' + Object.values(SCHEMES).findIndex(x => x.name === name);
@@ -128,4 +128,16 @@ test('all content can be described and no locations overlap', () => {
   for (const p of Object.values(PATRONS)) assert.doesNotMatch(describePatron(p), /undefined/);
   const all = [...Object.entries(SPOTS), ...Object.entries(PLOTS)];
   for (const [i, a] of all) for (const [j, b] of all) if (i < j) assert.ok(Math.abs(a.x - b.x) >= 208 || Math.abs(a.y - b.y) >= 116, i + ' overlaps ' + j);
+});
+test('serious mode leaves out the luck and chaos schemes', () => {
+  const names = o => { const S = newGame(['A', 'B'], o, 3); return [...S.schemeDeck, ...S.players.flatMap(p => p.hand)].map(i => SCHEMES[i].name); };
+  assert.ok(SILLY.every(n => names({}).includes(n))); assert.ok(!SILLY.some(n => names({ serious: true }).includes(n)));
+});
+test('running out of time finishes exactly one turn, legally, at any point', () => {
+  for (let s = 1; s <= 15; s++) {
+    let r = s; const rand = () => (r = r * 16807 % 2147483647) / 2147483647; let S = newGame(['A', 'B', 'C'], { vaults: true, market: true }, s), n = 0;
+    while (actor(S) !== null) { const no = S.turnNo; if (rand() < .4) { const ms = moves(S, rand); S = act(S, actor(S), ms[Math.floor(rand() * ms.length)]); if (S.turnNo !== no) continue; }
+      if (actor(S) === null) break; S = timeout(S, rand); assert.ok(actor(S) === null || S.turnNo === no + 1); assert.ok(++n < 500); }
+    assert.equal(S.round, 8);
+  }
 });
