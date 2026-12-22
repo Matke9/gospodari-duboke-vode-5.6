@@ -2,10 +2,11 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, moves, actor, view, RuleError, whyNot, scorePlayer, siteRenown, CREW, timeout } from '../shared/engine.js';
 import { COMMISSIONS, SITES, SCHEMES, PATRONS, SPOTS, PLOTS, describe, describePerk, describePatron, markRate, SILLY, isPrank, TRACK, EMPTY_TRACK } from '../shared/data.js';
-import { markTotal, trackLeft, buildCost } from '../shared/engine.js';
+import { markTotal, trackLeft, buildCost, sitesOf, BOTH_OUT } from '../shared/engine.js';
+import { MAX_SITES } from '../shared/data.js';
 
 const rng = s => () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
-const scheme = name => 'b' + Object.values(SCHEMES).findIndex(x => x.name === name);
+const scheme = name => Object.keys(SCHEMES).find(i => SCHEMES[i].name === name);
 function play(n, opts, seed) {
   const r = rng(seed); let S = newGame(Array.from({ length: n }, (_, i) => 'P' + i), opts, seed), steps = 0;
   const total = S.schemeDeck.length + n * 2, coms = S.comDeck.length + 4 + n * 2, seen = new Set();
@@ -19,7 +20,7 @@ function play(n, opts, seed) {
     assert.ok(markTotal(S) <= TRACK, 'the track never goes below empty');
     for (const occ of Object.values(S.occ)) assert.ok(occ.length <= 1, 'one crew per location');
     assert.equal(S.schemeDeck.length + S.schemeDiscard.length + S.players.reduce((a, p) => a + p.hand.length, 0), total);
-    assert.equal(S.comDeck.length + S.comRow.length + S.players.reduce((a, p) => a + p.coms.filter(i => !COMMISSIONS[i].summons).length + p.done.length, 0), coms);
+    assert.equal(S.comDeck.length + S.comRow.length + S.comDiscard.length + S.players.reduce((a, p) => a + p.coms.filter(i => !COMMISSIONS[i].summons).length + p.done.length, 0), coms);
     assert.ok(S.comRow.length <= 4 && S.siteRow.length <= 3);
   }
   assert.equal(S.round, 8);
@@ -85,12 +86,14 @@ test('unbuilt sites gain renown each round, the first included, and pay it to th
   S = act(S, me, { spot: 'survey' }); S = act(S, me, { index: S.siteRow.indexOf(id), plot: 't1' });
   assert.equal(S.players[me].res.renown, before + 3); assert.equal(S.plots.t1.site, id); assert.equal(siteRenown(S, id), 0);
 });
-test('resources put on a location go to the next visitor', () => {
-  let S = newGame(['A', 'B'], { vaults: true }, 5); const me = actor(S);
-  S = act(S, me, { spot: 'bellDive' }); assert.equal(S.pending.type, 'stash'); S = act(S, me, { spot: 'dock' });
-  assert.deepEqual(S.stash.dock, { gold: 2 }); while (S.pending) S = act(S, actor(S), { skip: true });
-  const o = actor(S), gold = S.players[o].res.gold; S = act(S, o, { spot: 'dock' });
-  assert.equal(S.players[o].res.gold, gold + 2); assert.equal(S.players[o].res.dockhand, 2); assert.ok(!S.stash.dock);
+test('resources put on a location go to the next visitor, even onto an occupied one', () => {
+  let S = newGame(['A', 'B'], { vaults: true }, 5); const me = actor(S), p = S.players[me]; p.hand.unshift(scheme('Hidden Cache'));
+  S = act(S, me, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  const o = actor(S); S.players[o].hand.unshift(scheme('Hidden Cache'));
+  S = act(S, o, { spot: 'q1' }); S = act(S, o, { card: scheme('Hidden Cache') }); assert.equal(S.pending.type, 'stash'); assert.ok(S.pending.targets.includes('dock'), 'occupied locations can hold resources');
+  S = act(S, o, { spot: 'counting' }); assert.deepEqual(S.stash.counting, { gold: 3 }); while (S.pending) S = act(S, actor(S), { skip: true });
+  const t = actor(S), gold = S.players[t].res.gold; S = act(S, t, { spot: 'counting' });
+  assert.equal(S.players[t].res.gold, gold + 7); assert.ok(!S.stash.counting);
 });
 test('marker penalty rises with every marker off the track and stops at 9', () => {
   assert.deepEqual([0, 1, 3, 4, 6, 7, 10, 22, 25, 30].map(markRate), [0, 1, 1, 2, 2, 3, 4, 8, 9, 9]);
@@ -175,23 +178,28 @@ test('free builds cost nothing and still pay the renown on the site', () => {
 test('the marker track: limited supply, returned or sent away, and 10 renown per missing marker', () => {
   let S = newGame(['A', 'B'], { market: true }, 5); const me = actor(S);
   S.players[1 - me].markers = TRACK - 1; assert.equal(trackLeft(S), 1);
-  S = act(S, me, { spot: 'lender' }); assert.equal(S.players[me].markers, 1); assert.equal(trackLeft(S), 0);
+  S = act(S, me, { spot: 'lender' }); S = act(S, me, { index: 0 }); assert.equal(S.players[me].markers, 1); assert.equal(trackLeft(S), 0);
   while (S.pending) S = act(S, actor(S), { skip: true });
-  const o = actor(S), r = S.players[o].res.renown; S = act(S, o, { spot: 'crates' }); S = act(S, o, { goods: { dockhand: 3 } }); assert.equal(S.players[o].res.renown, r - EMPTY_TRACK); assert.equal(S.players[o].markers, TRACK - 1);
+  const o = actor(S), r = S.players[o].res.renown; S = act(S, o, { spot: 'crates' }); assert.equal(S.players[o].res.renown, r - EMPTY_TRACK); assert.equal(S.players[o].markers, TRACK - 1);
   // returning lowers the count off the track, sending out of the game does not
   const T = newGame(['A', 'B'], { market: true }, 5); T.players[0].markers = 6;
   const r1 = scorePlayer(T, 0).markers; assert.equal(r1, -12);
   T.players[0].markers = 3; T.boxed = 3; assert.equal(scorePlayer(T, 0).markers, -6); T.boxed = 0; assert.equal(scorePlayer(T, 0).markers, -3);
   for (const n of ['Turn Informant', 'Buy Back Your Good Name']) assert.equal(Object.values(COMMISSIONS).find(c => c.name === n).reward[0][0], 'box');
 });
-test('the Harbour Pilot goes out before anyone else next round, never to the harbour', () => {
+test('the Harbour Pilot goes out before anyone else next round; from the harbour it is not reassigned', () => {
   let S = newGame(['A', 'B', 'C'], {}, 5); const me = actor(S), office = Object.keys(SITES).find(i => SITES[i].name === 'Pilotage Office');
   S.plots.t1 = { site: office, owner: (me + 1) % 3 }; S = act(S, me, { spot: 't1' }); assert.equal(S.pilot.next, me);
-  assert.match(whyNot(S, actor(S), 't1') || '', /taken/);
   while (S.round < 2) { const ms = moves(S, rng(4)).filter(x => x.spot !== 't1'); S = act(S, actor(S), ms.find(x => x.skip) || ms[0]); }
-  assert.equal(actor(S), me); assert.ok(S.pilotDue); assert.match(whyNot(S, me, 'q1'), /harbour/);
-  const crew = S.players[me].crew; S = act(S, me, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
-  assert.equal(S.players[me].crew, crew); assert.equal(S.pilot.spot, 'dock'); assert.equal(actor(S), S.first); assert.ok(!S.pilotDue);
+  assert.equal(actor(S), me); assert.ok(S.pilotDue); assert.equal(whyNot(S, me, 'q1'), null);
+  S.players[me].hand.unshift(scheme('Generous Accounting')); const crew = S.players[me].crew;
+  S = act(S, me, { spot: 'q1' }); S = act(S, me, { card: scheme('Generous Accounting') }); while (S.pending) S = act(S, actor(S), { skip: true });
+  assert.equal(S.players[me].crew, crew); assert.equal(S.pilot.spot, 'q1'); assert.equal(S.recallQ.length, 0); assert.equal(actor(S), S.first); assert.ok(!S.pilotDue);
+  // engaging it again calls it off its location, which opens up
+  const o = actor(S); S = act(S, o, { spot: 't1' }); assert.equal(S.pilot.next, o); assert.deepEqual(S.occ.q1, []); assert.equal(S.pilot.spot, null);
+  while (S.pending) S = act(S, actor(S), { skip: true });
+  const x = actor(S), before = S.log.length; S = act(S, x, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  if (actor(S) !== null && S.round === 2 && !S.occ.t1?.length && whyNot(S, actor(S), 't1') === null) { const y = actor(S); S = act(S, y, { spot: 't1' }); assert.equal(S.pilot.next, o); assert.ok(S.log.slice(before).some(l => /already engaged/.test(l.text || ''))); }
 });
 test('the First Mate is one more crew at once and every round after', () => {
   const id = Object.keys(COMMISSIONS).find(i => COMMISSIONS[i].name === 'Promote the Bosun');
@@ -200,16 +208,71 @@ test('the First Mate is one more crew at once and every round after', () => {
   while (S.round < 2) { const ms = moves(S, rng(3)); S = act(S, actor(S), ms.find(x => x.skip) || ms[0]); }
   assert.equal(S.players[me].crew, 5); assert.equal(S.players[1 - me].crew, 4);
 });
-test('the Tally House collects a marker each round; its visitor sends a crew again for each one', () => {
-  const th = Object.keys(SITES).find(i => SITES[i].name === 'Tally House');
-  let S = newGame(['A', 'B'], { market: true }, 5); S.plots.t1 = { site: th, owner: 0 };
-  while (S.round < 3) { const ms = moves(S, rng(5)).filter(x => x.spot !== 't1'); S = act(S, actor(S), ms.find(x => x.skip) || ms[0]); }
-  assert.equal(S.heap.t1, 2); const me = actor(S), before = markTotal(S);
-  S = act(S, me, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
+test('the Tally House starts with a marker, gains one each round, and calls crews back to the pool', () => {
+  const th = Object.keys(SITES).find(i => SITES[i].name === 'Tally House'); assert.equal(SITES[th].cost, 3);
+  let S = newGame(['A', 'B'], { market: true }, 5); const me = actor(S); S.players[me].res.gold = 10; S.siteRow[0] = th;
+  S = act(S, me, { spot: 'survey' }); S = act(S, me, { index: 0, plot: 't1' }); assert.equal(S.heap.t1, 1);
+  while (S.round < 2) { const ms = moves(S, rng(5)).filter(x => x.spot !== 't1'); S = act(S, actor(S), ms.find(x => x.skip) || ms[0]); }
+  assert.equal(S.heap.t1, 2); const a = actor(S), before = markTotal(S);
+  S = act(S, a, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
   S = act(S, actor(S), { spot: 'eel' }); while (S.pending) S = act(S, actor(S), { skip: true });
-  assert.equal(actor(S), me); const crew = S.players[me].crew;
-  S = act(S, me, { spot: 't1' }); assert.equal(S.players[me].markers, 2); assert.equal(markTotal(S), before); assert.equal(S.pending.type, 'reassign'); assert.deepEqual(S.pending.targets, ['dock']);
-  S = act(S, me, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
-  assert.equal(actor(S), me, 'the reassigned crew goes out at once'); assert.equal(S.players[me].crew, crew);
-  S = act(S, me, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true }); assert.notEqual(actor(S), me);
+  assert.equal(actor(S), a); const crew = S.players[a].crew;
+  S = act(S, a, { spot: 't1' }); assert.equal(S.players[a].markers, 2); assert.equal(markTotal(S), before); assert.equal(S.pending.type, 'reassign');
+  assert.ok(S.pending.targets.includes('dock') && S.pending.targets.includes('t1'));
+  S = act(S, a, { spot: 'dock' }); assert.equal(S.pending.type, 'reassign'); S = act(S, a, { skip: true }); while (S.pending) S = act(S, actor(S), { skip: true });
+  assert.equal(S.players[a].crew, crew - 1 + 1, 'the called-back crew is in the pool'); assert.deepEqual(S.occ.dock, []); assert.notEqual(actor(S), a, 'play moves on');
+});
+
+test('the Drowned Vaults: 30 commissions, 25 schemes, 12 sites, and its three locations', () => {
+  const n = (o, m) => Object.values(o).filter(x => x.mod === m).length;
+  assert.equal(n(COMMISSIONS, 'vaults'), 30); assert.equal(n(SCHEMES, 'vaults'), 25); assert.equal(n(SITES, 'vaults'), 12);
+  assert.deepEqual(SPOTS.salvors.ops, [['draw', 2]]); assert.deepEqual(SPOTS.bellDive.ops, [['com', 1], ['play']]);
+  let S = newGame(['A', 'B'], { vaults: true }, 5); const me = actor(S); S.players[me].hand = [];
+  assert.match(whyNot(S, me, 'bellDive'), /schemes/);
+  S = act(S, me, { spot: 'wreck' }); assert.equal(S.pending.type, 'choose'); S = act(S, me, { option: 1 });
+  assert.equal(S.players[me].res.dockhand, 1); assert.equal(S.players[me].res.smuggler, 1);
+});
+test('vaults site effects: seeding three locations, discarding schemes and commissions, owner choices', () => {
+  const site = name => Object.keys(SITES).find(i => SITES[i].name === name);
+  let S = newGame(['A', 'B'], { vaults: true }, 5); const me = actor(S), o = 1 - me, p = S.players[me]; Object.assign(p.res, { dockhand: 3, smuggler: 0 });
+  S.plots.t1 = { site: site("Founders' Gallery"), owner: o }; S.plots.t2 = { site: site("Wreckers' Yard"), owner: o }; S.plots.t3 = { site: site('Lost Caisson'), owner: o }; S.plots.t4 = { site: site('Drowned Chapel'), owner: o };
+  const r = p.res.renown; S = act(S, me, { spot: 't1' }); assert.equal(S.pending.type, 'seed');
+  for (const spot of ['dock', 'eel', 'pilot']) S = act(S, me, { good: 'dockhand', spot });
+  assert.throws(() => act(S, me, { good: 'dockhand', spot: 'dock' }), RuleError);
+  assert.equal(S.players[me].res.renown, r + 10); assert.deepEqual(S.stash.dock, { dockhand: 1 });
+  assert.equal(S.players[o].res.renown, 2, 'owner toll');
+  while (S.pending) S = act(S, actor(S), { skip: true });
+  S = act(S, o, { spot: 'counting' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  const h = S.players[me].hand.length; S = act(S, me, { spot: 't2' }); assert.equal(S.pending.type, 'discard');
+  S = act(S, me, { card: S.players[me].hand[0] }); S = act(S, me, { card: S.players[me].hand[0] }); assert.equal(S.players[me].hand.length, h);
+  while (S.pending) S = act(S, actor(S), { skip: true });
+  S = act(S, o, { spot: 't4' }); while (S.pending && S.pending.p === o) S = act(S, o, S.pending.type === 'finish' ? { skip: true } : moves(S)[0]);
+  assert.equal(S.pending?.p ?? actor(S), me); if (S.pending?.type === 'choose') S = act(S, me, { option: 0 });
+});
+test('building: at most 9 sites each; beyond the walls once the board is full', () => {
+  let S = newGame(['A', 'B'], {}, 5); const me = actor(S), p = S.players[me]; p.res.gold = 99;
+  const plots = Object.keys(PLOTS).filter(i => !PLOTS[i].extra); assert.equal(plots.length, 12);
+  plots.forEach((id, i) => { S.plots[id] = { site: Object.keys(SITES)[i], owner: i < 3 ? me : 1 - me }; });
+  S = act(S, me, { spot: 'survey' }); assert.equal(S.pending.type, 'build'); assert.ok(moves(S).every(m => m.skip || m.plot === 'o1'));
+  S = act(S, me, { index: 0, plot: 'o1' }); assert.equal(S.plots.o1.owner, me);
+  while (S.pending) S = act(S, actor(S), { skip: true });
+  S.plots.o2 = S.plots.o3 = S.plots.o4 = S.plots.o5 = S.plots.o6 = { site: Object.keys(SITES)[20], owner: me }; assert.equal(sitesOf(S, me), MAX_SITES);
+  const T = structuredClone(S); T.occ = {}; assert.match(whyNot(T, me, 'survey'), /9 sites/);
+});
+test('a player with nowhere to go passes and keeps the crew for later in the round', () => {
+  let S = newGame(['A', 'B'], {}, 5); const me = actor(S), o = 1 - me; S.players[me].crew = 2; S.players[o].crew = 2;
+  S.blocked = Object.keys(SPOTS).filter(i => !['dock', 'eel', 'counting'].includes(i));
+  S.players[me].res.gold = 0; S = act(S, me, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  S = act(S, o, { spot: 'eel' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  S = act(S, me, { spot: 'counting' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  assert.equal(S.round, 2); assert.ok(S.log.some(l => /nowhere/.test(l.text || '')));
+});
+test('long game: one more crew below six players; six players always have two; both modules force it and cut the base decks', () => {
+  assert.equal(newGame(['A', 'B', 'C', 'D', 'E', 'F'], { vaults: true, long: true, sixth: true }, 3).players[0].crew, 2);
+  assert.equal(newGame(['A', 'B'], { vaults: true, long: true }, 3).players[0].crew, 5);
+  const S = newGame(['A', 'B', 'C'], { vaults: true, market: true }, 3); assert.equal(S.players[0].crew, 4);
+  const all = [...S.schemeDeck, ...S.players.flatMap(p => p.hand)], base = o => Object.keys(o).filter(i => !o[i].mod && !o[i].summons);
+  assert.equal(all.filter(i => !SCHEMES[i].mod).length, 50 - BOTH_OUT.schemes);
+  assert.equal([...S.comDeck, ...S.comRow, ...S.players.flatMap(p => p.coms)].filter(i => !COMMISSIONS[i].mod).length, base(COMMISSIONS).length - BOTH_OUT.coms);
+  assert.equal([...S.siteDeck, ...S.siteRow].filter(i => !SITES[i].mod).length, base(SITES).length - BOTH_OUT.sites);
 });

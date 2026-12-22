@@ -10,7 +10,7 @@ export const HARBOUR = ['q1', 'q2', 'q3']; // berths fill in this order
 // Markers: a limited supply on a track. Once it is empty, each marker you should take costs EMPTY_TRACK renown at once.
 export const TRACK = 25, EMPTY_TRACK = 10;
 export const MODULES = {
-  vaults: { name: 'The Drowned Vaults', text: 'A separate board where visits leave adventurers or gold on other locations for whoever goes there next, and larger commissions.' },
+  vaults: { name: 'The Drowned Vaults', text: 'A separate board and larger commissions. Its sites leave adventurers or gold on locations for whoever goes there next, and play more schemes.' },
   market: { name: 'The Brackwater Market', text: 'A separate board of rich deals that hand you markers. The supply of markers is limited, and every marker taken from it makes each marker cost more at the end.' },
 };
 // The sixth seat and the long game come with the expansion, so they need at least one module.
@@ -32,12 +32,12 @@ export const SPOTS = {
   q1:       { name: 'North Berth', group: 'Whisper Harbour', x: 560, y: 690, ops: [['play']], harbour: true },
   q2:       { name: 'Middle Berth', group: 'Whisper Harbour', x: 780, y: 690, ops: [['play']], harbour: true },
   q3:       { name: 'South Berth', group: 'Whisper Harbour', x: 1000, y: 690, ops: [['play']], harbour: true },
-  bellDive: { name: 'Diving Bell', x: 1765, y: 330, ops: [g({ navigator: 1, scholar: 1 }), ['stash', { gold: 2 }]], module: 'vaults' },
-  wreck:    { name: 'Wreck of the Meridian', x: 1765, y: 500, ops: [g({ smuggler: 2, dockhand: 1 }), ['stash', { smuggler: 1 }]], module: 'vaults' },
-  salvors:  { name: "Salvors' Raft", x: 1765, y: 670, ops: [['com', 1], ['any', 1], ['stash', { gold: 2 }]], module: 'vaults' },
-  lender:   { name: "Lender's Barge", x: 35, y: 330, ops: [g({ gold: 6 }), ['mark', 1]], module: 'market' },
-  crates:   { name: 'Unmarked Crates', x: 35, y: 500, ops: [['any', 3], ['mark', 1]], module: 'market' },
-  quay:     { name: "Confessor's Quay", x: 35, y: 670, ops: [['clear', 2], ['draw', 1]], module: 'market' },
+  bellDive: { name: 'Diving Bell', x: 1765, y: 330, ops: [['com', 1], ['play']], module: 'vaults' },
+  wreck:    { name: 'Wreck of the Meridian', x: 1765, y: 500, ops: [['choose', [[['any', 1]], [g({ dockhand: 1, smuggler: 1 })]]]], module: 'vaults' },
+  salvors:  { name: "Salvors' Raft", x: 1765, y: 670, ops: [['draw', 2]], module: 'vaults' },
+  lender:   { name: "Lender's Barge", x: 35, y: 330, ops: [['draw', 1], ['com', 1], g({ gold: 5 }), ['mark', 1]], module: 'market' },
+  crates:   { name: 'Unmarked Crates', x: 35, y: 500, ops: [g({ dockhand: 2, smuggler: 2 }), ['mark', 1]], module: 'market' },
+  quay:     { name: 'Gull Rock', x: 35, y: 670, ops: [['any', 2], ['mark', 1]], module: 'market' },
 };
 // Building spaces around the edge of the city board.
 export const PLOTS = {
@@ -45,6 +45,9 @@ export const PLOTS = {
   e1: { x: 1475, y: 300 }, e2: { x: 1475, y: 640 }, w1: { x: 325, y: 300 }, w2: { x: 325, y: 640 },
   s1: { x: 560, y: 960 }, s2: { x: 780, y: 960 }, s3: { x: 1000, y: 960 }, s4: { x: 1220, y: 960 },
 };
+// Once every space on the board is built on, further sites go beyond the walls, below the city board.
+for (let i = 0; i < 24; i++) PLOTS['o' + (i + 1)] = { x: 300 + (i % 6) * 230, y: 1120 + Math.floor(i / 6) * 130, extra: true };
+export const MAX_SITES = 9; // nobody may own more sites than this
 export const BOARDS = { city: { x: 300, y: 0, w: 1400, h: 1090 }, market: { x: 10, y: 230, w: 250, h: 570 }, vaults: { x: 1740, y: 230, w: 250, h: 570 } };
 
 // ---------- Commissions ----------
@@ -120,6 +123,24 @@ c('salvage', "Divers' Guild Charter", { smuggler: 2, navigator: 1, gold: 2 }, []
 c('trade', 'Sell Tickets to the Abyss', { gold: 6, navigator: 2 }, [g({ gold: 6 }), ['stash', { gold: 2 }]], null, 'vaults');
 c('shadow', 'Unregistered Dive', { scholar: 2, dockhand: 2 }, [['any', 2]], null, 'vaults');
 c('works', 'Bigger Bell, Better Air', { smuggler: 4, dockhand: 2 }, [['any', 2], ['stash', { dockhand: 1, smuggler: 1 }]], null, 'vaults');
+c('works', 'Pump Out the Old Mint', { dockhand: 6, smuggler: 2, gold: 4 }, [], null, 'vaults');
+c('works', 'Shore Up the Sinking Bank', { dockhand: 5, navigator: 2, gold: 3 }, [['stash', { dockhand: 1 }]], null, 'vaults');
+c('works', 'Rebuild the Drowned Bridge', { dockhand: 6, scholar: 1, gold: 2 }, [['any', 1]], null, 'vaults');
+c('works', 'Pilings for a New Quarter', { dockhand: 5, smuggler: 3 }, [g({ gold: 4 })], null, 'vaults');
+c('salvage', "Raise the Admiral's Barge", { smuggler: 6, dockhand: 4 }, [], null, 'vaults');
+c('salvage', 'Strip the Ironclad', { smuggler: 5, dockhand: 2, gold: 4 }, [['draw', 1]], null, 'vaults');
+c('salvage', 'Recover the Bell of Saint Brine', { smuggler: 4, navigator: 2, gold: 3 }, [], null, 'vaults');
+c('salvage', 'Haul Up the Drowned Organ', { dockhand: 3, smuggler: 4, scholar: 1 }, [['any', 2]], null, 'vaults');
+c('trade', 'Corner the Pearl Market', { gold: 12, smuggler: 2 }, [['draw', 1]], null, 'vaults');
+c('trade', 'Underwrite the Deep Fleet', { gold: 10, navigator: 2 }, [], null, 'vaults');
+c('trade', 'Sell the Sea-Floor Deeds', { gold: 9, dockhand: 3, scholar: 1 }, [g({ gold: 4 })], null, 'vaults');
+c('trade', 'Salvage Rights Auction', { gold: 11, smuggler: 3 }, [], null, 'vaults');
+c('lore', 'Map the Lower Galleries', { navigator: 4, scholar: 2 }, [['draw', 1]], null, 'vaults');
+c('lore', 'Decipher the Tide Engine', { scholar: 4, navigator: 2, gold: 2 }, [], null, 'vaults');
+c('lore', 'Survey the Abyssal Shelf', { navigator: 3, scholar: 3, dockhand: 2 }, [], null, 'vaults');
+c('shadow', 'Rob the Sealed Crypt', { smuggler: 5, scholar: 2, gold: 2 }, [], null, 'vaults');
+c('shadow', 'Bribe the Deep Wardens', { scholar: 3, smuggler: 3, gold: 5 }, [['stash', { gold: 2 }]], null, 'vaults');
+c('shadow', 'Fake a Treasure Map', { scholar: 3, smuggler: 2, gold: 4 }, [g({ gold: 6 })], null, 'vaults');
 // Market
 c('shadow', 'Own a Magistrate', { scholar: 2, gold: 2 }, [['mark', 2]], null, 'market');
 c('trade', 'Untaxed Spirits', { dockhand: 2, gold: 2 }, [g({ gold: 8 }), ['mark', 1]], null, 'market');
@@ -168,7 +189,7 @@ s('Oyster House', 4, [g({ gold: 4 }), ['draw', 1]], { gold: 2 });
 s('Puppet Theatre', 4, [['draw', 2], g({ gold: 2 })], { renown: 2 });
 s('Assembly Rooms', 6, [['com', 1], ['any', 1]], { renown: 2 });
 s('Pilots Lodge', 5, [['any', 1], g({ gold: 3 })], { gold: 2 });
-s('Hall of Mirrors', 7, [['copy']], { gold: 2 });
+s("Copyists' Loft", 7, [['copy']], { gold: 2 });
 s('Printworks', 5, [g({ scholar: 1, smuggler: 1 })], { gold: 2 });
 s('Bathhouse', 4, [g({ gold: 3, renown: 2 })], { renown: 1 });
 s('Kiln Yard', 5, [g({ navigator: 1, dockhand: 1 })], { gold: 2 });
@@ -183,18 +204,26 @@ s('Barter Steps', 4, [['swap', 3], g({ gold: 2 })], { gold: 2 });
 s("Builders' Guildhall", 6, [['build', 3]], { gold: 3 });
 // Whoever visits engages the Harbour Pilot, a neutral crew they place before anyone else next round.
 s('Pilotage Office', 4, [['pilot']], { renown: 2 });
-s('Dive School', 5, [g({ smuggler: 2, navigator: 1 }), ['stash', { gold: 2 }]], { gold: 2 }, 'vaults');
-s('Pressure Works', 5, [g({ smuggler: 2 }), ['draw', 1]], { smuggler: 1 }, 'vaults');
-s('Museum of the Deep', 7, [g({ renown: 3 }), ['any', 1]], { renown: 2 }, 'vaults');
-s('Salt Vault', 8, [g({ dockhand: 1, smuggler: 1, navigator: 1, scholar: 1 })], { gold: 2 }, 'vaults');
-s('Sounding Room', 4, [g({ navigator: 1 }), ['com', 1]], { gold: 2 }, 'vaults');
+// Vaults sites. A toll can also be a list of effects for the owner.
+s('Sunken Treasury', 5, [g({ gold: 5 }), ['play']], { gold: 2 }, 'vaults');
+s('Breakwater Barracks', 7, [g({ dockhand: 4 }), ['stash', { dockhand: 1 }, 2]], { dockhand: 2 }, 'vaults');
+s('Whispering Colonnade', 5, [['play'], ['play'], ['play']], [['draw', 1]], 'vaults');
+s('Drowned Chapel', 4, [g({ dockhand: 1, smuggler: 1 }), ['play']], [['choose', [[g({ dockhand: 1 })], [g({ smuggler: 1 })]]]], 'vaults');
+s("Founders' Gallery", 6, [['seed', 3, 10]], { renown: 2 }, 'vaults');
+s('Bullion Vault', 7, [g({ gold: 8 }), ['stash', { gold: 2 }, 2]], { gold: 4 }, 'vaults');
+s('Flooded Archive Room', 7, [g({ scholar: 2 }), ['stash', { scholar: 1 }]], { scholar: 1 }, 'vaults');
+s('Chartroom of the Deep', 7, [g({ navigator: 2 }), ['stash', { navigator: 1 }]], { navigator: 1 }, 'vaults');
+s("Smugglers' Grotto", 7, [g({ smuggler: 4 }), ['stash', { smuggler: 1 }, 2]], { smuggler: 2 }, 'vaults');
+s("Wreckers' Yard", 3, [g({ gold: 4 }), ['draw', 2], ['discard', 2]], [['draw', 1]], 'vaults');
+s('Lookout Bell', 3, [['any', 1], ['play']], { renown: 2 }, 'vaults');
+s('Lost Caisson', 6, [['dropCom'], g({ dockhand: 1, smuggler: 1 }), ['any', 1]], [['any', 1]], 'vaults');
 s('Back Room', 4, [['any', 3], ['mark', 1]], { gold: 3 }, 'market');
 s('House of Second Chances', 5, [['clear', 2], g({ gold: 2 })], { renown: 2 }, 'market');
 s('Counterfeiter', 4, [g({ gold: 8 }), ['mark', 1]], { gold: 2 }, 'market');
 s("Fence's Cellar", 5, [g({ navigator: 1, scholar: 1 }), ['mark', 1]], { gold: 2 }, 'market');
 s('Notary of Last Resort', 6, [['giveMark'], ['any', 1]], { gold: 2 }, 'market');
-// Gains a marker from the track at the start of every round once built.
-s('Tally House', 4, [['collect']], { gold: 2 }, 'market');
+// Gains a marker from the track when built and at the start of every round.
+s('Tally House', 3, [['collect']], { renown: 2 }, 'market');
 
 // ---------- Schemes (one copy of each). Every one changes the game state ----------
 export const SCHEMES = {};
@@ -227,6 +256,25 @@ k('Claim Jumper', [['claim']], 'vaults');
 k('Waterlogged Map', [['com', 1], g({ dockhand: 2 })], 'vaults');
 k('Rescue at Sea', [g({ renown: 5 }), ['others', { dockhand: 1 }]], 'vaults');
 k('Buddy System', [['any', 1], ['stash', { navigator: 1 }]], 'vaults');
+k('Sounding Line', [g({ navigator: 1 }), ['stash', { navigator: 1 }]], 'vaults');
+k('Lucky Find', [['any', 2]], 'vaults');
+k('Surface for Air', [['retrieve'], g({ gold: 2 })], 'vaults');
+k('Treasure Map', [['com', 1], g({ gold: 3 })], 'vaults');
+k('Barnacle Scrape', [g({ smuggler: 2 }), ['stash', { smuggler: 1 }]], 'vaults');
+k('Hidden Cache', [['stash', { gold: 3 }], g({ gold: 3 })], 'vaults');
+k('Ballast Shift', [['swap', 3], ['any', 1]], 'vaults');
+k('Diving Partners', [g({ dockhand: 2 }), ['others', { dockhand: 1 }]], 'vaults');
+k('Old Charts', [g({ scholar: 1 }), ['draw', 1]], 'vaults');
+k('Deep Contract', [['com', 2]], 'vaults');
+k('Recovered Ledger', [['finish'], g({ gold: 3 })], 'vaults');
+k('Salvage Crane', [['build', 2], ['any', 1]], 'vaults');
+k('Pressure Drop', [['block'], ['draw', 1]], 'vaults');
+k('Echo in the Hull', [['copy']], 'vaults');
+k('Silt Storm', [['levy', 2], g({ renown: 1 })], 'vaults');
+k('Pearl Diver', [g({ gold: 6 })], 'vaults');
+k('Grappling Hook', [['steal', 'gold', 4]], 'vaults');
+k('Second Dive', [['claim'], g({ gold: 1 })], 'vaults');
+k('Marker Buoys', [['stash', { dockhand: 1, smuggler: 1 }, 2], g({ renown: 2 })], 'vaults');
 k('Pass the Parcel', [['giveMark'], g({ gold: 1 })], 'market');
 k('Clean Hands', [['clear', 2]], 'market');
 k('Easy Money', [g({ gold: 8 }), ['mark', 1]], 'market');
@@ -326,11 +374,13 @@ export function describe(ops) {
     others: () => `Each rival gains ${list(a)}`, steal: () => a === 'goods' ? `Take up to ${b} adventurers from a rival` : `Take up to {${b} ${a}} from a rival`,
     block: () => 'Close an empty location this round', copy: () => 'Use an occupied location',
     crew: () => 'Gain an extra crew this round', finish: () => 'You may complete a commission', swap: () => `Swap up to ${a} adventurers for others`,
-    stash: () => `Put ${list(a)} on an empty location for whoever goes there next`, claim: () => 'Take everything put on one location',
+    stash: () => `Put ${list(a)} on ${b > 1 ? `each of ${b} different locations` : 'a location'} for whoever goes there next`, claim: () => 'Take everything put on one location',
+    choose: () => a.map(o => describe(o).replace(/\.$/, '')).join(', or '), discard: () => `Discard ${many(a, 'scheme')}`, dropCom: () => 'Discard 1 commission you hold (not a summons)',
+    seed: () => `Pay {${a} any}, putting each on a different location for whoever goes there next. Gain {${b} renown}`,
     refresh: () => 'Replace all commissions on offer', mark: () => `Take {${a} marker}`, clear: () => `Return up to {${a} marker} to the track`, giveMark: () => 'Pass {1 marker} to a rival',
     box: () => `Send up to {${a} marker} of yours out of the game (they still count against everyone)`,
     pilot: () => 'Engage the Harbour Pilot: next round you place it before anyone else', mate: () => 'Gain the First Mate: one more crew, starting now, for the rest of the game',
-    collect: () => 'Take every marker on this site, then for each one you may take back another of your crews (not from the harbour) and send it again at once',
+    collect: () => 'Take every marker on this site. For each one, you may take back one of your crews placed this round to use again',
     per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', done: 'commission you have completed', kinds: 'different trade you have completed' }[a]}`,
     under: () => `Gain {${b} any}, or {${a} any} if nobody has less renown than you`, retrieve: () => 'Take back a crew you placed this round (not one in the harbour)',
     levy: () => `Each rival loses up to {${a} gold}`, stealScheme: () => 'Take a random scheme from a rival',
@@ -345,4 +395,5 @@ export function describePerk(p) {
   const when = p.done ? `you complete another ${TRADES[p.done]} commission` : { build: 'you build a site', scheme: 'you play a scheme', stash: 'you put something on a location', mark: 'you take a marker' }[p.on] || `you gain {1 ${p.on}} or more`;
   return `Standing: when ${when}, gain ${list(p.give)}.`;
 }
+export const describeToll = t => Array.isArray(t) ? describe(t).replace(/\.$/, '') : list(t);
 export const describePatron = p => p.rules.map(([r, v]) => `{${v} renown} per ${RULE_TEXT[r]}`).join('. ') + '.';

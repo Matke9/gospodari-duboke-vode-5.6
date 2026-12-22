@@ -1,10 +1,10 @@
-import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, BOARDS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, list } from '/shared/data.js';
-import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND } from '/shared/engine.js';
+import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, BOARDS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
+import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT } from '/shared/engine.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('floodmark.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('floodmark.' + k, JSON.stringify(v)); } catch { /* storage may be blocked */ } } };
-let ws, room = null, G = null, tab = 'mine', sel = null, mix = {}, give = {}, site = null, askKey = '', opened = false, resultsShown = false;
+let ws, room = null, G = null, tab = 'mine', sel = null, mix = {}, give = {}, site = null, seedGood = null, askKey = '', opened = false, resultsShown = false;
 
 // ---------- icons: every adventurer type has its own silhouette as well as its own colour ----------
 const figure = (fill, head) => `<path d="M4 19c0-5 2.500-7.500 6-7.500s6 2.500 6 7.500z" fill="${fill}" stroke="#14262e"/>${head}`;
@@ -62,8 +62,8 @@ const contour = (y, a, s) => { let d = `M-20 ${y}`; for (let x = 0; x <= 2020; x
 const coverArt = () => `<svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${Array.from({ length: 17 }, (_, i) => `<path d="${contour(90 + i * 56, 34 - i, i * .33)} V1100 H-20Z" fill="${['#f0e4bd', '#e6d6a5', '#d8dcc0', '#a9d3df', '#7fb6c8', '#4d8ba1', '#2f6679', '#214d5e', '#16323f'][Math.min(8, Math.floor(i / 1.6))]}" stroke="#14262e" stroke-opacity=".35"/>`).join('')}</svg>`;
 const optRow = (k, title, text, on, dis) => `<label class="opt"><input type="checkbox" name="${k}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><div><b>${title}</b><span>${text}</span></div></label>`;
 // The sixth seat and the long game come with the expansion: they need at least one module.
-const optRows = (o, dis) => { const x = !expansion(o); return Object.entries(MODULES).map(([k, m]) => optRow(k, m.name, m.text, o[k], dis)).join('') + optRow('sixth', 'Sixth seat (expansion)', 'Raises the limit from five players to six. Needs a module.', o.sixth && !x, dis || x) + optRow('long', 'Long game (expansion)', 'Every player gets one more crew for the whole game. Still eight rounds. Needs a module.', o.long && !x, dis || x); };
-const readOpts = f => { const o = Object.fromEntries(['vaults', 'market', 'sixth', 'long', 'serious', 'pranks'].map(k => [k, f.elements[k].checked])); o.timer = +f.elements.timer.value; if (!expansion(o)) o.sixth = o.long = false; if (o.serious) o.pranks = false; return o; };
+const optRows = (o, dis) => { const x = !expansion(o); return Object.entries(MODULES).map(([k, m]) => optRow(k, m.name, m.text, o[k], dis)).join('') + optRow('sixth', 'Sixth seat (expansion)', 'Raises the limit from five players to six. Needs a module.', o.sixth && !x, dis || x) + optRow('long', 'Long game (expansion)', `Below six players, everyone gets one more crew for the whole game. Six players always play it, with two crews. Still eight rounds. Needs a module; both modules together always use it.`, (o.long || (o.vaults && o.market)) && !x, dis || x || (o.vaults && o.market)); };
+const readOpts = f => { const o = Object.fromEntries(['vaults', 'market', 'sixth', 'long', 'serious', 'pranks'].map(k => [k, f.elements[k].checked])); o.timer = +f.elements.timer.value; if (o.vaults && o.market) o.long = true; if (!expansion(o)) o.sixth = o.long = false; if (o.serious) o.pranks = false; return o; };
 const frame = html => { app.innerHTML = `<div class="door"><div class="cover">${coverArt()}<div><h1>Floodmark</h1><p>The city sinks a little every year. Your house intends to own what is left.</p></div></div><div class="desk">${html}</div></div>`; };
 function door() {
   document.title = 'Floodmark'; const code = new URLSearchParams(location.search).get('room') || '', name = esc(store.get('name') || '');
@@ -87,15 +87,17 @@ function lobby() {
 
 // ---------- map ----------
 const cam = { x: 0, y: 0, k: 1 };
+const shownPlots = () => { const free = Object.keys(PLOTS).filter(i => !G.plots[i]), full = !free.some(i => !PLOTS[i].extra); return Object.keys(PLOTS).filter(i => !PLOTS[i].extra || G.plots[i] || (full && i === free[0])); };
+const worldH = () => Math.max(1090, ...shownPlots().map(i => PLOTS[i].y + 120));
 function applyCam(ease) {
-  const m = $('.map'), w = $('.world'); if (!m) return; const W = m.clientWidth, H = m.clientHeight, a = 2000 * cam.k, b = 1090 * cam.k;
+  const m = $('.map'), w = $('.world'); if (!m) return; const W = m.clientWidth, H = m.clientHeight, a = 2000 * cam.k, b = (G ? worldH() : 1090) * cam.k;
   cam.x = a < W ? (W - a) / 2 : Math.min(60, Math.max(W - a - 180, cam.x)); cam.y = b < H ? (H - b) / 2 : Math.min(60, Math.max(H - b - 120, cam.y));
   w.classList.toggle('ease', !!ease); w.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`; w.style.setProperty('--k', cam.k);
 }
 function zoomAt(px, py, f, ease) { const k = Math.min(2.2, Math.max(.16, cam.k * f)); cam.x = px - (px - cam.x) * k / cam.k; cam.y = py - (py - cam.y) * k / cam.k; cam.k = k; applyCam(ease); }
 function fit(ease) { // frame the city board and whichever module boards are in play
   const m = $('.map'), x0 = G.opts.market ? BOARDS.market.x - 10 : BOARDS.city.x - 10, x1 = G.opts.vaults ? BOARDS.vaults.x + BOARDS.vaults.w + 10 : BOARDS.city.x + BOARDS.city.w + 10;
-  const small = m.clientWidth < 600; cam.k = Math.max(small ? .34 : .2, Math.min(m.clientWidth / (x1 - x0), m.clientHeight / 1110)); cam.x = m.clientWidth / 2 - (x0 + x1) / 2 * cam.k; cam.y = m.clientHeight / 2 - 545 * cam.k; applyCam(ease);
+  const small = m.clientWidth < 600; const h = worldH(); cam.k = Math.max(small ? .34 : .2, Math.min(m.clientWidth / (x1 - x0), m.clientHeight / (h + 20))); cam.x = m.clientWidth / 2 - (x0 + x1) / 2 * cam.k; cam.y = m.clientHeight / 2 - h / 2 * cam.k; applyCam(ease);
 }
 const centre = f => { const m = $('.map'); zoomAt(m.clientWidth / 2, m.clientHeight / 2, f, true); };
 let dragged = false;
@@ -129,29 +131,31 @@ function chart() {
 </svg>`;
 }
 const myTurn = () => actor(G) === G.me, placing = () => myTurn() && !G.pending, pend = () => myTurn() ? G.pending : null;
-function targetable(id) { const q = pend(); return placing() ? !whyNot(G, G.me, id) : q && ['block', 'copy', 'retrieve', 'reassign', 'stash', 'claim'].includes(q.type) && q.targets.includes(id); }
+function targetable(id) { const q = pend(); return placing() ? !whyNot(G, G.me, id) : q?.type === 'seed' ? !!seedGood && q.targets.includes(id) && !q.used.includes(id) : q && ['block', 'copy', 'retrieve', 'reassign', 'stash', 'claim'].includes(q.type) && q.targets.includes(id); }
 const stashTag = id => (G.stash[id] ? `<span class="own stash">On it: ${rich(list(G.stash[id]))}</span>` : '') + (G.heap?.[id] ? `<span class="own stash">On it: ${icon('marker', G.heap[id])}</span>` : '') + (G.pilot?.spot === id ? '<span class="own stash">Pilot</span>' : '');
 function nodes() {
   const q = pend(); let h = '';
-  for (const [id, base] of [...Object.entries(SPOTS), ...Object.entries(PLOTS)]) {
+  const show = new Set(shownPlots());
+  for (const [id, base] of [...Object.entries(SPOTS), ...Object.entries(PLOTS).filter(([i]) => show.has(i))]) {
     const s = spotInfo(G, id), pos = `left:${base.x}px;top:${base.y}px`;
     if (!s) { if (base.module) continue; const can = q?.type === 'build' && site !== null && buildCost(G, G.siteRow[site], q.off) <= G.players[G.me].res.gold;
-      h += `<button class="node plot ${can ? 'can' : ''}" style="${pos}" data-a="plot" data-id="${id}"><span class="n">Building space</span><span>Empty</span></button>`; continue; }
+      h += `<button class="node plot ${can ? 'can' : ''}" style="${pos}" data-a="plot" data-id="${id}"><span class="n">${base.extra ? 'Beyond the walls' : 'Building space'}</span><span>Empty</span></button>`; continue; }
     const occ = G.occ[id] || [], shut = G.blocked.includes(id);
     h += `<button class="node ${s.module ? 'mod' : ''} ${shut ? 'shut' : ''} ${targetable(id) ? 'can' : myTurn() ? 'no' : ''} ${sel === id ? 'sel' : ''}" style="${pos}" data-a="spot" data-id="${id}"><span class="n">${spotName(id, s)}</span><span class="t">${shut ? 'Closed this round' : rich(describe(s.ops))}</span><span class="slots">${occ.map(piece).join('')}${occ.length ? '' : '<span class="slot"></span>'}${stashTag(id)}${s.owner !== undefined ? `<span class="own">Owner ${piece(s.owner)}</span>` : ''}</span></button>`;
   }
   if (sel && placing() && !whyNot(G, G.me, sel)) { const s = SPOTS[sel] || PLOTS[sel]; h += `<button class="btn go sendit" style="left:${s.x}px;top:${s.y + 60}px" data-a="place">${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`; }
+  $('.world').style.height = worldH() + 'px';
   return h;
 }
 
 // ---------- cards ----------
 const comCard = (id, attr = '', can = false) => { const c = COMMISSIONS[id], el = attr ? 'button' : 'div'; return `<${el} class="cd ${can ? 'can' : ''}" ${attr}><span class="h"><b>${esc(c.name)}</b>${icon('renown', c.renown)}</span><span class="tr ${c.trade || 'due'}">${c.summons ? 'Summons, complete this first' : TRADES[c.trade]}</span> <span>${rich(list(c.cost))}</span>${c.reward.length || c.perk ? `<br><small>${rich(describe(c.reward) + describePerk(c.perk))}</small>` : ''}</${el}>`; };
-const siteCard = (id, attr = '', on = false) => { const s = SITES[id], el = attr ? 'button' : 'div', r = siteRenown(G, id); return `<${el} class="cd ${on ? 'can' : ''}" ${attr}><span class="h"><b>${esc(s.name)}</b>${icon('gold', s.cost)}</span><span>${rich(describe(s.ops))}</span><br><small>Owner gains ${rich(list(s.toll))} when a rival visits. ${r ? `Builder gains ${icon('renown', r)}.` : 'Gains 1 renown at the start of each round it stays unbuilt.'}</small></${el}>`; };
+const siteCard = (id, attr = '', on = false) => { const s = SITES[id], el = attr ? 'button' : 'div', r = siteRenown(G, id); return `<${el} class="cd ${on ? 'can' : ''}" ${attr}><span class="h"><b>${esc(s.name)}</b>${icon('gold', s.cost)}</span><span>${rich(describe(s.ops))}</span><br><small>Owner's share when a rival visits: ${rich(describeToll(s.toll))}. ${r ? `Builder gains ${icon('renown', r)}.` : 'Gains 1 renown at the start of each round it stays unbuilt.'}</small></${el}>`; };
 const schemeCard = (id, attr = '') => { const s = SCHEMES[id], el = attr ? 'button' : 'div'; return `<${el} class="cd" ${attr}><b>${esc(s.name)}</b><br><span>${rich(describe(s.ops))}</span></${el}>`; };
 const resRow = p => `<div class="res">${[...GOODS, 'gold', 'renown'].map(k => icon(k, p.res[k])).join('')}${G.opts.market ? icon('marker', p.markers) : ''}</div>`;
 const stepper = (kind, o, max, left) => GOODS.map(k => `<div class="step"><span>${icon(k)} ${NAME(k)}</span><button class="btn" data-a="mix" data-k="${k}" data-w="${kind}" data-d="-1" aria-label="Fewer ${LABEL[k]}" ${o[k] ? '' : 'disabled'}>-</button><output>${o[k] || 0}</output><button class="btn" data-a="mix" data-k="${k}" data-w="${kind}" data-d="1" aria-label="More ${LABEL[k]}" ${left > 0 && (o[k] || 0) < (max?.[k] ?? 99) ? '' : 'disabled'}>+</button></div>`).join('');
 const total = o => Object.values(o).reduce((a, b) => a + b, 0);
-const WAIT = { any: 'choosing adventurers', payAny: 'choosing adventurers to pay', com: 'choosing a commission', play: 'choosing a scheme', build: 'choosing a site', steal: 'choosing a rival', giveMark: 'choosing a rival', stealScheme: 'choosing a rival', summon: 'choosing who to summon', prank: 'planning something', duel: 'choosing an opponent', retrieve: 'taking back a crew', reassign: 'choosing a crew to send again', block: 'choosing a location', copy: 'choosing a location', stash: 'choosing where to leave something', claim: 'choosing what to take', finish: 'reviewing commissions', swap: 'swapping adventurers' };
+const WAIT = { any: 'choosing adventurers', payAny: 'choosing adventurers to pay', com: 'choosing a commission', play: 'choosing a scheme', build: 'choosing a site', steal: 'choosing a rival', giveMark: 'choosing a rival', stealScheme: 'choosing a rival', summon: 'choosing who to summon', prank: 'planning something', duel: 'choosing an opponent', retrieve: 'taking back a crew', reassign: 'calling back crews', choose: 'choosing', discard: 'discarding schemes', dropCom: 'discarding a commission', seed: 'placing adventurers', block: 'choosing a location', copy: 'choosing a location', stash: 'choosing where to leave something', claim: 'choosing what to take', finish: 'reviewing commissions', swap: 'swapping adventurers' };
 const adv = n => `${n} adventurer${n > 1 ? 's' : ''}`;
 
 function prompt() {
@@ -161,7 +165,7 @@ function prompt() {
     const w = room.seats[a];
     return `<h2>${esc(w.name)} is ${G.pending ? WAIT[G.pending.type] : G.pilotDue ? 'placing the Harbour Pilot' : 'placing a crew'}</h2>${sel ? spotDetail() : ''}${w.online ? '' : `<p class="muted">${esc(w.name)} is offline.</p>${room.me === room.host ? '<div class="row"><button class="btn" data-a="cover">Play one step for them</button></div>' : ''}`}`;
   }
-  if (!q && G.pilotDue) return sel ? spotDetail() : '<h2>Place the Harbour Pilot</h2><p>It goes out before anyone else this round and gives you what its location offers. It cannot go to the harbour. Your own crews follow in the usual order.</p>';
+  if (!q && G.pilotDue) return sel ? spotDetail() : '<h2>Place the Harbour Pilot</h2><p>It goes out before anyone else this round and gives you what its location offers. Sent to a harbour berth, it plays a scheme but is not reassigned. Your own crews follow in the usual order.</p>';
   if (!q) return sel ? spotDetail() : `<h2>${G.recalling ? 'Reassign a crew from the harbour' : 'Place a crew'}</h2><p>${me.crew} ${G.recalling ? 'to place. The harbour is closed now' : 'left this round'}. Click a location outlined in magenta, then "Send crew".</p>`;
   const left = q.n - total(mix);
   switch (q.type) {
@@ -175,15 +179,19 @@ function prompt() {
     case 'steal': case 'giveMark': case 'stealScheme': case 'summon': case 'prank': case 'duel': return `<h2>${{ summon: 'Who gets the summons?', prank: 'Choose your victim', duel: 'Choose an opponent' }[q.type] || 'Choose a rival'}</h2>${q.type === 'summon' ? comCard(q.card) : ''}<div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${nm(i)}</button>`).join('')}</div>`;
     case 'block': return '<h2>Close a location</h2><p>Pick an empty location on the map.</p>';
     case 'retrieve': return '<h2>Take back a crew</h2><p>Pick a location outlined in magenta. You can place that crew again.</p>';
-    case 'reassign': return `<h2>Send a crew again?</h2><p>Pick one of your crews outlined in magenta. You take it back and send it to another location straight away.</p>${skip}`;
+    case 'reassign': return `<h2>Call a crew back?</h2><p>Pick one of your crews outlined in magenta. It returns to your pool and you can send it again on a later turn this round. A crew called back from the harbour is not reassigned.</p>${skip}`;
+    case 'choose': return `<h2>Choose one</h2><div class="row">${q.options.map((o, i) => `<button class="btn" data-a="option" data-i="${i}">${rich(describe(o).replace(/\.$/, ''))}</button>`).join('')}</div>`;
+    case 'discard': return `<h2>Discard ${q.left} scheme${q.left > 1 ? 's' : ''}</h2><p>Choose from the bar at the bottom.</p>`;
+    case 'dropCom': return `<h2>Discard a commission</h2>${q.targets.map(id => comCard(id, `data-a="card" data-id="${id}"`)).join('')}`;
+    case 'seed': return `<h2>Put an adventurer on a location (${q.left} left)</h2><p>Choose one of yours, then a location outlined in magenta. Each goes to a different location.</p><div class="row">${GOODS.map(k => `<button class="btn ${seedGood === k ? 'go' : ''}" data-a="seed" data-k="${k}" ${me.res[k] ? '' : 'disabled'}>${icon(k, me.res[k])}</button>`).join('')}</div>`;
     case 'copy': return '<h2>Use an occupied location</h2><p>Pick one outlined in magenta.</p>';
-    case 'stash': return `<h2>Leave ${rich(list(q.what))} somewhere</h2><p>Pick an empty location outlined in magenta. Whoever goes there next takes it, possibly you.</p>`;
+    case 'stash': return `<h2>Leave ${rich(list(q.what))} somewhere${q.left > 1 ? ` (${q.left} locations to go)` : ''}</h2><p>Pick a location outlined in magenta, occupied or not. Whoever goes there next takes it, possibly you.</p>`;
     case 'claim': return '<h2>Take what was left on a location</h2><p>Pick one outlined in magenta.</p>';
   }
 }
 function spotDetail() {
   const s = spotInfo(G, sel); if (!s) { sel = null; return ''; } const why = placing() ? whyNot(G, G.me, sel) : null;
-  return `<h2>${spotName(sel, s)}</h2><p class="muted">${s.group ? esc(s.group) + '. ' : ''}${s.module ? esc(MODULES[s.module].name) + '. ' : ''}${s.owner !== undefined ? `Owned by ${nm(s.owner)} (gains ${rich(list(s.toll))} when a rival visits)` : ''}</p><p>${rich(describe(s.ops))}</p>${G.stash[sel] ? `<p>Left here: ${rich(list(G.stash[sel]))}. The next visitor takes it.</p>` : ''}${inHarbour(s) ? '<p>This crew is reassigned after everyone has finished placing.</p>' : ''}${placing() ? `<div class="row"><button class="btn go" data-a="place" ${why ? 'disabled' : ''}>${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button><button class="btn" data-a="unsel">Back</button>${why ? `<span>${esc(why)}</span>` : ''}</div>` : '<div class="row"><button class="btn" data-a="unsel">Close</button></div>'}`;
+  return `<h2>${spotName(sel, s)}</h2><p class="muted">${s.group ? esc(s.group) + '. ' : ''}${s.module ? esc(MODULES[s.module].name) + '. ' : ''}${s.owner !== undefined ? `Owned by ${nm(s.owner)} (owner's share when a rival visits: ${rich(describeToll(s.toll))})` : ''}</p><p>${rich(describe(s.ops))}</p>${G.stash[sel] ? `<p>Left here: ${rich(list(G.stash[sel]))}. The next visitor takes it.</p>` : ''}${inHarbour(s) ? `<p>${G.pilotDue ? 'The pilot plays a scheme here but is not reassigned.' : 'This crew is reassigned after everyone has finished placing.'}</p>` : ''}${placing() ? `<div class="row"><button class="btn go" data-a="place" ${why ? 'disabled' : ''}>${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button><button class="btn" data-a="unsel">Back</button>${why ? `<span>${esc(why)}</span>` : ''}</div>` : '<div class="row"><button class="btn" data-a="unsel">Close</button></div>'}`;
 }
 const siteRow = () => { const b = pend()?.type === 'build'; return G.siteRow.map((id, i) => siteCard(id, b ? `data-a="site" data-i="${i}"` : '', b && site === i)).join(''); };
 const feedBox = () => '<section class="feed"><h3>Log and chat</h3><div class="feedlist log"></div><form class="chat"><input type="text" name="text" maxlength="240" placeholder="Message" aria-label="Message" autocomplete="off"><button class="btn">Send</button></form></section>';
@@ -204,16 +212,17 @@ function results() {
 function rules() {
   dlg.innerHTML = `<h2>How to play</h2><p>Score the most renown over eight rounds.</p>
   <h3>Your turn</h3><p>Send one crew to an empty location and take what it offers. Every location holds one crew, whatever the player count. You may then complete one commission by paying its cost. Play passes round the table until every crew is placed.</p>
-  <h3>Crews</h3><p>With 2, 3, 4, 5 or 6 players each house has ${[2, 3, 4, 5, 6].map(n => CREW[n]).join(', ')} crews. Everyone gets one more from round ${EXTRA_CREW_ROUND}. The long game (expansion) gives one more for the whole game. If none of your crews has a legal location left, they sit the round out.</p>
+  <h3>Crews</h3><p>With 2, 3, 4, 5 or 6 players each house has ${[2, 3, 4, 5, 6].map(n => CREW[n]).join(', ')} crews. Everyone gets one more from round ${EXTRA_CREW_ROUND}. The long game (expansion) gives one more for the whole game below six players; six players always have two. If none of your crews has a legal location, you pass and may place later if one opens; once nobody can place, the remaining crews sit the round out.</p>
   <h3>Adventurers and gold</h3><p>The basic locations give 2 dockhands, 2 smugglers, 1 navigator, 1 scholar or 4 gold. Adventurers of your choice come mostly from sites and schemes.</p>
   <h3>Commission Hall</h3><p>${ROWS.com} commissions are on offer. The hall has three locations: take one and gain ${icon('gold', 2)}; take one and draw a scheme; or replace all ${ROWS.com} on offer first and then take one.</p>
-  <h3>Building</h3><p>The Surveyors' Office lets you buy one of the ${ROWS.site} sites on offer and put it on an empty building space around the edge of the city. Each site on offer gains ${icon('renown', 1)} at the start of every round it stays unbuilt; whoever builds it takes that renown. It starts with the first round. You gain a toll whenever a rival uses your site.</p>
-  <h3>Harbour Pilot and First Mate</h3><p>The Pilotage Office, a site, engages the Harbour Pilot. Next round its holder places the pilot before anyone else, outside the harbour, and takes what that location offers; then the round starts as usual. Only one player can engage it for a round. The commission "Promote the Bosun" gives the First Mate: one more crew, at once and for the rest of the game.</p>
+  <h3>Building</h3><p>The Surveyors' Office lets you buy one of the ${ROWS.site} sites on offer and put it on an empty building space around the edge of the city. Each site on offer gains ${icon('renown', 1)} at the start of every round it stays unbuilt; whoever builds it takes that renown. It starts with the first round. You gain the owner's share whenever a rival uses your site. Nobody may own more than ${MAX_SITES} sites. Once the twelve building spaces are full, new sites go beyond the walls, below the city.</p>
+  <h3>Harbour Pilot and First Mate</h3><p>The Pilotage Office, a site, engages the Harbour Pilot. Next round its holder places the pilot before anyone else and takes what that location offers; then the round starts as usual. Sent to a harbour berth, it plays a scheme but is not reassigned. Engaging the pilot while it is out calls it off its location; while it waits for next round, nobody else can engage it. The commission "Promote the Bosun" gives the First Mate: one more crew, at once and for the rest of the game.</p>
   <h3>Schemes and the harbour</h3><p>Schemes are secret cards. The Bell Tower makes you first player and draws one. The three harbour berths each play one, without drawing. They fill in order: North, then Middle, then South. Once every crew is placed, harbour crews are reassigned in the order they arrived; the harbour is closed then. Every scheme changes the game. A summons is a commission a rival forces on you, which you must complete before any other.</p>
   <h3>Patron</h3><p>Your secret patron pays ${icon('renown', PATRON_PER_COM)} for each commission of two trades, or one patron pays ${icon('renown', PATRON_PER_SITE)} for each site you own. ${MODULES.market.name} adds six patrons who reward dealings with markers and the market.</p>
   <h3>Final scoring</h3><p>Renown, plus your patron, plus 1 for every adventurer and 1 for every 2 gold left over. Ties go to whoever has the most gold.</p>
-  <h3>${MODULES.vaults.name}</h3><p>A separate board. Its locations and cards put adventurers or gold on an empty location; the next crew sent there takes it. Its commissions are larger.</p>
-  <h3>${MODULES.market.name}</h3><p>A separate board of rich deals that hand you markers. The track holds ${TRACK}. At the end each marker you hold costs the renown shown by the track: 1 while up to 3 are off it, 2 with 4 to 6, 3 with 7 to 9, and so on up to 9. Markers held, sent out of the game and waiting on a Tally House all count. Returning a marker to the track lowers the cost for everyone; sending one out of the game does not. When the track is empty, each marker you should take costs ${icon('renown', EMPTY_TRACK)} at once instead. A Tally House gains a marker from the track at the start of each round; its visitor takes them all and, for each, may take back another of their crews and send it again at once.</p>
+  <h3>${MODULES.vaults.name}</h3><p>A separate board with three locations: take a commission and play a scheme; take 1 adventurer of your choice or a dockhand and a smuggler; draw 2 schemes. Its sites and cards put adventurers or gold on a location, occupied or not; the next crew sent there takes it first. Its commissions are larger.</p>
+  <h3>Both modules</h3><p>Playing with both always uses the long game, and ${BOTH_OUT.schemes} base schemes, ${BOTH_OUT.coms} base commissions and ${BOTH_OUT.sites} base sites are left out at random.</p>
+  <h3>${MODULES.market.name}</h3><p>A separate board of rich deals that hand you markers. The track holds ${TRACK}. At the end each marker you hold costs the renown shown by the track: 1 while up to 3 are off it, 2 with 4 to 6, 3 with 7 to 9, and so on up to 9. Markers held, sent out of the game and waiting on a Tally House all count. Returning a marker to the track lowers the cost for everyone; sending one out of the game does not. When the track is empty, each marker you should take costs ${icon('renown', EMPTY_TRACK)} at once instead. A Tally House gains a marker from the track when built and at the start of each round; its visitor takes them all and, for each, may call one of their crews placed this round back to their pool.</p>
   <h3>Room options</h3><p>Serious mode leaves out the schemes that run on luck or chaos. Pranks add schemes that change how the game looks to a rival, never the rules. With a turn timer, a turn that runs out is finished automatically with simple legal choices.</p>
   <h3>Icons</h3><p class="row">${Object.keys(SHAPES).map(k => `<span>${icon(k)} ${LABEL[k] || k}</span>`).join('')}</p><div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
   if (!dlg.open) dlg.showModal();
@@ -225,7 +234,7 @@ function prankNote() { // always say why the screen looks wrong
 }
 function render() {
   if (!G) { lobby(); return; }
-  const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; }
+  const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; seedGood = null; }
   if (!$('.table')) {
     app.innerHTML = `<div class="table"><header class="bar"></header><nav class="who" aria-label="Players"></nav><aside class="left"><div class="lsites"></div>${feedBox()}</aside><section class="map" aria-label="City board"><div class="world"></div><div class="zoom"><button data-a="zin" aria-label="Zoom in">+</button><button data-a="zout" aria-label="Zoom out">-</button><button class="fit" data-a="fit">Fit</button></div></section><aside class="side"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
   }
@@ -238,7 +247,7 @@ function render() {
   $('.who').innerHTML = G.players.map((p, i) => { const on = actor(G) === i; return `<button class="${on ? 'on' : ''}" data-a="tab" data-k="rivals" ${on ? 'aria-current="true"' : ''}>${piece(i)}<span><b>${nm(i)}${i === G.me ? ' (you)' : ''}</b><small>${on ? 'Playing now' : room.seats[i].online ? 'Waiting' : 'Offline'}</small></span><span class="nums">${icon('renown', p.res.renown)}<small>${p.crew} crew</small></span></button>`; }).join('');
   const who = $('.who'), lit = who.querySelector('.on'); if (lit) who.scrollLeft = lit.offsetLeft - who.offsetLeft - (who.clientWidth - lit.offsetWidth) / 2;
   $('.lsites').innerHTML = `<h3>Sites to build</h3>${siteRow()}`;
-  $('.hand').classList.toggle('pick', pend()?.type === 'play'); $('.hand').innerHTML = `<h3>${pend()?.type === 'play' ? 'Play one of these' : 'Your schemes'}</h3>${G.players[G.me].hand.map(id => schemeCard(id, `data-a="scheme" data-id="${id}"`)).join('') || '<p class="muted">None. The Bell Tower and the Back Stair let you draw one.</p>'}`;
+  $('.hand').classList.toggle('pick', ['play', 'discard'].includes(pend()?.type)); $('.hand').innerHTML = `<h3>${pend()?.type === 'play' ? 'Play one of these' : pend()?.type === 'discard' ? 'Discard one' : 'Your schemes'}</h3>${G.players[G.me].hand.map(id => schemeCard(id, `data-a="scheme" data-id="${id}"`)).join('') || '<p class="muted">None. The Bell Tower and the Back Stair let you draw one.</p>'}`;
   document.querySelectorAll('.feedlist').forEach(e => { const end = e.scrollHeight - e.scrollTop - e.clientHeight < 60; e.innerHTML = feed(); if (end) e.scrollTop = e.scrollHeight; });
   if (G.step === 'over' && !resultsShown) { resultsShown = true; results(); } if (G.step !== 'over' && resultsShown) { resultsShown = false; dlg.close(); }
 }
@@ -248,8 +257,9 @@ const actions = {
   rules, results, close: () => dlg.close(), start: () => send({ t: 'start' }), cover: () => send({ t: 'cover' }), lobby: () => send({ t: 'lobby' }), color: d => send({ t: 'color', color: +d.i }), remove: d => send({ t: 'remove', seat: +d.i }),
   invite: async () => { const u = location.origin + '/?room=' + room.code; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { toast(u); } },
   zin: () => centre(1.35), zout: () => centre(1 / 1.35), fit: () => fit(true), tab: d => { tab = d.k; render(); $('.body').scrollTop = 0; },
-  spot: d => { const q = pend(); if (q) { if (targetable(d.id)) move({ spot: d.id }); return; } sel = sel === d.id ? null : d.id; render(); },
+  spot: d => { const q = pend(); if (q) { if (targetable(d.id)) move(q.type === 'seed' ? { spot: d.id, good: seedGood } : { spot: d.id }); else if (q.type === 'seed' && !seedGood) toast('Choose an adventurer first'); return; } sel = sel === d.id ? null : d.id; render(); },
   scheme: d => {
+    if (pend()?.type === 'discard') { move({ card: d.id }); return; }
     const play = pend()?.type === 'play';
     if (play && matchMedia('(min-width:1101px) and (min-height:701px)').matches) { move({ card: d.id }); return; } // full text is already visible
     dlg.innerHTML = `<h2>${play ? 'Play this scheme?' : 'Your scheme'}</h2>${schemeCard(d.id)}<div class="row" style="margin-top:14px">${play ? `<button class="btn go" data-a="card" data-id="${d.id}">Play scheme</button>` : ''}<button class="btn" data-a="close">Close</button></div>${play ? '' : '<p class="muted" style="margin-top:10px">Send a crew to a Whisper Harbour berth to play a scheme.</p>'}`; dlg.showModal();
@@ -257,6 +267,7 @@ const actions = {
   place: () => move({ spot: sel }), unsel: () => { sel = null; render(); }, skip: () => move({ skip: true }),
   site: d => { site = site === +d.i ? null : +d.i; render(); },
   plot: d => { if (pend()?.type !== 'build') { toast("Build here from the Surveyors' Office"); return; } if (site === null) { toast('Choose a site first'); return; } move({ index: site, plot: d.id }); },
+  option: d => move({ option: +d.i }), seed: d => { seedGood = d.k; render(); },
   index: d => move({ index: +d.i }), card: d => { if (dlg.open) dlg.close(); move({ card: d.id }); }, target: d => move({ target: +d.i }),
   mix: d => { const o = d.w === 'give' ? give : mix; o[d.k] = Math.max(0, (o[d.k] || 0) + +d.d); if (d.w === 'give' && total(mix) > total(give)) mix = {}; render(); },
   ok: () => move(pend().type === 'swap' ? { give, goods: mix } : { goods: mix }),
