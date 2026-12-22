@@ -37,7 +37,7 @@ test('create, join, play, restart the server and resume', async t => {
   const d = await client(), e = await client(); d.send({ t: 'create', name: 'Cy' }); const s2 = await d.wait(is('joined')); e.send({ t: 'join', name: 'Di', code: s2.code }); await e.wait(is('joined'));
   e.send({ t: 'color', color: 0 }); assert.match((await e.wait(is('error'))).msg, /already/); e.send({ t: 'color', color: 7 }); await d.wait(x => x.seats?.[1]?.color === 7);
   e.send({ t: 'options', opts: { serious: true } }); assert.match((await e.wait(is('error'))).msg, /host/);
-  d.send({ t: 'options', opts: { serious: true, timer: 31 } }); await e.wait(x => x.opts?.serious && x.opts.timer === 0);
+  d.send({ t: 'options', opts: { serious: true, pranks: true, timer: 31 } }); await e.wait(x => x.opts?.serious && !x.opts.pranks && x.opts.timer === 0);
   d.send({ t: 'options', opts: { serious: true, timer: 30 } }); await e.wait(x => x.opts?.timer === 30);
   d.send({ t: 'start' }); const g = await e.wait(x => x.game); assert.ok(g.left > 0 && g.left <= 300);
   await e.wait(x => x.game?.turnNo >= 3 && x.game.log.some(l => l.text === 'ran out of time'));

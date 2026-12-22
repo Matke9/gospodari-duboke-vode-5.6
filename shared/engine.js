@@ -1,5 +1,5 @@
 // Pure rules engine. State is plain JSON; every change goes through act().
-import { GOODS, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, HOUSES, SILLY, expansion, markRate, list } from './data.js';
+import { GOODS, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, HOUSES, SILLY, isPrank, expansion, markRate, list } from './data.js';
 
 export class RuleError extends Error {}
 const need = (ok, msg) => { if (!ok) throw new RuleError(msg); };
@@ -24,11 +24,11 @@ const log = (S, p, text) => { S.log.push({ r: S.round, p, text }); if (S.log.len
 export function newGame(names, opts, seed) {
   need(!opts.sixth && !opts.long || expansion(opts), 'The sixth seat and the long game need a module');
   need(names.length >= 2 && names.length <= (opts.sixth ? 6 : 5), 'Wrong number of players');
-  const S = { v: RULES, opts, seed: seed | 0, round: 0, rounds: ROUNDS, step: 'setup', queue: [], pending: null, occ: {}, blocked: [], recallQ: [], recalling: false, plots: {}, stash: {}, siteBonus: {}, log: [], results: null };
+  const S = { v: RULES, opts, seed: seed | 0, round: 0, rounds: ROUNDS, step: 'setup', queue: [], pending: null, occ: {}, blocked: [], recallQ: [], recalling: false, plots: {}, pranks: [], stash: {}, siteBonus: {}, log: [], results: null };
   S.first = rnd(S, names.length); S.nextFirst = S.first; S.turn = S.first;
   S.comDeck = shuffle(S, ids(S, COMMISSIONS).filter(i => !COMMISSIONS[i].summons)); S.comRow = S.comDeck.splice(0, ROWS.com);
   S.siteDeck = shuffle(S, ids(S, SITES)); S.siteRow = S.siteDeck.splice(0, ROWS.site);
-  S.schemeDeck = shuffle(S, ids(S, SCHEMES).filter(i => !(opts.serious && SILLY.includes(SCHEMES[i].name)))); S.schemeDiscard = [];
+  S.schemeDeck = shuffle(S, ids(S, SCHEMES).filter(i => !(opts.serious && SILLY.includes(SCHEMES[i].name)) && (opts.pranks || !isPrank(SCHEMES[i])))); S.schemeDiscard = [];
   const patrons = shuffle(S, Object.keys(PATRONS));
   S.players = names.map((name, i) => ({
     name, house: HOUSES[i], res: { dockhand: 0, smuggler: 0, navigator: 0, scholar: 0, gold: 4 + (i - S.first + names.length) % names.length, renown: 0 },
@@ -92,6 +92,7 @@ export function canComplete(S, pi) {
   return (due.length ? due : p.coms).filter(i => canPay(p, COMMISSIONS[i].cost));
 }
 const retrievable = (S, pi) => allSpots(S).filter(i => S.occ[i]?.includes(pi) && !inHarbour(spotInfo(S, i)));
+function addPrank(S, by, on, type, left = null) { S.pranks = S.pranks.filter(x => !(x.on === on && x.type === type)); S.pranks.push({ by, on, type, left }); }
 const takeGood = (S, p) => { const bag = GOODS.flatMap(x => Array(p.res[x]).fill(x)); if (!bag.length) return null; const x = bag[rnd(S, bag.length)]; p.res[x]--; return x; };
 
 function push(S, p, ops, front = false) { const items = ops.map(op => ({ p, op })); front ? S.queue.unshift(...items) : S.queue.push(...items); }
@@ -150,6 +151,8 @@ function exec(S, pi, [op, a, b]) {
     case 'levy': for (const i of rivals(S, pi, () => true)) S.players[i].res.gold -= Math.min(a, S.players[i].res.gold); log(S, pi, `makes each rival lose up to {${a} gold}`); break;
     case 'stealScheme': { const t = rivals(S, pi, x => x.hand.length > 0); if (t.length) ask(S, pi, 'stealScheme', { targets: t }); break; }
     case 'summon': ask(S, pi, 'summon', { card: a, targets: rivals(S, pi, () => true) }); break;
+    case 'prank': ask(S, pi, 'prank', { prank: a, turns: b ?? null, targets: rivals(S, pi, () => true) }); break;
+    case 'prankAll': for (const i of rivals(S, pi, () => true)) addPrank(S, pi, i, a, b); log(S, pi, 'plays a prank on every rival'); break;
     case 'gull': { const i = rnd(S, S.players.length), x = takeGood(S, S.players[i]); log(S, null, `A gull swoops at ${S.players[i].name} and ${x ? `leaves with {1 ${x}}` : 'finds nobody worth carrying off'}.`); break; }
     case 'passHands': { const h = S.players.map(x => x.hand); S.players.forEach((x, i) => { x.hand = h[(i + h.length - 1) % h.length]; }); log(S, pi, 'makes everyone pass their schemes to the next player'); break; }
     case 'random': { const got = {}; for (let i = 0; i < a; i++) { const x = GOODS[rnd(S, 4)]; got[x] = (got[x] || 0) + 1; } gain(S, pi, got); log(S, pi, `opens a crate and gains ${list(got)}`); break; }
@@ -168,6 +171,7 @@ function run(S) {
       if (S.players[S.turn].crew > 0) { log(S, S.turn, `has nowhere to send ${S.players[S.turn].crew > 1 ? 'the remaining crews' : 'a crew'}`); S.players[S.turn].crew = 0; }
     }
     // the turn is finished: find the next player with crew left
+    if (S.pranks) { for (const x of S.pranks) if (x.on === S.turn && x.left !== null) x.left--; S.pranks = S.pranks.filter(x => x.left !== 0); }
     const n = S.players.length; let next = -1;
     for (let i = 1; i <= n; i++) if (S.players[(S.turn + i) % n].crew > 0) { next = (S.turn + i) % n; break; }
     if (next >= 0) { S.turn = next; S.step = 'place'; continue; }
@@ -252,6 +256,7 @@ function resolve(S, pi, m) {
     case 'retrieve': { need(q.targets.includes(m.spot), 'Choose one of your crews'); const occ = S.occ[m.spot]; S.pending = null; occ.splice(occ.lastIndexOf(pi), 1); p.crew++; log(S, pi, `takes back a crew from ${spotInfo(S, m.spot).name}`); break; }
     case 'stealScheme': { need(q.targets.includes(m.target), 'Choose a rival'); const v = S.players[m.target]; S.pending = null; p.hand.push(v.hand.splice(rnd(S, v.hand.length), 1)[0]); log(S, pi, `takes a scheme from ${v.name}`); break; }
     case 'summon': need(q.targets.includes(m.target), 'Choose a rival'); S.pending = null; S.players[m.target].coms.push(q.card); log(S, pi, `serves ${S.players[m.target].name} the summons "${COMMISSIONS[q.card].name}"`); break;
+    case 'prank': need(q.targets.includes(m.target), 'Choose a rival'); S.pending = null; addPrank(S, pi, m.target, q.prank, q.turns); log(S, pi, `plays a prank on ${S.players[m.target].name}`); break;
     case 'duel': {
       need(q.targets.includes(m.target), 'Choose a rival'); S.pending = null; const x = 1 + rnd(S, 6), y = 1 + rnd(S, 6), v = S.players[m.target], [win, lose] = x > y ? [p, v] : [v, p], n = x === y ? 0 : Math.min(q.n, lose.res.gold);
       lose.res.gold -= n; win.res.gold += n; log(S, pi, `duels ${v.name}, ${x} against ${y}: ${x === y ? 'a draw' : `${win.name} takes {${n} gold}`}`); break;
@@ -297,7 +302,7 @@ export function moves(S, rand = Math.random) {
   const out = { any: () => [{ goods: pick(q.n) }], payAny: () => [{ goods: pick(q.n, p.res) }], swap: () => [{ give: pick(q.n, p.res), goods: pick(q.n) }],
     com: () => S.comRow.map((_, index) => ({ index })), play: () => p.hand.map(card => ({ card })), finish: () => canComplete(S, pi).map(card => ({ card })),
     build: () => S.siteRow.flatMap((id, index) => buildCost(S, id, q.off) <= p.res.gold ? freePlots(S).map(plot => ({ index, plot })) : []),
-    ...Object.fromEntries(['steal', 'stealScheme', 'summon', 'duel', 'giveMark'].map(x => [x, () => q.targets.map(target => ({ target }))])),
+    ...Object.fromEntries(['steal', 'stealScheme', 'summon', 'prank', 'duel', 'giveMark'].map(x => [x, () => q.targets.map(target => ({ target }))])),
     ...Object.fromEntries(['retrieve', 'block', 'copy', 'stash', 'claim'].map(x => [x, () => q.targets.map(spot => ({ spot }))])),
   }[q.type]();
   if (q.optional) out.push({ skip: true });

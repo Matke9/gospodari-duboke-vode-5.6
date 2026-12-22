@@ -235,6 +235,24 @@ k('Seagull Incident', [['gull'], g({ renown: 2 })]);
 k('Pass to the Left', [['passHands'], ['draw', 1]]);
 k('Mystery Crate', [['random', 3]]);
 k('Duel at an Inconvenient Hour', [['duel', 4], g({ gold: 1 })]);
+// Pranks: a lobby option. They change what somebody sees, never what is legal.
+k('Dizzy Spell', [['prank', 'spin'], ['any', 1]]);
+k('Honk', [['prank', 'goose'], ['any', 1]]);
+k('Budget Cuts', [['prank', 'tiny'], g({ gold: 3 })]);
+k('Unflattering Nickname', [['prank', 'name'], g({ gold: 3 })]);
+k('The Colour Tax', [['prankAll', 'grey', 3], g({ gold: 2 })]);
+k('Chart Printed Upside Down', [['prank', 'flip', 2], ['any', 1], g({ gold: 1 })]);
+k('Everything Is Eels', [['prank', 'eels', 3], ['any', 1], g({ gold: 1 })]);
+k('Sea Fog, Indoors', [['prank', 'fog', 3], ['any', 1], g({ gold: 1 })]);
+k('Seasick on Dry Land', [['prankAll', 'wobble', 2], g({ gold: 2 })]);
+k('Doctor Filled In the Forms', [['prank', 'scrawl', 3], ['any', 1], g({ gold: 1 })]);
+export const isPrank = x => x.ops.some(o => o[0] === 'prank' || o[0] === 'prankAll');
+export const PRANKS = {
+  spin: 'pieces spin', goose: 'pieces are geese', tiny: 'pieces are tiny', name: 'gets an unflattering nickname', grey: 'sees no colour', flip: 'sees every location upside down',
+  eels: 'sees every location named after eels', fog: 'has fog on the map', wobble: 'has a map that will not hold still', scrawl: 'reads everything in bad handwriting',
+};
+export const NICKNAMES = ['Soggy', 'Damp', 'Allegedly', 'Lesser', 'Barnacle', 'Moist'];
+const prankText = (t, n) => PRANKS[t] + (n ? ` for their next ${n} turns` : ' until the end of the game');
 
 // ---------- Patrons: secret end-of-game scoring ----------
 export const PATRON_PER_COM = 4, PATRON_PER_SITE = 6;
@@ -274,7 +292,8 @@ export function describe(ops) {
     under: () => `Gain {${b} any}, or {${a} any} if nobody has less renown than you`, retrieve: () => 'Take back a crew you placed this round (not one in the harbour)',
     levy: () => `Each rival loses up to {${a} gold}`, stealScheme: () => 'Take a random scheme from a rival',
     summon: () => `Give a rival the summons "${COMMISSIONS[a].name}" (${list(COMMISSIONS[a].cost)}). They must complete it before any other commission`,
-    gull: () => 'A gull steals 1 adventurer from a random player, possibly you', passHands: () => 'Everyone passes their schemes to the next player', random: () => `Gain ${a} random adventurers`, duel: () => `Roll a die against a rival. The winner takes up to {${a} gold} from the loser. Ties do nothing`,
+    gull: () => 'A gull steals 1 adventurer from a random player, possibly you', passHands: () => 'Everyone passes their schemes to the next player', random: () => `Gain ${a} random adventurers`, prank: () => `Choose a rival: ${['spin', 'goose', 'tiny'].includes(a) ? 'their ' : ''}${prankText(a, b)}`, prankAll: () => `Every rival ${prankText(a, b)}`,
+    duel: () => `Roll a die against a rival. The winner takes up to {${a} gold} from the loser. Ties do nothing`,
   })[op]()).join('. ') + (ops.length ? '.' : '');
 }
 export function describePerk(p) {

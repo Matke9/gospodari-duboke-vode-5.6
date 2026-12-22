@@ -73,7 +73,7 @@ function broadcast(r) {
 const send = (w, o) => { if (w.readyState === 1) w.send(JSON.stringify(o)); };
 const cleanName = n => { const s = String(n ?? '').replace(/[\p{C}<>{}]/gu, '').trim().slice(0, 18); fail(s, 'Enter a name'); return s; };
 // The sixth seat and the long game come with the expansion, so they switch off without a module.
-const cleanOpts = o => { const x = Object.fromEntries(['vaults', 'market', 'sixth', 'long', 'serious'].map(k => [k, o?.[k] === true])); x.timer = TIMERS.includes(o?.timer) ? o.timer : 0; if (!expansion(x)) x.sixth = x.long = false; return x; };
+const cleanOpts = o => { const x = Object.fromEntries(['vaults', 'market', 'sixth', 'long', 'serious', 'pranks'].map(k => [k, o?.[k] === true])); if (x.serious) x.pranks = false; x.timer = TIMERS.includes(o?.timer) ? o.timer : 0; if (!expansion(x)) x.sixth = x.long = false; return x; };
 function enter(w, r, token) { leave(w); w.token = token; w.r = r; r.sockets.add(w); send(w, { t: 'joined', code: r.room.code, token }); broadcast(r); }
 function leave(w) { const r = w.r; if (!r) return; r.sockets.delete(w); w.r = null; if (r.sockets.size) broadcast(r); else { clearTimeout(r.clock); live.delete(r.room.code); } } // the clock stops while nobody is connected
 

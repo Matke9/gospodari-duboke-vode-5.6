@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, moves, actor, view, RuleError, whyNot, scorePlayer, siteRenown, CREW, timeout } from '../shared/engine.js';
-import { COMMISSIONS, SITES, SCHEMES, PATRONS, SPOTS, PLOTS, describe, describePerk, describePatron, markRate, SILLY } from '../shared/data.js';
+import { COMMISSIONS, SITES, SCHEMES, PATRONS, SPOTS, PLOTS, describe, describePerk, describePatron, markRate, SILLY, isPrank } from '../shared/data.js';
 
 const rng = s => () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
 const scheme = name => 'b' + Object.values(SCHEMES).findIndex(x => x.name === name);
@@ -140,4 +140,13 @@ test('running out of time finishes exactly one turn, legally, at any point', () 
       if (actor(S) === null) break; S = timeout(S, rand); assert.ok(actor(S) === null || S.turnNo === no + 1); assert.ok(++n < 500); }
     assert.equal(S.round, 8);
   }
+});
+test('pranks are opt-in, time out after the victim has taken that many turns, and always finish', () => {
+  const has = o => { const S = newGame(['A', 'B'], o, 3); return [...S.schemeDeck, ...S.players.flatMap(p => p.hand)].filter(i => isPrank(SCHEMES[i])).length; };
+  assert.equal(has({}), 0); assert.equal(has({ pranks: true }), 10);
+  let S = newGame(['A', 'B'], { pranks: true }, 5); const v = actor(S); S.pranks = [{ by: 1 - v, on: v, type: 'grey', left: 2 }, { by: 1 - v, on: v, type: 'spin', left: null }];
+  for (let i = 0; i < 3; i++) { const no = S.turnNo; S = timeout(S, () => 0); assert.equal(S.turnNo, no + 1); assert.equal(S.pranks.length, i < 2 ? 2 : 1); }
+  let r = 9, seen = 0; const rand = () => (r = r * 16807 % 2147483647) / 2147483647;
+  for (let s = 1; s <= 12; s++) { let T = newGame(['A', 'B', 'C'], { pranks: true }, s); while (actor(T) !== null) { const ms = moves(T, rand); T = act(T, actor(T), ms[Math.floor(rand() * ms.length)]); seen = Math.max(seen, T.pranks.length); } }
+  assert.ok(seen > 0);
 });

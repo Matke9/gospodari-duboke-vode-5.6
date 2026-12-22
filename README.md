@@ -31,7 +31,7 @@ Keep the service at one replica, because live rooms are held in memory.
 - Rooms untouched for 14 days are deleted.
 - A game saved under an older rules version is dropped when its room is next opened; the players return to the lobby and keep their seats.
 
-- Room options (modules, sixth seat, long game, serious mode, turn timer) and each player's piece are chosen in the lobby. The host sets the options.
+- Room options (modules, sixth seat, long game, serious mode, pranks, turn timer) and each player's piece are chosen in the lobby. The host sets the options.
 - With a turn timer, the server finishes a turn that runs out. The clock stops while nobody is connected.
 
 ## Code

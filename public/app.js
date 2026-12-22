@@ -1,4 +1,4 @@
-import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, BOARDS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, expansion, markRate, describe, describePerk, describePatron, list } from '/shared/data.js';
+import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, BOARDS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, expansion, markRate, describe, describePerk, describePatron, list } from '/shared/data.js';
 import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, CREW, EXTRA_CREW_ROUND } from '/shared/engine.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -24,11 +24,15 @@ const icon = (k, n = '') => `<span class="i">${n}<svg viewBox="0 0 20 20" role="
 const rich = t => esc(t).replace(/\{(\d+) (\w+)\}/g, (_, n, k) => icon(k, n));
 const COLORS = ['#c8371b', '#1c66b8', '#2c7d3d', '#e8b11a', '#7c3a93', '#20292e', '#e0701a', '#d65a9a'];
 const PIECES = ['<circle cx="12" cy="12" r="10"/>', '<rect x="2.500" y="2.500" width="19" height="19"/>', '<path d="M12 1l11 21H1z"/>', '<path d="M12 1l11 11-11 11L1 12z"/>', '<path d="M7 2h10l6 10-6 10H7L1 12z"/>', '<path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7z"/>', '<path d="M12 1l3.200 7.300 7.800.8-5.900 5.300 1.700 7.800-6.800-4-6.800 4 1.700-7.800L1 9.100l7.800-.8z"/>', '<path d="M12 22C4 16 1 12 1 7.500 1 4 3.500 2 6.500 2 9 2 11 3.500 12 5.500 13 3.500 15 2 17.500 2 20.500 2 23 4 23 7.500 23 12 20 16 12 22z"/>'];
-const nm = i => esc(G.players[i].name);
-const spotName = (id, s) => esc(s.name);
+// Pranks only change what is drawn, never what is legal.
+const pranked = (i, type) => !!G?.pranks?.some(x => x.on === i && x.type === type);
+const nm = i => (pranked(i, 'name') ? NICKNAMES[i] + ' ' : '') + esc(G.players[i].name);
+const GOOSE = '<path d="M3 13c2-1 4-1 6-1V6c0-4 6-5 7-1l5 2-5 1v4c4 3 2 9-4 9H9c-4 0-6-4-6-8z"/><circle cx="13.500" cy="5" r=".9" fill="#fff" stroke="none"/>';
+const eel = id => ['Eel', 'More Eels', 'Eel Annexe', 'Regrettable Eel', 'Eel (Large)', 'House of Eels', 'Probably an Eel', 'Eel Street', 'Saint Eel'][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 9];
+const spotName = (id, s) => pranked(G.me, 'eels') ? eel(id) : esc(s.name);
 const COLOR_NAMES = ['Red', 'Blue', 'Green', 'Yellow', 'Purple', 'Black', 'Orange', 'Pink'];
-const mark = (c, label) => `<svg class="pc" viewBox="0 0 24 24" role="img" aria-label="${esc(label)}" fill="${COLORS[c]}" stroke="#fff" stroke-width="1.500">${PIECES[c]}</svg>`;
-const piece = i => mark(room.seats[i].color, room.seats[i].name);
+const mark = (c, label, cls = '', shape = PIECES[c]) => `<svg class="pc ${cls}" viewBox="0 0 24 24" role="img" aria-label="${esc(label)}" fill="${COLORS[c]}" stroke="#fff" stroke-width="1.500">${shape}</svg>`;
+const piece = i => mark(room.seats[i].color, room.seats[i].name, ['spin', 'tiny'].filter(t => pranked(i, t)).join(' '), pranked(i, 'goose') ? GOOSE : undefined);
 
 // ---------- connection ----------
 let retry = 0, toastTimer, ends = null;
@@ -59,7 +63,7 @@ const coverArt = () => `<svg viewBox="0 0 1000 1000" preserveAspectRatio="xMidYM
 const optRow = (k, title, text, on, dis) => `<label class="opt"><input type="checkbox" name="${k}" ${on ? 'checked' : ''} ${dis ? 'disabled' : ''}><div><b>${title}</b><span>${text}</span></div></label>`;
 // The sixth seat and the long game come with the expansion: they need at least one module.
 const optRows = (o, dis) => { const x = !expansion(o); return Object.entries(MODULES).map(([k, m]) => optRow(k, m.name, m.text, o[k], dis)).join('') + optRow('sixth', 'Sixth seat (expansion)', 'Raises the limit from five players to six. Needs a module.', o.sixth && !x, dis || x) + optRow('long', 'Long game (expansion)', 'Every player gets one more crew for the whole game. Still eight rounds. Needs a module.', o.long && !x, dis || x); };
-const readOpts = f => { const o = Object.fromEntries(['vaults', 'market', 'sixth', 'long', 'serious'].map(k => [k, f.elements[k].checked])); o.timer = +f.elements.timer.value; if (!expansion(o)) o.sixth = o.long = false; return o; };
+const readOpts = f => { const o = Object.fromEntries(['vaults', 'market', 'sixth', 'long', 'serious', 'pranks'].map(k => [k, f.elements[k].checked])); o.timer = +f.elements.timer.value; if (!expansion(o)) o.sixth = o.long = false; if (o.serious) o.pranks = false; return o; };
 const frame = html => { app.innerHTML = `<div class="door"><div class="cover">${coverArt()}<div><h1>Floodmark</h1><p>The city sinks a little every year. Your house intends to own what is left.</p></div></div><div class="desk">${html}</div></div>`; };
 function door() {
   document.title = 'Floodmark'; const code = new URLSearchParams(location.search).get('room') || '', name = esc(store.get('name') || '');
@@ -75,7 +79,7 @@ function lobby() {
   app.innerHTML = `<div class="lobby"><header class="lhead"><h1>Floodmark</h1><div><span>Room code</span><b class="code">${room.code}</b></div><button class="btn" data-a="invite">Copy invite link</button><button class="btn" data-a="rules">How to play</button></header>
   <div class="lgrid"><section><h2>Players <span class="muted">${n} of ${max}</span></h2>${room.seats.map((s, i) => `<div class="seat">${piece(i)}<b>${esc(s.name)}${i === room.me ? ' (you)' : ''}</b><span class="muted">House ${HOUSES[s.color]}${i === room.host ? ', host' : ''}${s.online ? '' : ', offline'}</span>${host && i !== room.me ? `<button class="btn" data-a="remove" data-i="${i}" aria-label="Remove ${esc(s.name)}">Remove</button>` : ''}</div>`).join('')}${n < max ? '<div class="seat muted">Waiting for more players</div>' : ''}
   <h2 style="margin-top:26px">Your piece</h2><div class="swatches">${HOUSES.map((h, c) => { const by = room.seats.findIndex(s => s.color === c); return `<button class="sw ${c === mine ? 'on' : ''}" data-a="color" data-i="${c}" aria-pressed="${c === mine}" ${by >= 0 && c !== mine ? 'disabled' : ''}>${mark(c, COLOR_NAMES[c])}<b>${h}</b><small>${c === mine ? 'Yours' : by >= 0 ? esc(room.seats[by].name) : COLOR_NAMES[c]}</small></button>`; }).join('')}</div></section>
-  <section><form id="opts"><h2>Options</h2>${host ? '' : '<p class="muted">Only the host can change these.</p>'}${optRows(room.opts, !host)}${optRow('serious', 'Serious mode', 'Leaves out the four schemes that run on luck or chaos.', room.opts.serious, !host)}
+  <section><form id="opts"><h2>Options</h2>${host ? '' : '<p class="muted">Only the host can change these.</p>'}${optRows(room.opts, !host)}${optRow('serious', 'Serious mode', 'Leaves out the four schemes that run on luck or chaos.', room.opts.serious, !host)}${optRow('pranks', 'Pranks', 'Adds ten schemes that mess with what rivals see, such as geese, fog and spinning pieces. Not with serious mode.', room.opts.pranks, !host || room.opts.serious)}
   <label class="opt"><div style="flex:1"><b>Turn timer</b><span>When time runs out, the turn is finished automatically.</span></div><select name="timer" ${host ? '' : 'disabled'}>${TIMERS.map(s => `<option value="${s}" ${s === room.opts.timer ? 'selected' : ''}>${s ? clockText(s) : 'Off'}</option>`).join('')}</select></label></form></section></div>
   <footer class="lfoot">${host ? `<button class="btn go" data-a="start" ${n < 2 ? 'disabled' : ''}>Start game</button>${n < 2 ? '<span>Needs at least two players</span>' : ''}` : '<span>Waiting for the host to start the game</span>'}</footer></div>`;
   $('.lobby').scrollTop = y; if (keep) $(keep)?.focus();
@@ -147,7 +151,7 @@ const schemeCard = (id, attr = '') => { const s = SCHEMES[id], el = attr ? 'butt
 const resRow = p => `<div class="res">${[...GOODS, 'gold', 'renown'].map(k => icon(k, p.res[k])).join('')}${G.opts.market ? icon('marker', p.markers) : ''}</div>`;
 const stepper = (kind, o, max, left) => GOODS.map(k => `<div class="step"><span>${icon(k)} ${NAME(k)}</span><button class="btn" data-a="mix" data-k="${k}" data-w="${kind}" data-d="-1" aria-label="Fewer ${LABEL[k]}" ${o[k] ? '' : 'disabled'}>-</button><output>${o[k] || 0}</output><button class="btn" data-a="mix" data-k="${k}" data-w="${kind}" data-d="1" aria-label="More ${LABEL[k]}" ${left > 0 && (o[k] || 0) < (max?.[k] ?? 99) ? '' : 'disabled'}>+</button></div>`).join('');
 const total = o => Object.values(o).reduce((a, b) => a + b, 0);
-const WAIT = { any: 'choosing adventurers', payAny: 'choosing adventurers to pay', com: 'choosing a commission', play: 'choosing a scheme', build: 'choosing a site', steal: 'choosing a rival', giveMark: 'choosing a rival', stealScheme: 'choosing a rival', summon: 'choosing who to summon', duel: 'choosing an opponent', retrieve: 'taking back a crew', block: 'choosing a location', copy: 'choosing a location', stash: 'choosing where to leave something', claim: 'choosing what to take', finish: 'reviewing commissions', swap: 'swapping adventurers' };
+const WAIT = { any: 'choosing adventurers', payAny: 'choosing adventurers to pay', com: 'choosing a commission', play: 'choosing a scheme', build: 'choosing a site', steal: 'choosing a rival', giveMark: 'choosing a rival', stealScheme: 'choosing a rival', summon: 'choosing who to summon', prank: 'planning something', duel: 'choosing an opponent', retrieve: 'taking back a crew', block: 'choosing a location', copy: 'choosing a location', stash: 'choosing where to leave something', claim: 'choosing what to take', finish: 'reviewing commissions', swap: 'swapping adventurers' };
 const adv = n => `${n} adventurer${n > 1 ? 's' : ''}`;
 
 function prompt() {
@@ -167,7 +171,7 @@ function prompt() {
     case 'play': return '<h2>Play a scheme</h2><p>Choose one from the bar at the bottom.</p>';
     case 'finish': return `<h2>Complete a commission?</h2>${canComplete(G, G.me).map(id => comCard(id, `data-a="card" data-id="${id}"`, true)).join('')}${skip}`;
     case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off} gold off.</p>` : ''}${site === null ? '<p class="wide">Pick one from the left sidebar.</p>' : ''}<div class="narrow">${siteRow()}</div>${skip}`;
-    case 'steal': case 'giveMark': case 'stealScheme': case 'summon': case 'duel': return `<h2>${{ summon: 'Who gets the summons?', duel: 'Choose an opponent' }[q.type] || 'Choose a rival'}</h2>${q.type === 'summon' ? comCard(q.card) : ''}<div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${nm(i)}</button>`).join('')}</div>`;
+    case 'steal': case 'giveMark': case 'stealScheme': case 'summon': case 'prank': case 'duel': return `<h2>${{ summon: 'Who gets the summons?', prank: 'Choose your victim', duel: 'Choose an opponent' }[q.type] || 'Choose a rival'}</h2>${q.type === 'summon' ? comCard(q.card) : ''}<div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${nm(i)}</button>`).join('')}</div>`;
     case 'block': return '<h2>Close a location</h2><p>Pick an empty location on the map.</p>';
     case 'retrieve': return '<h2>Take back a crew</h2><p>Pick a location outlined in magenta. You can place that crew again.</p>';
     case 'copy': return '<h2>Use an occupied location</h2><p>Pick one outlined in magenta.</p>';
@@ -207,11 +211,15 @@ function rules() {
   <h3>Final scoring</h3><p>Renown, plus your patron, plus 1 for every adventurer and 1 for every 2 gold left over. Ties go to whoever has the most gold.</p>
   <h3>${MODULES.vaults.name}</h3><p>A separate board. Its locations and cards put adventurers or gold on an empty location; the next crew sent there takes it. Its commissions are larger.</p>
   <h3>${MODULES.market.name}</h3><p>A separate board of rich deals that hand you markers. At the end each marker costs 1 renown while there are up to 3 among all players, 2 with 4 to 6, 3 with 7 to 9, and so on. Discarding markers lowers it for everyone.</p>
-  <h3>Room options</h3><p>Serious mode leaves out the schemes that run on luck or chaos. With a turn timer, a turn that runs out is finished automatically with simple legal choices.</p>
+  <h3>Room options</h3><p>Serious mode leaves out the schemes that run on luck or chaos. Pranks add schemes that change how the game looks to a rival, never the rules. With a turn timer, a turn that runs out is finished automatically with simple legal choices.</p>
   <h3>Icons</h3><p class="row">${Object.keys(SHAPES).map(k => `<span>${icon(k)} ${LABEL[k] || k}</span>`).join('')}</p><div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
   if (!dlg.open) dlg.showModal();
 }
 
+function prankNote() { // always say why the screen looks wrong
+  const mine = (G.pranks || []).filter(x => x.on === G.me); if (!mine.length || G.step === 'over') return '';
+  return `<p class="prank">${mine.map(x => `Pranked by ${nm(x.by)}: ${{ spin: 'your pieces spin', goose: 'your pieces are geese', tiny: 'your pieces are tiny', name: `you are now ${nm(G.me)}`, grey: 'you see no colour', flip: 'locations are upside down', eels: 'every location is eels', fog: 'there is fog on your map', wobble: 'your map will not hold still', scrawl: 'everything is badly handwritten' }[x.type]}${x.left ? ` (${x.left} turn${x.left > 1 ? 's' : ''} left)` : ''}`).join('<br>')}</p>`;
+}
 function render() {
   if (!G) { lobby(); return; }
   const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; }
@@ -220,7 +228,8 @@ function render() {
   }
   $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span>${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `<span class="st">Extra crew from round ${EXTRA_CREW_ROUND}</span>` : ''}<span class="clock" aria-label="Time left this turn" hidden></span><span class="sp"></span><button data-a="rules">Rules</button>`; tick();
   $('.world').innerHTML = chart() + nodes(); if (!opened) { opened = true; fit(); }
-  $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt();
+  $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt() + prankNote();
+  $('.table').className = ['table', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].filter(t => pranked(G.me, t))].join(' ');
   $('.tabs').innerHTML = [['mine', 'My house'], ['offers', 'On offer'], ['rivals', 'Players'], ['log', 'Chat']].map(([k, n]) => `<button role="tab" class="${k === 'log' ? 'narrow' : ''}" aria-selected="${tab === k}" data-a="tab" data-k="${k}">${n}</button>`).join('');
   $('.body').innerHTML = body(); $('.side').classList.toggle('chatting', tab === 'log'); document.title = `${myTurn() ? 'Your turn: ' : ''}${G.players[G.me].name}, Floodmark`;
   $('.who').innerHTML = G.players.map((p, i) => { const on = actor(G) === i; return `<button class="${on ? 'on' : ''}" data-a="tab" data-k="rivals" ${on ? 'aria-current="true"' : ''}>${piece(i)}<span><b>${nm(i)}${i === G.me ? ' (you)' : ''}</b><small>${on ? 'Playing now' : room.seats[i].online ? 'Waiting' : 'Offline'}</small></span><span class="nums">${icon('renown', p.res.renown)}<small>${p.crew} crew</small></span></button>`; }).join('');
