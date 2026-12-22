@@ -26,6 +26,7 @@ test('create, join, play, restart the server and resume', async t => {
   const [on, off] = m.game.turn === 0 ? [a, b] : [b, a];
   off.send({ t: 'move', move: { spot: 'causeway' } }); assert.match((await off.wait(is('error'))).msg, /turn/);
   on.send({ t: 'move', move: { spot: 'causeway' } }); await on.wait(x => x.t === 'room' && x.game?.occ.causeway);
+  b.send({ t: 'chat', text: '  <b>ahoy</b>\n ' }); await a.wait(x => x.game?.log.some(l => l.p === 1 && l.chat === '<b>ahoy</b>'));
   await halt(); await boot();
   const c = await client(); c.send({ t: 'resume', code: seat.code, token: 'wrong' }); await c.wait(is('gone'));
   c.send({ t: 'resume', code: seat.code, token: seat.token }); const back = await c.wait(is('room')); assert.equal(back.game.occ.causeway.length, 1); assert.equal(back.me, 0);

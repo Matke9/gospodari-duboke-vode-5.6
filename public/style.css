@@ -30,7 +30,17 @@ h1,h2,.sea{font-family:News,Georgia,serif;font-style:italic;font-weight:600;line
 .code{font-size:3rem;font-weight:700;letter-spacing:.12em;line-height:1}
 .seat{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}.seat b{flex:1;overflow-wrap:anywhere}
 /* table */
-.table{height:100%;display:grid;grid-template:auto minmax(0,1fr)/minmax(0,1fr) 400px;grid-template-areas:"bar bar" "map side"}
+.table{height:100%;display:grid;grid-template:auto auto minmax(0,1fr) auto/270px minmax(0,1fr) 350px;grid-template-areas:"bar bar bar" "who who who" "left map side" "hand hand hand"}
+.table .narrow{display:none}
+.who{grid-area:who;display:flex;gap:6px;padding:6px 10px;background:var(--deep2);overflow-x:auto}
+.who button{flex:1 0 auto;display:flex;align-items:center;gap:8px;padding:4px 10px;border:2px solid transparent;border-radius:6px;background:var(--paper);text-align:left;line-height:1.15;min-height:44px}.who button>span:nth-of-type(1){flex:1}.who small{display:block;color:var(--soft)}.who .nums{text-align:right}
+.who button.on{background:var(--mag);color:#fff}.who button.on small{color:#fff;font-weight:600}
+.left{grid-area:left;display:flex;flex-direction:column;min-height:0;border-right:2px solid var(--ink);background:var(--paper)}.lsites{padding:10px 12px 4px;flex:0 1 auto;max-height:55%;overflow:auto;border-bottom:2px solid var(--ink)}
+.left h3,.hand h3,.feed h3{font-size:1rem;margin-bottom:6px}
+.feed{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 12px}.feedlist{flex:1;min-height:60px;overflow:auto;overscroll-behavior:contain}.side .feed{display:none;padding:6px 12px}.side .feed h3{display:none}.side .feedlist{min-height:0}.side.chatting .now{max-height:45%}.log .say{background:#dcecf0;padding:4px 7px;border-radius:4px}
+.chat{display:flex;gap:6px;padding-top:8px}.chat input{flex:1;min-width:0;padding:8px 10px;border:1.5px solid var(--ink);border-radius:6px;background:var(--card);font-size:16px}
+.hand{grid-area:hand;display:flex;gap:8px;align-items:stretch;padding:8px 12px;overflow-x:auto;border-top:2px solid var(--ink);background:var(--paper)}.hand h3{flex:none;width:66px;align-self:center;margin:0}.hand p{align-self:center}.hand .cd{flex:0 0 285px;height:104px;margin:0;overflow:hidden;font-size:.93rem;line-height:1.25}
+.sendit{position:absolute;width:200px;height:48px;z-index:3;transform-origin:50% 100%;transform:scale(clamp(1,calc(.95/var(--k,1)),1.25))}
 .bar{grid-area:bar;background:var(--deep);color:var(--paper);display:flex;align-items:center;gap:18px;padding:7px 14px;min-width:0}
 .bar h1{font-size:1.45rem}.bar .st{white-space:nowrap}.bar .st b{font-size:1.1rem}.bar .sp{flex:1}
 .bar button{background:none;border:1px solid #7fa0ab;color:inherit;border-radius:6px;padding:6px 11px;min-height:38px}
@@ -66,11 +76,16 @@ dialog{margin:auto;border:2px solid var(--ink);border-radius:8px;background:var(
 .pc.tiny{transform:scale(.4)}.pc.spin{transform:rotate(37deg)}.grey{filter:grayscale(1)}.flip .node{transform:rotate(180deg)}
 .fog .map::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 25% 35%,#eef3f3c4 0 18%,transparent 48%),radial-gradient(ellipse at 72% 62%,#eef3f3c4 0 20%,transparent 52%),#eef3f340}
 .scrawl,.scrawl h2{font-family:Comic,cursive}.wobble .node{transform:rotate(-3deg)}
+@media (max-width:1100px),(max-height:480px){
+ .table{grid-template-columns:minmax(0,1fr) 350px;grid-template-areas:"bar bar" "who who" "map side" "hand hand"}.table .narrow{display:revert}.table .wide,.left{display:none}
+ .side.chatting .feed{display:flex}.side.chatting .body{display:none}
+}
+@media (max-width:820px),(max-height:700px){.hand{padding:6px 10px;gap:6px}.hand .cd{flex:none;width:auto;height:auto;min-height:44px;padding:6px 11px}.hand .cd br,.hand .cd span{display:none}.hand h3{width:auto}.who{padding:4px 6px}.who button{padding:2px 8px}}
 @media (max-width:820px){
  .door{display:block}.cover{min-height:36vh}.desk{justify-content:flex-start}
- .table{grid-template:auto minmax(0,1fr) minmax(0,1.05fr)/minmax(0,1fr);grid-template-areas:"bar" "map" "side"}.side{border-left:0;border-top:2px solid var(--ink)}
+ .table{grid-template:auto auto minmax(0,1fr) minmax(0,1.05fr) auto/minmax(0,1fr);grid-template-areas:"bar" "who" "map" "side" "hand"}.side{border-left:0;border-top:2px solid var(--ink)}
  .bar{gap:11px;padding:6px 10px;font-size:.95rem}.bar h1{display:none}.now{padding:9px 12px;max-height:66%}.now h2{font-size:1.15rem}.zoom{flex-direction:row;right:8px;bottom:8px}.zoom button{width:44px;height:44px}
 }
-@media (max-width:820px) and (orientation:landscape),(max-height:480px){.table{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 320px;grid-template-areas:"bar bar" "map side"}.side{border-top:0;border-left:2px solid var(--ink)}}
+@media (max-width:820px) and (orientation:landscape),(max-height:480px){.table{grid-template:auto auto minmax(0,1fr) auto/minmax(0,1fr) 320px;grid-template-areas:"bar bar" "who who" "map side" "hand hand"}.side{border-top:0;border-left:2px solid var(--ink)}}
 @keyframes spin{to{rotate:360deg}}@keyframes sway{50%{rotate:7deg;translate:8px 5px}}
 @media (prefers-reduced-motion:no-preference){.pc.spin{animation:spin 1.6s linear infinite}.wobble .node{animation:sway 3.4s ease-in-out infinite}.world.ease{transition:transform .25s ease-out}.water{transition:opacity .9s}#toast{transition:opacity .2s}}

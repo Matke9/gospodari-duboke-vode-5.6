@@ -14,6 +14,8 @@ export function rnd(S, n) { // mulberry32, seed kept in state
   return Math.floor(((t ^ (t >>> 14)) >>> 0) / 4294967296 * n);
 }
 function shuffle(S, a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(S, i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+// Chat shares the log so both stay in the order they happened.
+export function say(S, p, chat) { S.log.push({ r: S.round, p, chat }); if (S.log.length > 250) S.log.shift(); }
 const inPlay = (S, x) => !x.mod || S.opts[x.mod];
 const ids = (S, o) => Object.keys(o).filter(i => inPlay(S, o[i]));
 const log = (S, p, text) => { S.log.push({ r: S.round, p, text }); if (S.log.length > 250) S.log.shift(); };

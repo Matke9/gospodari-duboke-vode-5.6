@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, randomInt } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocketServer } from 'ws';
-import { newGame, act, view, actor, moves, RuleError } from '../shared/engine.js';
+import { newGame, say, act, view, actor, moves, RuleError } from '../shared/engine.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DATA = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || join(ROOT, 'data');
@@ -79,6 +79,10 @@ const handlers = {
   },
   start(w, m, r, me) { fail(me === r.room.host, 'Only the host can do that'); fail(!r.room.game || r.room.game.step === 'over', 'The game has started'); r.room.game = newGame(r.room.seats.map(s => s.name), { ...r.room.opts }, randomInt(2 ** 31)); },
   move(w, m, r, me) { fail(r.room.game, 'The game has not started'); r.room.game = act(r.room.game, me, m.move); },
+  chat(w, m, r, me) {
+    fail(r.room.game, 'Chat opens when the game starts'); const text = String(m.text ?? '').replace(/\p{C}/gu, ' ').trim().slice(0, 240);
+    fail(text, 'Write a message first'); say(r.room.game, me, text);
+  },
   // The host can play one simple step for somebody who has disconnected, so the table is never stuck.
   cover(w, m, r, me) {
     fail(me === r.room.host, 'Only the host can do that'); const g = r.room.game, who = g && actor(g); fail(g && who !== null, 'Nothing to cover'); fail(!online(r)[who], 'That player is connected');
