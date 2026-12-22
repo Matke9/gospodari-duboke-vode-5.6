@@ -48,7 +48,7 @@ select{font:inherit;color:inherit;padding:8px 10px;border:1.5px solid var(--ink)
 .table{height:100%;display:grid;grid-template:auto auto minmax(0,1fr) auto/270px minmax(0,1fr) 350px;grid-template-areas:"bar bar bar" "who who who" "left map side" "hand hand hand"}
 .table .narrow{display:none}
 .who{grid-area:who;display:flex;gap:6px;padding:6px 10px;background:var(--deep2);overflow-x:auto}
-.who button{flex:1 0 auto;display:flex;align-items:center;gap:8px;padding:4px 10px;border:2px solid transparent;border-radius:6px;background:var(--paper);text-align:left;line-height:1.15;min-height:44px}.who button>span:nth-of-type(1){flex:1}.who small{display:block;color:var(--soft)}.who .nums{text-align:right}
+.who button{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:4px 10px;border:2px solid transparent;border-radius:6px;background:var(--paper);text-align:left;line-height:1.15;min-height:44px}.who button>span:nth-of-type(1){flex:1}.who small{display:block;color:var(--soft)}.who .nums{text-align:right}
 .who button.on{background:var(--mag);color:#fff}.who button.on small{color:#fff;font-weight:600}
 .left{grid-area:left;display:flex;flex-direction:column;min-height:0;border-right:2px solid var(--ink);background:var(--paper)}.lsites{padding:10px 12px 4px;flex:0 1 auto;max-height:55%;overflow:auto;border-bottom:2px solid var(--ink)}
 .left h3,.hand h3,.feed h3{font-size:1rem;margin-bottom:6px}

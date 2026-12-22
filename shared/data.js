@@ -6,9 +6,12 @@ export const TRADES = { works: 'Works', salvage: 'Salvage', trade: 'Trade', lore
 export const HOUSES = ['Heron', 'Otter', 'Pike', 'Cormorant', 'Eel', 'Crab', 'Swan', 'Newt']; // one per piece a player can pick
 export const TIMERS = [0, 30, 60, 90, 120, 180]; // seconds per turn, 0 is off
 export const ROWS = { com: 4, site: 3 }; // commissions and sites on display
+export const HARBOUR = ['q1', 'q2', 'q3']; // berths fill in this order
+// Markers: a limited supply on a track. Once it is empty, each marker you should take costs EMPTY_TRACK renown at once.
+export const TRACK = 25, EMPTY_TRACK = 10;
 export const MODULES = {
   vaults: { name: 'The Drowned Vaults', text: 'A separate board where visits leave adventurers or gold on other locations for whoever goes there next, and larger commissions.' },
-  market: { name: 'The Brackwater Market', text: 'A separate board of rich deals that hand you markers. Every marker held by anyone makes each marker cost more at the end.' },
+  market: { name: 'The Brackwater Market', text: 'A separate board of rich deals that hand you markers. The supply of markers is limited, and every marker taken from it makes each marker cost more at the end.' },
 };
 // The sixth seat and the long game come with the expansion, so they need at least one module.
 export const expansion = o => !!(o.vaults || o.market);
@@ -47,7 +50,7 @@ export const BOARDS = { city: { x: 300, y: 0, w: 1400, h: 1090 }, market: { x: 1
 // ---------- Commissions ----------
 const WORTH = { dockhand: 1, smuggler: 1, navigator: 2, scholar: 2, gold: 0.5, renown: 0.5 };
 const worth = o => Object.entries(o).reduce((n, [k, v]) => n + WORTH[k] * v, 0);
-const opsWorth = ops => ops.reduce((n, [k, a]) => n + (k === 'gain' ? worth(a) : k === 'any' ? a * 1.5 : k === 'mark' ? -2.5 * a : k === 'clear' ? 1.5 * a : k === 'stash' ? 0 : k === 'build' ? 3 : k === 'crew' ? 3 : a || 1), 0);
+const opsWorth = ops => ops.reduce((n, [k, a, b]) => n + (k === 'gain' ? worth(a) : k === 'any' ? a * 1.5 : k === 'mark' ? -2.5 * a : k === 'clear' || k === 'box' ? 1.5 * a : k === 'stash' ? 0 : k === 'build' ? 3 : k === 'crew' ? 3 : k === 'mate' ? 6 : k === 'steal' ? (a === 'goods' ? b : worth({ [a]: b })) : a || 1), 0);
 export const COMMISSIONS = {};
 const c = (trade, name, cost, reward = [], perk = null, mod = null) => {
   const v = worth(cost);
@@ -82,7 +85,7 @@ c('trade', 'Glass for the Southern Buyers', { navigator: 2, gold: 2 }, [g({ gold
 c('trade', 'Float a Public Company', { gold: 12, scholar: 2 });
 c('trade', 'Settle the Dockhands Strike', { gold: 6, dockhand: 2 }, [['crew']]);
 c('trade', 'Weights and Measures', { smuggler: 2, gold: 3 }, [], { on: 'gold', give: { gold: 1 } });
-c('trade', 'Warehouse on Credit', { gold: 4, dockhand: 2 }, [['build', 3]]);
+c('trade', 'Warehouse on Credit', { gold: 4, dockhand: 2 }, [['build', 'free']]);
 c('trade', 'Winter Grain Agreement', { gold: 5, dockhand: 2 }, [['any', 1]]);
 c('lore', 'Chart the New Shoals', { navigator: 2, scholar: 1 });
 c('lore', 'A Lens for the Lighthouse', { navigator: 3, smuggler: 1 });
@@ -120,16 +123,27 @@ c('works', 'Bigger Bell, Better Air', { smuggler: 4, dockhand: 2 }, [['any', 2],
 // Market
 c('shadow', 'Own a Magistrate', { scholar: 2, gold: 2 }, [['mark', 2]], null, 'market');
 c('trade', 'Untaxed Spirits', { dockhand: 2, gold: 2 }, [g({ gold: 8 }), ['mark', 1]], null, 'market');
-c('shadow', 'Turn Informant', { scholar: 2, gold: 2 }, [['clear', 3]], null, 'market');
+c('shadow', 'Turn Informant', { scholar: 2, gold: 2 }, [['box', 3]], null, 'market');
 c('works', 'Foundations of Dubious Sand', { dockhand: 3 }, [['mark', 1]], null, 'market');
 c('lore', 'Publish the Black Ledger', { scholar: 2, navigator: 1 }, [['clear', 2]], null, 'market');
 c('salvage', 'Strip a Ship That Is Not Yet Wrecked', { smuggler: 2 }, [['any', 3], ['mark', 2]], null, 'market');
-c('trade', 'Buy Back Your Good Name', { gold: 9 }, [['clear', 3]], null, 'market');
+c('trade', 'Buy Back Your Good Name', { gold: 9 }, [['box', 3]], null, 'market');
 c('works', 'Almshouse of Plain Dealing', { dockhand: 3, navigator: 1 }, [['clear', 2]], null, 'market');
 c('shadow', 'The Brackwater Compact', { scholar: 3, gold: 6 }, [['giveMark'], ['giveMark']], null, 'market');
 c('salvage', 'Dump the Evidence at Sea', { smuggler: 2, dockhand: 2 }, [['clear', 2]], null, 'market');
 c('lore', 'Expert Testimony, Reasonable Rates', { navigator: 2, scholar: 1 }, [g({ gold: 5 }), ['mark', 1]], null, 'market');
 c('trade', 'Pawnshop Chain', { gold: 6, smuggler: 2 }, [], { on: 'mark', give: { gold: 3 } }, 'market');
+// Base commissions added in phase 3: two per trade.
+c('works', 'Promote the Bosun', { dockhand: 2, smuggler: 1, navigator: 1, scholar: 1 }, [['mate']]);
+c('works', 'Pile-Drive the Fish Market', { dockhand: 4, navigator: 1 }, [g({ gold: 2 })]);
+c('salvage', 'Cut Loose the Rotten Pier', { dockhand: 2, smuggler: 3 }, [['draw', 1]]);
+c('salvage', 'Sift the Tide Pools', { smuggler: 2, scholar: 1, gold: 2 }, [['any', 1]]);
+c('trade', 'Buy Up the Salt Pans', { gold: 7, smuggler: 1 });
+c('trade', 'Open a Ferry Line', { gold: 5, navigator: 1, dockhand: 1 }, [g({ gold: 3 })]);
+c('lore', "Measure the Moon's Pull", { scholar: 2, navigator: 2 });
+c('lore', 'Teach the Gulls Semaphore', { navigator: 1, scholar: 1, smuggler: 1 }, [['draw', 1]]);
+c('shadow', 'Rig the Lottery', { smuggler: 2, scholar: 1, gold: 3 }, [g({ gold: 3 })]);
+c('shadow', 'Ghost on the Payroll', { smuggler: 3, gold: 2 }, [['steal', 'gold', 2]]);
 
 // Summons: obligatory commissions handed out by schemes. They block every other commission until done.
 const summons = (id, name, cost) => { COMMISSIONS[id] = { name, trade: null, cost, reward: [], perk: null, renown: 2, mod: null, summons: true }; };
@@ -167,6 +181,8 @@ s('Tide Mill', 5, [g({ smuggler: 2, gold: 2 })], { smuggler: 1 });
 s('Quiet Chapel', 6, [['play'], ['any', 1]], { renown: 2 });
 s('Barter Steps', 4, [['swap', 3], g({ gold: 2 })], { gold: 2 });
 s("Builders' Guildhall", 6, [['build', 3]], { gold: 3 });
+// Whoever visits engages the Harbour Pilot, a neutral crew they place before anyone else next round.
+s('Pilotage Office', 4, [['pilot']], { renown: 2 });
 s('Dive School', 5, [g({ smuggler: 2, navigator: 1 }), ['stash', { gold: 2 }]], { gold: 2 }, 'vaults');
 s('Pressure Works', 5, [g({ smuggler: 2 }), ['draw', 1]], { smuggler: 1 }, 'vaults');
 s('Museum of the Deep', 7, [g({ renown: 3 }), ['any', 1]], { renown: 2 }, 'vaults');
@@ -177,6 +193,8 @@ s('House of Second Chances', 5, [['clear', 2], g({ gold: 2 })], { renown: 2 }, '
 s('Counterfeiter', 4, [g({ gold: 8 }), ['mark', 1]], { gold: 2 }, 'market');
 s("Fence's Cellar", 5, [g({ navigator: 1, scholar: 1 }), ['mark', 1]], { gold: 2 }, 'market');
 s('Notary of Last Resort', 6, [['giveMark'], ['any', 1]], { gold: 2 }, 'market');
+// Gains a marker from the track at the start of every round once built.
+s('Tally House', 4, [['collect']], { gold: 2 }, 'market');
 
 // ---------- Schemes (one copy of each). Every one changes the game state ----------
 export const SCHEMES = {};
@@ -197,7 +215,7 @@ k('Barricade', [['block'], g({ gold: 2 })]);
 k('Bribe the Lockkeeper', [['block'], ['any', 1]]);
 k('One More Signature', [['finish'], g({ gold: 2 })]);
 k('Friend in the Hall', [['com', 1], ['any', 1]]);
-k('Forged Permit', [['build', 3]]);
+k('Forged Permit', [['build', 'free']]);
 k('Impersonate a Clerk', [['copy']]);
 k('Barter Fever', [['swap', 3], g({ renown: 2 })]);
 k('Pamphlet War', [['steal', 'renown', 2], ['draw', 1]]);
@@ -213,7 +231,7 @@ k('Pass the Parcel', [['giveMark'], g({ gold: 1 })], 'market');
 k('Clean Hands', [['clear', 2]], 'market');
 k('Easy Money', [g({ gold: 8 }), ['mark', 1]], 'market');
 k('No Questions Asked', [['any', 4], ['mark', 1]], 'market');
-k('Convenient Fire', [['clear', 1], ['any', 1]], 'market');
+k('Convenient Fire', [['box', 1], ['any', 1]], 'market');
 k('Family Discount', [['clear', 1], g({ gold: 4 })], 'market');
 k('Underwriter', [['per', 'sites', { gold: 3 }], g({ gold: 2 })]);
 k('Reputation Precedes You', [['per', 'done', { renown: 1 }], g({ gold: 2 })]);
@@ -231,6 +249,17 @@ k('Final Notice', [['summon', 's3'], g({ gold: 2 })]);
 k('Community Spirit', [['summon', 's4'], g({ gold: 2 })]);
 k('He Will Only Stay a Week', [['summon', 's5'], g({ gold: 2 })]);
 k('They Remember Faces', [['summon', 's6'], g({ gold: 2 })]);
+// Base schemes added in phase 3.
+k('Press Gang', [['crew'], g({ dockhand: 1 })]);
+k('Rainy-Day Fund', [g({ gold: 3 }), ['any', 1]]);
+k('Calling In a Favour', [['com', 1], ['draw', 1]]);
+k('Customs Seizure', [['steal', 'goods', 1], g({ gold: 2 })]);
+k('Rush Job', [['finish'], ['any', 1]]);
+k('Bargain Bricks', [['build', 2], g({ gold: 1 })]);
+k('Second Opinion', [['swap', 2], ['any', 1]]);
+k('Cousin in the Navy', [g({ navigator: 2 })]);
+k('Night School', [g({ navigator: 1, scholar: 1 })]);
+k('Harbour Dues', [['levy', 1], g({ gold: 3 })]);
 k('Seagull Incident', [['gull'], g({ renown: 2 })]);
 k('Pass to the Left', [['passHands'], ['draw', 1]]);
 k('Mystery Crate', [['random', 3]]);
@@ -257,6 +286,7 @@ const prankText = (t, n) => PRANKS[t] + (n ? ` for their next ${n} turns` : ' un
 // ---------- Patrons: secret end-of-game scoring ----------
 export const PATRON_PER_COM = 4, PATRON_PER_SITE = 6;
 const pt = (name, line, a, b) => ({ name, line, rules: b ? [[a, PATRON_PER_COM], [b, PATRON_PER_COM]] : [[a, PATRON_PER_SITE]] });
+const mp = (name, line, ...rules) => ({ name, line, rules, mod: 'market' });
 export const PATRONS = {
   p1: pt('Odile Marsh', 'Engineer of the Upper Locks', 'works', 'salvage'),
   p2: pt('Captain Brannoch', 'Retired, allegedly', 'salvage', 'shadow'),
@@ -269,11 +299,21 @@ export const PATRONS = {
   p9: pt('Minnow', 'Nobody saw them come in', 'shadow', 'works'),
   p10: pt('Ismay Thorne', 'Collects favours that last', 'salvage', 'lore'),
   p11: pt('Old Peregrin', 'Quantity has a quality', 'salvage', 'trade'),
+  // The Brackwater Market adds six.
+  m1: mp('Magistrate Ondine Graff', 'Hangs nobody on a Sunday', ['cleared', 3]),
+  m2: mp('Bastien Rook', 'Never asks twice', ['held', 3]),
+  m3: mp('Mother Sabine Larke', 'Runs the night market', ['mcom', 6]),
+  m4: mp('Hollis Vane', 'Buys low, sells to you', ['msite', 7]),
+  m5: mp('Aunt Perpetua', 'Collects gossip', ['schemes', 2]),
+  m6: mp('Ferryman Lorne', 'Owes everyone, owed by more', ['mvisit', 3]),
 };
-export const RULE_TEXT = { works: 'Works commission', salvage: 'Salvage commission', trade: 'Trade commission', lore: 'Lore commission', shadow: 'Shadow commission', sites: 'site you own' };
+export const RULE_TEXT = { works: 'Works commission', salvage: 'Salvage commission', trade: 'Trade commission', lore: 'Lore commission', shadow: 'Shadow commission', sites: 'site you own',
+  cleared: 'marker you discarded or sent out of the game', held: 'marker you hold at the end', mcom: 'Brackwater Market commission you completed', msite: 'Brackwater Market site you own',
+  schemes: 'scheme you played', mvisit: 'crew you sent to a Brackwater Market location' };
 
-// Each marker costs 1 renown, plus 1 more for every 3 markers held by all players together.
-export const markRate = total => total ? 1 + Math.floor((total - 1) / 3) : 0;
+// The track: 1 marker on space 1, then 3 on each space from 2 to 9. Each marker costs the number of the
+// emptied space farthest along, so 1 + floor((T - 1) / 3) where T is every marker off the track, at most 9.
+export const markRate = total => total ? Math.min(9, 1 + Math.floor((total - 1) / 3)) : 0;
 
 // ---------- Card text. {3 dockhand} is turned into an icon by the client ----------
 export const list = o => Object.entries(o).map(([key, n]) => key === 'draw' ? `${n} scheme` : `{${n} ${key}}`).join(' ');
@@ -282,12 +322,15 @@ export function describe(ops) {
   return ops.map(([op, a, b]) => ({
     gain: () => `Gain ${list(a)}`, pay: () => `Pay ${list(a)}`, any: () => `Gain {${a} any}`, payAny: () => `Pay {${a} any}`,
     draw: () => `Draw ${many(a, 'scheme')}`, com: () => `Take ${many(a, 'commission')}`, play: () => 'Play a scheme',
-    build: () => a ? `Build a site for up to ${a} gold less` : 'Build a site', first: () => 'Go first next round',
+    build: () => a === 'free' ? 'Build a site for free' : a ? `Build a site for up to ${a} gold less` : 'Build a site', first: () => 'Go first next round',
     others: () => `Each rival gains ${list(a)}`, steal: () => a === 'goods' ? `Take up to ${b} adventurers from a rival` : `Take up to {${b} ${a}} from a rival`,
     block: () => 'Close an empty location this round', copy: () => 'Use an occupied location',
     crew: () => 'Gain an extra crew this round', finish: () => 'You may complete a commission', swap: () => `Swap up to ${a} adventurers for others`,
     stash: () => `Put ${list(a)} on an empty location for whoever goes there next`, claim: () => 'Take everything put on one location',
-    refresh: () => 'Replace all commissions on offer', mark: () => `Take {${a} marker}`, clear: () => `Discard up to {${a} marker}`, giveMark: () => 'Pass {1 marker} to a rival',
+    refresh: () => 'Replace all commissions on offer', mark: () => `Take {${a} marker}`, clear: () => `Return up to {${a} marker} to the track`, giveMark: () => 'Pass {1 marker} to a rival',
+    box: () => `Send up to {${a} marker} of yours out of the game (they still count against everyone)`,
+    pilot: () => 'Engage the Harbour Pilot: next round you place it before anyone else', mate: () => 'Gain the First Mate: one more crew, starting now, for the rest of the game',
+    collect: () => 'Take every marker on this site, then for each one you may take back another of your crews (not from the harbour) and send it again at once',
     per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', done: 'commission you have completed', kinds: 'different trade you have completed' }[a]}`,
     under: () => `Gain {${b} any}, or {${a} any} if nobody has less renown than you`, retrieve: () => 'Take back a crew you placed this round (not one in the harbour)',
     levy: () => `Each rival loses up to {${a} gold}`, stealScheme: () => 'Take a random scheme from a rival',
