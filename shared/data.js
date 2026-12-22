@@ -53,7 +53,7 @@ export const BOARDS = { city: { x: 300, y: 0, w: 1400, h: 1090 }, market: { x: 1
 // ---------- Commissions ----------
 const WORTH = { dockhand: 1, smuggler: 1, navigator: 2, scholar: 2, gold: 0.5, renown: 0.5 };
 const worth = o => Object.entries(o).reduce((n, [k, v]) => n + WORTH[k] * v, 0);
-const opsWorth = ops => ops.reduce((n, [k, a, b]) => n + (k === 'gain' ? worth(a) : k === 'any' ? a * 1.5 : k === 'mark' ? -2.5 * a : k === 'clear' || k === 'box' ? 1.5 * a : k === 'stash' ? 0 : k === 'build' ? 3 : k === 'crew' ? 3 : k === 'mate' ? 6 : k === 'steal' ? (a === 'goods' ? b : worth({ [a]: b })) : a || 1), 0);
+const opsWorth = ops => ops.reduce((n, [k, a, b]) => n + (k === 'gain' ? worth(a) : k === 'any' ? a * 1.5 : k === 'mark' ? -2.5 * a : k === 'clear' || k === 'box' ? 1.5 * a : k === 'stash' || k === 'pile' || k === 'plant' || k === 'handOver' ? 0 : k === 'build' ? 3 : k === 'crew' ? 3 : k === 'mate' ? 6 : k === 'steal' ? (a === 'goods' ? b : worth({ [a]: b })) : a || 1), 0);
 export const COMMISSIONS = {};
 const c = (trade, name, cost, reward = [], perk = null, mod = null) => {
   const v = worth(cost);
@@ -178,31 +178,31 @@ summons('s6', 'Apologise to the Seagulls', { dockhand: 1, smuggler: 1, gold: 1 }
 // ---------- Sites players can build. Flexible adventurers come mostly from here and from schemes ----------
 export const SITES = {};
 const s = (name, cost, ops, toll, mod = null) => { SITES[(mod ? mod[0] : 'b') + Object.keys(SITES).length] = { name, cost, ops, toll, mod }; };
-s('Sawpit', 3, [g({ dockhand: 3 })], { dockhand: 1 });
-s('Bellfounder', 3, [g({ smuggler: 3 })], { smuggler: 1 });
-s('Rope Walk', 4, [g({ dockhand: 2, smuggler: 1 })], { gold: 2 });
-s('Lens Grinder', 5, [g({ navigator: 1, gold: 2 })], { gold: 2 });
-s('Scriveners Row', 5, [g({ scholar: 1, gold: 2 })], { gold: 2 });
-s('Pawnbroker', 4, [['payAny', 1], g({ gold: 6 })], { gold: 2 });
-s('Bonded Warehouse', 6, [['any', 2]], { gold: 2 });
-s('Oyster House', 4, [g({ gold: 4 }), ['draw', 1]], { gold: 2 });
-s('Puppet Theatre', 4, [['draw', 2], g({ gold: 2 })], { renown: 2 });
-s('Assembly Rooms', 6, [['com', 1], ['any', 1]], { renown: 2 });
-s('Pilots Lodge', 5, [['any', 1], g({ gold: 3 })], { gold: 2 });
-s("Copyists' Loft", 7, [['copy']], { gold: 2 });
-s('Printworks', 5, [g({ scholar: 1, smuggler: 1 })], { gold: 2 });
-s('Bathhouse', 4, [g({ gold: 3, renown: 2 })], { renown: 1 });
-s('Kiln Yard', 5, [g({ navigator: 1, dockhand: 1 })], { gold: 2 });
-s('Observatory', 6, [g({ navigator: 1, scholar: 1 }), ['draw', 1]], { renown: 2 });
-s('Clearing House', 5, [['pay', { gold: 3 }], ['any', 3]], { gold: 2 });
-s('Public Gardens', 6, [g({ renown: 4 })], { renown: 2 });
-s('Regatta Club', 6, [['payAny', 2], g({ renown: 7 })], { renown: 2 });
-s('Dry Dock', 6, [g({ dockhand: 2 }), ['com', 1]], { dockhand: 1 });
-s('Tide Mill', 5, [g({ smuggler: 2, gold: 2 })], { smuggler: 1 });
-s('Quiet Chapel', 6, [['play'], ['any', 1]], { renown: 2 });
-s('Barter Steps', 4, [['swap', 3], g({ gold: 2 })], { gold: 2 });
-s("Builders' Guildhall", 6, [['build', 3]], { gold: 3 });
-// Whoever visits engages the Harbour Pilot, a neutral crew they place before anyone else next round.
+// Base sites. `pile` is put on the site when it is built and again at the start of every round; its visitor takes it all.
+const pileSite = (name, cost, pile, ops, toll) => { s(name, cost, [['pile'], ...ops], toll); SITES[Object.keys(SITES).at(-1)].pile = pile; };
+pileSite('Sawpit', 4, { dockhand: 2 }, [], { dockhand: 1 });
+pileSite('Pawnbroker', 4, { gold: 4 }, [], { gold: 2 });
+pileSite('Puppet Theatre', 4, { smuggler: 2 }, [], { smuggler: 1 });
+pileSite('Lantern Spire', 4, { navigator: 1 }, [], { renown: 2 });
+pileSite('Reading Room', 4, { scholar: 1 }, [], [['draw', 1]]);
+pileSite('Assembly Rooms', 4, { renown: 3 }, [['com', 1]], { renown: 2 });
+s('Scriveners Row', 3, [g({ scholar: 1 }), ['draw', 1]], [['draw', 1]]);
+s('Kiln Yard', 8, [g({ dockhand: 2, scholar: 1 })], [['any', 1, ['dockhand', 'scholar']]]);
+s('Bonded Warehouse', 3, [g({ smuggler: 2, gold: 2 })], { smuggler: 1 });
+s('Public Gardens', 4, [['com', 1, 4]], { renown: 2 });
+s('Oyster House', 3, [g({ dockhand: 1 }), ['any', 1]], { dockhand: 1 });
+s('Bellfounder', 8, [g({ navigator: 1, dockhand: 2 })], [['any', 1, ['navigator', 'dockhand']]]);
+s('Quiet Chapel', 3, [g({ navigator: 1 }), ['com', 1]], { gold: 2 });
+s('Observatory', 4, [['pay', { gold: 2 }], ['any', 2, ['navigator', 'scholar']]], { gold: 2 });
+s('Printworks', 8, [g({ smuggler: 2, scholar: 1 })], [['any', 1, ['smuggler', 'scholar']]]);
+s('Pilots Lodge', 3, [['any', 1], g({ gold: 2 })], { renown: 2 });
+s('Rope Walk', 4, [g({ dockhand: 1, smuggler: 1, gold: 2 })], [['any', 1, ['dockhand', 'smuggler']]]);
+s('Barter Steps', 4, [['pay', { gold: 2 }], ['any', 4, ['dockhand', 'smuggler']]], { gold: 2 });
+s("Builders' Guildhall", 4, [['per', 'built', { gold: 1 }]], { gold: 2 });
+s('Clearing House', 4, [['payAny', 2], ['any', 3]], { gold: 2 });
+s('Lens Grinder', 8, [g({ navigator: 1, smuggler: 2 })], [['any', 1, ['navigator', 'smuggler']]]);
+s('Tide Mill', 4, [['any', 2]], [['any', 1]]);
+s("Copyists' Loft", 8, [['copy']], { renown: 2 });
 s('Pilotage Office', 4, [['pilot']], { renown: 2 });
 // Vaults sites. A toll can also be a list of effects for the owner.
 s('Sunken Treasury', 5, [g({ gold: 5 }), ['play']], { gold: 2 }, 'vaults');
@@ -217,11 +217,17 @@ s("Smugglers' Grotto", 7, [g({ smuggler: 4 }), ['stash', { smuggler: 1 }, 2]], {
 s("Wreckers' Yard", 3, [g({ gold: 4 }), ['draw', 2], ['discard', 2]], [['draw', 1]], 'vaults');
 s('Lookout Bell', 3, [['any', 1], ['play']], { renown: 2 }, 'vaults');
 s('Lost Caisson', 6, [['dropCom'], g({ dockhand: 1, smuggler: 1 }), ['any', 1]], [['any', 1]], 'vaults');
-s('Back Room', 4, [['any', 3], ['mark', 1]], { gold: 3 }, 'market');
-s('House of Second Chances', 5, [['clear', 2], g({ gold: 2 })], { renown: 2 }, 'market');
-s('Counterfeiter', 4, [g({ gold: 8 }), ['mark', 1]], { gold: 2 }, 'market');
-s("Fence's Cellar", 5, [g({ navigator: 1, scholar: 1 }), ['mark', 1]], { gold: 2 }, 'market');
-s('Notary of Last Resort', 6, [['giveMark'], ['any', 1]], { gold: 2 }, 'market');
+s("Lockkeeper's Cellar", 7, [g({ smuggler: 3, gold: 5 }), ['mark', 1]], { gold: 3 }, 'market');
+s('Furnace Row', 6, [g({ gold: 5 }), ['any', 1], ['mark', 1], ['com', 1]], { renown: 3 }, 'market');
+s("Trapmaker's Shop", 6, [['plant']], { renown: 2 }, 'market');
+s("Mesmerist's Parlour", 4, [['handOver'], g({ scholar: 3 }), ['mark', 1]], [], 'market');
+s('Dogfight Pit', 8, [g({ dockhand: 1, smuggler: 1, navigator: 1, scholar: 1 }), ['mark', 1]], [['any', 1]], 'market');
+s('Notary of Last Resort', 5, [['clear', 1], ['play']], [['draw', 1]], 'market');
+s('House of Second Chances', 9, [['box', 2]], { renown: 3 }, 'market');
+s('Back-Alley Shrine', 8, [['clear', 1], g({ navigator: 1 })], { navigator: 1 }, 'market');
+s('Bone Market', 6, [g({ dockhand: 3, navigator: 1 }), ['mark', 1]], { gold: 3 }, 'market');
+s("Fence's Cellar", 4, [['clear', 1], g({ gold: 1 })], { gold: 2 }, 'market');
+s('Prize Ring', 8, [g({ dockhand: 3, smuggler: 3 }), ['mark', 1]], { dockhand: 1, smuggler: 1 }, 'market');
 // Gains a marker from the track when built and at the start of every round.
 s('Tally House', 3, [['collect']], { renown: 2 }, 'market');
 
@@ -368,8 +374,8 @@ export const list = o => Object.entries(o).map(([key, n]) => key === 'draw' ? `$
 const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export function describe(ops) {
   return ops.map(([op, a, b]) => ({
-    gain: () => `Gain ${list(a)}`, pay: () => `Pay ${list(a)}`, any: () => `Gain {${a} any}`, payAny: () => `Pay {${a} any}`,
-    draw: () => `Draw ${many(a, 'scheme')}`, com: () => `Take ${many(a, 'commission')}`, play: () => 'Play a scheme',
+    gain: () => `Gain ${list(a)}`, pay: () => `Pay ${list(a)}`, any: () => !b ? `Gain {${a} any}` : a === 1 ? `Gain 1 ${b.join(' or ')}` : `Gain ${a} ${b.map(x => x + 's').join(' and ')} in any mix`, payAny: () => `Pay {${a} any}`,
+    draw: () => `Draw ${many(a, 'scheme')}`, com: () => `Take ${many(a, 'commission')}${b ? `. You may complete it at once for {${b} renown} more` : ''}`, play: () => 'Play a scheme',
     build: () => a === 'free' ? 'Build a site for free' : a ? `Build a site for up to ${a} gold less` : 'Build a site', first: () => 'Go first next round',
     others: () => `Each rival gains ${list(a)}`, steal: () => a === 'goods' ? `Take up to ${b} adventurers from a rival` : `Take up to {${b} ${a}} from a rival`,
     block: () => 'Close an empty location this round', copy: () => 'Use an occupied location',
@@ -380,8 +386,10 @@ export function describe(ops) {
     refresh: () => 'Replace all commissions on offer', mark: () => `Take {${a} marker}`, clear: () => `Return up to {${a} marker} to the track`, giveMark: () => 'Pass {1 marker} to a rival',
     box: () => `Send up to {${a} marker} of yours out of the game (they still count against everyone)`,
     pilot: () => 'Engage the Harbour Pilot: next round you place it before anyone else', mate: () => 'Gain the First Mate: one more crew, starting now, for the rest of the game',
+    pile: () => 'Take everything piled on this site', plant: () => 'Put {1 marker} of yours on a location for whoever goes there next',
+    handOver: () => 'Return {1 any}; the owner gains it', 
     collect: () => 'Take every marker on this site. For each one, you may take back one of your crews placed this round to use again',
-    per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', done: 'commission you have completed', kinds: 'different trade you have completed' }[a]}`,
+    per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', built: 'site in play', done: 'commission you have completed', kinds: 'different trade you have completed' }[a]}`,
     under: () => `Gain {${b} any}, or {${a} any} if nobody has less renown than you`, retrieve: () => 'Take back a crew you placed this round (not one in the harbour)',
     levy: () => `Each rival loses up to {${a} gold}`, stealScheme: () => 'Take a random scheme from a rival',
     summon: () => `Give a rival the summons "${COMMISSIONS[a].name}" (${list(COMMISSIONS[a].cost)}). They must complete it before any other commission`,

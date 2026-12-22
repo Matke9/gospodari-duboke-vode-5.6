@@ -276,3 +276,46 @@ test('long game: one more crew below six players; six players always have two; b
   assert.equal([...S.comDeck, ...S.comRow, ...S.players.flatMap(p => p.coms)].filter(i => !COMMISSIONS[i].mod).length, base(COMMISSIONS).length - BOTH_OUT.coms);
   assert.equal([...S.siteDeck, ...S.siteRow].filter(i => !SITES[i].mod).length, base(SITES).length - BOTH_OUT.sites);
 });
+test('base and market sites match the translated originals: 24 base, 12 market, 12 vaults', () => {
+  const n = m => Object.values(SITES).filter(x => x.mod === m).length;
+  assert.equal(n(null), 24); assert.equal(n('market'), 12); assert.equal(n('vaults'), 12);
+  assert.equal(Object.values(SITES).filter(x => x.pile).length, 6);
+});
+const siteId = name => Object.keys(SITES).find(i => SITES[i].name === name);
+test('piled sites fill when built and every round; the visitor takes it all', () => {
+  let S = newGame(['A', 'B'], {}, 5); const me = actor(S), o = 1 - me; S.players[me].res.gold = 9; S.siteRow[0] = siteId('Pawnbroker');
+  S = act(S, me, { spot: 'survey' }); S = act(S, me, { index: 0, plot: 't1' }); assert.deepEqual(S.pile.t1, { gold: 4 });
+  while (S.pending) S = act(S, actor(S), { skip: true });
+  const g = S.players[o].res.gold, mg = S.players[me].res.gold; S = act(S, o, { spot: 't1' });
+  assert.equal(S.players[o].res.gold, g + 4); assert.equal(S.players[me].res.gold, mg + 2); assert.ok(!S.pile.t1);
+  while (S.round < 2) { const ms = moves(S, rng(6)); S = act(S, actor(S), ms.find(x => x.skip) || ms[0]); }
+  assert.deepEqual(S.pile.t1, { gold: 4 });
+});
+test('restricted choices, quick completion, returned adventurers going to the owner', () => {
+  let S = newGame(['A', 'B'], { market: true }, 5); const me = actor(S), o = 1 - me, p = S.players[me];
+  S.plots.t1 = { site: siteId('Observatory'), owner: o }; S.plots.t2 = { site: siteId('Public Gardens'), owner: o }; S.plots.t3 = { site: siteId("Mesmerist's Parlour"), owner: o };
+  S = act(S, me, { spot: 't1' }); assert.deepEqual(S.pending.only, ['navigator', 'scholar']);
+  assert.throws(() => act(S, me, { goods: { dockhand: 2 } }), RuleError); S = act(S, me, { goods: { scholar: 2 } });
+  while (S.pending) S = act(S, actor(S), { skip: true });
+  S = act(S, o, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  const id = S.comRow[0]; Object.assign(S.players[me].res, { dockhand: 9, smuggler: 9, navigator: 9, scholar: 9, gold: 30 });
+  const r = S.players[me].res.renown; S = act(S, me, { spot: 't2' }); S = act(S, me, { index: 0 });
+  assert.equal(S.pending.type, 'finish'); assert.equal(S.pending.only, id); S = act(S, me, { card: id });
+  assert.ok(S.players[me].res.renown >= r + COMMISSIONS[id].renown + 4);
+  while (S.pending) S = act(S, actor(S), moves(S).find(x => x.skip) || moves(S)[0]);
+  S = act(S, o, { spot: 'eel' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  const os = S.players[o].res.smuggler; S = act(S, me, { spot: 't3' }); assert.equal(S.pending.type, 'payAny'); S = act(S, me, { goods: { smuggler: 1 } });
+  assert.equal(S.players[o].res.smuggler, os + 1);
+});
+test('a planted marker goes to the next visitor and still counts off the track', () => {
+  let S = newGame(['A', 'B'], { market: true }, 5); const me = actor(S), o = 1 - me; S.players[me].markers = 1;
+  S.plots.t1 = { site: siteId("Trapmaker's Shop"), owner: o };
+  const total = markTotal(S); S = act(S, me, { spot: 't1' }); S = act(S, me, { spot: 'eel' });
+  assert.equal(S.players[me].markers, 0); assert.equal(markTotal(S), total); while (S.pending) S = act(S, actor(S), { skip: true });
+  S = act(S, o, { spot: 'eel' }); assert.equal(S.players[o].markers, 1); assert.equal(markTotal(S), total);
+});
+test('the copying site only uses a location a rival occupies', () => {
+  let S = newGame(['A', 'B'], {}, 5); const me = actor(S), o = 1 - me; S.plots.t1 = { site: siteId("Copyists' Loft"), owner: me };
+  S.occ.dock = [me]; S.occ.eel = [o]; S.players[o].crew = 0; S.turn = me;
+  S = act(S, me, { spot: 't1' }); assert.deepEqual(S.pending.targets, ['eel']);
+});
