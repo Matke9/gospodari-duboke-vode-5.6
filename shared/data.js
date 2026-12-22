@@ -10,7 +10,7 @@ export const HARBOUR = ['q1', 'q2', 'q3']; // berths fill in this order
 // Markers: a limited supply on a track. Once it is empty, each marker you should take costs EMPTY_TRACK renown at once.
 export const TRACK = 25, EMPTY_TRACK = 10;
 export const MODULES = {
-  vaults: { name: 'The Drowned Vaults', text: 'A separate board and larger commissions. Its sites leave adventurers or gold on locations for whoever goes there next, and play more schemes.' },
+  vaults: { name: 'The Drowned Vaults', text: 'A separate board, larger commissions and three patrons. Its sites leave adventurers or gold on locations for whoever goes there next, and play more schemes.' },
   market: { name: 'The Brackwater Market', text: 'A separate board of rich deals that hand you markers. The supply of markers is limited, and every marker taken from it makes each marker cost more at the end.' },
 };
 // The sixth seat and the long game come with the expansion, so they need at least one module.
@@ -154,6 +154,24 @@ c('shadow', 'The Brackwater Compact', { scholar: 3, gold: 6 }, [['giveMark'], ['
 c('salvage', 'Dump the Evidence at Sea', { smuggler: 2, dockhand: 2 }, [['clear', 2]], null, 'market');
 c('lore', 'Expert Testimony, Reasonable Rates', { navigator: 2, scholar: 1 }, [g({ gold: 5 }), ['mark', 1]], null, 'market');
 c('trade', 'Pawnshop Chain', { gold: 6, smuggler: 2 }, [], { on: 'mark', give: { gold: 3 } }, 'market');
+c('trade', 'Launder the Harbour Fund', { gold: 8, smuggler: 1 }, [['clear', 1]], null, 'market');
+c('salvage', 'Run Guns to Both Sides', { smuggler: 3, dockhand: 2 }, [g({ gold: 4 }), ['mark', 1]], null, 'market');
+c('shadow', 'Bribe the Lamplighters', { smuggler: 2, gold: 3 }, [['mark', 1], ['draw', 1]], null, 'market');
+c('shadow', 'Fix the Regatta', { smuggler: 2, navigator: 1, gold: 2 }, [['mark', 2]], null, 'market');
+c('shadow', 'Silence the Harbourmaster', { smuggler: 3, scholar: 1 }, [['giveMark']], null, 'market');
+c('works', 'Night Shift at Gallows Dock', { dockhand: 4, smuggler: 1 }, [['mark', 1]], null, 'market');
+c('works', 'Wall Up the Old Tunnel', { dockhand: 3, navigator: 1, gold: 2 }, [['clear', 1]], null, 'market');
+c('works', 'Build a Hidden Jetty', { dockhand: 3, smuggler: 2 }, [['any', 1], ['mark', 1]], null, 'market');
+c('lore', "Forge the Ship's Papers", { scholar: 2, smuggler: 1, gold: 2 }, [g({ gold: 4 }), ['mark', 1]], null, 'market');
+c('lore', 'Rewrite the Parish Register', { scholar: 3 }, [['clear', 1]], null, 'market');
+c('lore', "Read the Smugglers' Cipher", { scholar: 2, navigator: 2 }, [['draw', 2], ['mark', 1]], null, 'market');
+c('lore', 'Confess to the Wrong Priest', { navigator: 3, gold: 2 }, [['box', 2]], null, 'market');
+c('trade', 'Sell the Same Cargo Twice', { gold: 6, dockhand: 2 }, [g({ gold: 6 }), ['mark', 1]], null, 'market');
+c('trade', 'Corner the Black Market', { gold: 10, smuggler: 2 }, [['mark', 2]], null, 'market');
+c('trade', 'Pay Off the Watch', { gold: 7, navigator: 1 }, [['clear', 2]], null, 'market');
+c('salvage', 'Scuttle the Evidence Barge', { smuggler: 2, dockhand: 3 }, [['box', 1]], null, 'market');
+c('salvage', 'Strip the Customs Cutter', { smuggler: 4, dockhand: 1 }, [['any', 2], ['mark', 1]], null, 'market');
+c('salvage', 'Raid the Bonded Store', { smuggler: 3, gold: 4 }, [['mark', 1], ['com', 1]], null, 'market');
 // Base commissions added in phase 3: two per trade.
 c('works', 'Promote the Bosun', { dockhand: 2, smuggler: 1, navigator: 1, scholar: 1 }, [['mate']]);
 c('works', 'Pile-Drive the Fish Market', { dockhand: 4, navigator: 1 }, [g({ gold: 2 })]);
@@ -287,6 +305,25 @@ k('Easy Money', [g({ gold: 8 }), ['mark', 1]], 'market');
 k('No Questions Asked', [['any', 4], ['mark', 1]], 'market');
 k('Convenient Fire', [['box', 1], ['any', 1]], 'market');
 k('Family Discount', [['clear', 1], g({ gold: 4 })], 'market');
+k('Hush Money', [['clear', 1], g({ gold: 2 })], 'market');
+k('Plant the Evidence', [['plant'], g({ gold: 2 })], 'market');
+k('Back-Door Recruits', [g({ smuggler: 2, dockhand: 1 }), ['mark', 1]], 'market');
+k('Cooked Books', [g({ gold: 4 }), ['draw', 1], ['mark', 1]], 'market');
+k('Blackmail', [['steal', 'gold', 4], ['mark', 1]], 'market');
+k('Spread the Blame', [['giveMark'], ['draw', 1]], 'market');
+k('Clean Slate', [['box', 1], g({ gold: 2 })], 'market');
+k('Midnight Confession', [['clear', 1], ['draw', 1]], 'market');
+k('Hired Muscle', [g({ dockhand: 3 }), ['mark', 1]], 'market');
+k('Stolen Charts', [g({ navigator: 2 }), ['mark', 1]], 'market');
+k('Smuggled Tutor', [g({ scholar: 2 }), ['mark', 1]], 'market');
+k('Quick Favour', [['com', 1], g({ gold: 2 }), ['mark', 1]], 'market');
+k('Under the Counter', [['claim'], g({ gold: 1 })], 'market');
+k('Back-Room Deal', [['build', 3], ['mark', 1]], 'market');
+k('Paid Witness', [['clear', 1], ['any', 1]], 'market');
+k('Debt Collector', [['levy', 2], ['mark', 1]], 'market');
+k('Sell Your Silence', [['giveMark'], g({ gold: 3 })], 'market');
+k('Night Market Bargain', [['payAny', 1], ['any', 3], ['mark', 1]], 'market');
+k('Borrowed Crew', [['crew'], ['mark', 1]], 'market');
 k('Underwriter', [['per', 'sites', { gold: 3 }], g({ gold: 2 })]);
 k('Reputation Precedes You', [['per', 'done', { renown: 1 }], g({ gold: 2 })]);
 k('Underdog Fund', [['under', 3, 2]]);
@@ -340,7 +377,7 @@ const prankText = (t, n) => PRANKS[t] + (n ? ` for their next ${n} turns` : ' un
 // ---------- Patrons: secret end-of-game scoring ----------
 export const PATRON_PER_COM = 4, PATRON_PER_SITE = 6;
 const pt = (name, line, a, b) => ({ name, line, rules: b ? [[a, PATRON_PER_COM], [b, PATRON_PER_COM]] : [[a, PATRON_PER_SITE]] });
-const mp = (name, line, ...rules) => ({ name, line, rules, mod: 'market' });
+const mp = (name, line, ...rules) => ({ name, line, rules, mod: 'market' }), vp = (name, line, ...rules) => ({ name, line, rules, mod: 'vaults' });
 export const PATRONS = {
   p1: pt('Odile Marsh', 'Engineer of the Upper Locks', 'works', 'salvage'),
   p2: pt('Captain Brannoch', 'Retired, allegedly', 'salvage', 'shadow'),
@@ -360,10 +397,17 @@ export const PATRONS = {
   m4: mp('Hollis Vane', 'Buys low, sells to you', ['msite', 7]),
   m5: mp('Aunt Perpetua', 'Collects gossip', ['schemes', 2]),
   m6: mp('Ferryman Lorne', 'Owes everyone, owed by more', ['mvisit', 3]),
+  // The Drowned Vaults adds three.
+  v1: vp('Warden Oriel Fenn', 'Holds the only key', ['vcom', 6]),
+  v2: vp('Kesh the Diver', 'Has not surfaced since spring', ['vsite', 7]),
+  v3: vp('The Salvage Factor', 'Pays for what you leave behind', ['stashed', 2]),
 };
 export const RULE_TEXT = { works: 'Works commission', salvage: 'Salvage commission', trade: 'Trade commission', lore: 'Lore commission', shadow: 'Shadow commission', sites: 'site you own',
   cleared: 'marker you discarded or sent out of the game', held: 'marker you hold at the end', mcom: 'Brackwater Market commission you completed', msite: 'Brackwater Market site you own',
-  schemes: 'scheme you played', mvisit: 'crew you sent to a Brackwater Market location' };
+  schemes: 'scheme you played', mvisit: 'crew you sent to a Brackwater Market location',
+  vcom: 'Drowned Vaults commission you completed', vsite: 'Drowned Vaults site you own', stashed: 'adventurer, gold pile or marker you left on a location' };
+// Adventurers of each kind. The caravan tokens of the modules (4 per kind, worth 5 each) add 20 more of each.
+export const SUPPLY = 25, CARAVANS = 20;
 
 // The track: 1 marker on space 1, then 3 on each space from 2 to 9. Each marker costs the number of the
 // emptied space farthest along, so 1 + floor((T - 1) / 3) where T is every marker off the track, at most 9.

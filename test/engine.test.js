@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { newGame, act, moves, actor, view, RuleError, whyNot, scorePlayer, siteRenown, CREW, timeout } from '../shared/engine.js';
 import { COMMISSIONS, SITES, SCHEMES, PATRONS, SPOTS, PLOTS, describe, describePerk, describePatron, markRate, SILLY, isPrank, TRACK, EMPTY_TRACK } from '../shared/data.js';
-import { markTotal, trackLeft, buildCost, sitesOf, BOTH_OUT } from '../shared/engine.js';
+import { markTotal, trackLeft, buildCost, sitesOf, BOTH_OUT, supplyLeft, supplyCap } from '../shared/engine.js';
 import { MAX_SITES } from '../shared/data.js';
 
 const rng = s => () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
@@ -18,6 +18,7 @@ function play(n, opts, seed) {
     S = act(S, actor(S), ms[Math.floor(r() * ms.length)]);
     for (const p of S.players) { for (const [k, v] of Object.entries(p.res)) assert.ok(Number.isInteger(v) && (k === 'renown' || v >= 0)); for (const v of [p.markers, p.crew]) assert.ok(Number.isInteger(v) && v >= 0); }
     assert.ok(markTotal(S) <= TRACK, 'the track never goes below empty');
+    assert.ok(Object.values(supplyLeft(S)).every(v => v >= 0), 'never more adventurers than the supply holds');
     for (const occ of Object.values(S.occ)) assert.ok(occ.length <= 1, 'one crew per location');
     assert.equal(S.schemeDeck.length + S.schemeDiscard.length + S.players.reduce((a, p) => a + p.hand.length, 0), total);
     assert.equal(S.comDeck.length + S.comRow.length + S.comDiscard.length + S.players.reduce((a, p) => a + p.coms.filter(i => !COMMISSIONS[i].summons).length + p.done.length, 0), coms);
@@ -108,7 +109,8 @@ test('patrons score two trades at 4 each, or sites at 6; the market adds six of 
   const kinds = Object.values(PATRONS).filter(p => !p.mod).map(p => p.rules.map(r => r.join(':')).join(' '));
   assert.equal(Object.values(PATRONS).filter(p => p.mod === 'market').length, 6);
   const dealt = o => { const ids = new Set(); for (let s = 1; s < 40; s++) newGame(['A', 'B', 'C', 'D', 'E'], o, s).players.forEach(p => ids.add(p.patron)); return [...ids]; };
-  assert.ok(!dealt({}).some(i => PATRONS[i].mod)); assert.ok(dealt({ market: true }).some(i => PATRONS[i].mod));
+  assert.ok(!dealt({}).some(i => PATRONS[i].mod)); assert.ok(dealt({ market: true }).some(i => PATRONS[i].mod === 'market'));
+  assert.equal(Object.values(PATRONS).filter(p => p.mod === 'vaults').length, 3); assert.ok(dealt({ vaults: true }).some(i => PATRONS[i].mod === 'vaults')); assert.ok(!dealt({ vaults: true }).some(i => PATRONS[i].mod === 'market'));
   assert.equal(kinds.filter(k => k === 'sites:6').length, 1); assert.equal(new Set(kinds).size, 11);
   assert.ok(kinds.filter(k => k !== 'sites:6').every(k => /^\w+:4 \w+:4$/.test(k)));
 });
@@ -318,4 +320,26 @@ test('the copying site only uses a location a rival occupies', () => {
   let S = newGame(['A', 'B'], {}, 5); const me = actor(S), o = 1 - me; S.plots.t1 = { site: siteId("Copyists' Loft"), owner: me };
   S.occ.dock = [me]; S.occ.eel = [o]; S.players[o].crew = 0; S.turn = me;
   S = act(S, me, { spot: 't1' }); assert.deepEqual(S.pending.targets, ['eel']);
+});
+
+test('Brackwater Market: 30 commissions and 25 schemes', () => {
+  const n = (o, m) => Object.values(o).filter(x => x.mod === m).length;
+  assert.equal(n(COMMISSIONS, 'market'), 30); assert.equal(n(SCHEMES, 'market'), 25);
+});
+test('adventurers are limited: 25 of each, 45 with a module; gains stop at what is left', () => {
+  assert.equal(supplyCap(newGame(['A', 'B'], {}, 5)), 25); assert.equal(supplyCap(newGame(['A', 'B'], { market: true }, 5)), 45);
+  let S = newGame(['A', 'B'], {}, 5); const me = actor(S), o = 1 - me; S.players[o].res.dockhand = 24;
+  S = act(S, me, { spot: 'dock' }); assert.equal(S.players[me].res.dockhand, 1); assert.equal(supplyLeft(S).dockhand, 0);
+  assert.ok(S.log.some(l => /only/.test(l.text || '')));
+  while (S.pending) S = act(S, actor(S), { skip: true });
+  S.players[o].res.smuggler = 25; S.players[o].res.navigator = 25; S.players[o].res.scholar = 24;
+  S.plots.t1 = { site: Object.keys(SITES).find(i => SITES[i].name === 'Tide Mill'), owner: me };
+  S = act(S, o, { spot: 't1' }); assert.equal(S.pending.type, 'any');
+  assert.throws(() => act(S, o, { goods: { dockhand: 1, scholar: 1 } }), RuleError);
+  S = act(S, o, { goods: { scholar: 1 } }); assert.equal(supplyLeft(S).scholar, 0);
+});
+test('Drowned Vaults patrons score its commissions, its sites and what you leave on locations', () => {
+  const S = newGame(['A', 'B'], { vaults: true }, 5), p = S.players[0]; p.patron = 'v3'; p.stats.stashed = 4;
+  const base = scorePlayer(S, 0); assert.equal(base.patron, 8);
+  p.patron = 'v2'; S.plots.t1 = { site: Object.keys(SITES).find(i => SITES[i].mod === 'vaults'), owner: 0 }; assert.equal(scorePlayer(S, 0).patron, 7);
 });
