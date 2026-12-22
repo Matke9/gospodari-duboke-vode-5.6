@@ -1,6 +1,6 @@
 # Floodmark
 
-An original online worker-placement game for 2 to 6 players. One Node.js process serves the page, runs the rules and saves games to SQLite. There are no accounts: players join with a four-letter room code.
+An original online worker-placement game for 2 to 5 players, or 6 with a module (the expansion). One Node.js process serves the page, runs the rules and saves games to SQLite. There are no accounts: players join with a four-letter room code.
 
 ## Run locally
 
@@ -29,6 +29,7 @@ Keep the service at one replica, because live rooms are held in memory.
 - A player's seat is stored in their browser. Reopening the invite link in the same browser resumes it; another device cannot.
 - If somebody disconnects on their turn, the host can play one simple step for them.
 - Rooms untouched for 14 days are deleted.
+- A game saved under an older rules version is dropped when its room is next opened; the players return to the lobby and keep their seats.
 
 ## Code
 

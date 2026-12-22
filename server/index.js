@@ -6,7 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { randomBytes, randomInt } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { WebSocketServer } from 'ws';
-import { newGame, say, act, view, actor, moves, RuleError } from '../shared/engine.js';
+import { newGame, say, act, view, actor, moves, RuleError, RULES } from '../shared/engine.js';
+import { expansion } from '../shared/data.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DATA = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || join(ROOT, 'data');
@@ -38,7 +39,11 @@ const server = http.createServer(async (req, res) => {
 const live = new Map(); // code -> { room, sockets:Set }
 function load(code) {
   if (typeof code !== 'string' || !/^[A-Z]{4}$/.test(code)) return null;
-  if (!live.has(code)) { const row = q.get.get(code); if (!row) return null; live.set(code, { room: JSON.parse(row.body), sockets: new Set() }); }
+  if (!live.has(code)) {
+    const row = q.get.get(code); if (!row) return null; const room = JSON.parse(row.body);
+    if (room.game && room.game.v !== RULES) { room.game = null; room.opts = cleanOpts(room.opts); } // saved under older rules: back to the lobby
+    live.set(code, { room, sockets: new Set() });
+  }
   return live.get(code);
 }
 const save = r => q.put.run(r.room.code, JSON.stringify(r.room), Date.now());
@@ -53,7 +58,8 @@ function broadcast(r) {
 }
 const send = (w, o) => { if (w.readyState === 1) w.send(JSON.stringify(o)); };
 const cleanName = n => { const s = String(n ?? '').replace(/[\p{C}<>{}]/gu, '').trim().slice(0, 18); fail(s, 'Enter a name'); return s; };
-const cleanOpts = o => Object.fromEntries(['vaults', 'market', 'tide', 'sixth', 'long'].map(k => [k, o?.[k] === true]));
+// The sixth seat and the long game come with the expansion, so they switch off without a module.
+const cleanOpts = o => { const x = Object.fromEntries(['vaults', 'market', 'sixth', 'long'].map(k => [k, o?.[k] === true])); if (!expansion(x)) x.sixth = x.long = false; return x; };
 function enter(w, r, token) { leave(w); w.token = token; w.r = r; r.sockets.add(w); send(w, { t: 'joined', code: r.room.code, token }); broadcast(r); }
 function leave(w) { const r = w.r; if (!r) return; r.sockets.delete(w); w.r = null; if (r.sockets.size) broadcast(r); else live.delete(r.room.code); }
 
@@ -71,7 +77,7 @@ const handlers = {
     const token = randomBytes(18).toString('base64url'); s.push({ name, token }); save(r); enter(w, r, token);
   },
   resume(w, m) { const r = load(m.code); if (!r || !r.room.seats.some(s => s.token === m.token)) { send(w, { t: 'gone', code: m.code }); return; } enter(w, r, m.token); },
-  options(w, m, r, me) { fail(me === r.room.host, 'Only the host can do that'); fail(!r.room.game, 'The game has started'); const o = cleanOpts(m.opts); fail(o.sixth || r.room.seats.length < 6, 'Six players are already seated'); r.room.opts = o; },
+  options(w, m, r, me) { fail(me === r.room.host, 'Only the host can do that'); fail(!r.room.game, 'The game has started'); const o = cleanOpts(m.opts); fail(o.sixth || r.room.seats.length < 6, 'Six players are seated: keep a module and the sixth seat on'); r.room.opts = o; },
   remove(w, m, r, me) {
     fail(!r.room.game, 'The game has started'); fail(me === r.room.host && Number.isInteger(m.seat) && m.seat !== me && r.room.seats[m.seat], 'You cannot remove that player');
     const [s] = r.room.seats.splice(m.seat, 1); if (m.seat < r.room.host) r.room.host--;
@@ -86,7 +92,7 @@ const handlers = {
   // The host can play one simple step for somebody who has disconnected, so the table is never stuck.
   cover(w, m, r, me) {
     fail(me === r.room.host, 'Only the host can do that'); const g = r.room.game, who = g && actor(g); fail(g && who !== null, 'Nothing to cover'); fail(!online(r)[who], 'That player is connected');
-    const all = moves(g); r.room.game = act(g, who, all.find(x => x.skip || x.stop) || (g.pending ? all[0] : { spot: 'causeway' }));
+    const all = moves(g); r.room.game = act(g, who, all.find(x => x.skip) || all[0]);
   },
 };
 
