@@ -40,6 +40,7 @@ h1,h2,.sea{font-family:News,Georgia,serif;font-style:italic;font-weight:600;line
 .feed{flex:1;min-height:0;display:flex;flex-direction:column;padding:10px 12px}.feedlist{flex:1;min-height:60px;overflow:auto;overscroll-behavior:contain}.side .feed{display:none;padding:6px 12px}.side .feed h3{display:none}.side .feedlist{min-height:0}.side.chatting .now{max-height:45%}.log .say{background:#dcecf0;padding:4px 7px;border-radius:4px}
 .chat{display:flex;gap:6px;padding-top:8px}.chat input{flex:1;min-width:0;padding:8px 10px;border:1.5px solid var(--ink);border-radius:6px;background:var(--card);font-size:16px}
 .hand{grid-area:hand;display:flex;gap:8px;align-items:stretch;padding:8px 12px;overflow-x:auto;border-top:2px solid var(--ink);background:var(--paper)}.hand h3{flex:none;width:66px;align-self:center;margin:0}.hand p{align-self:center}.hand .cd{flex:0 0 285px;height:104px;margin:0;overflow:hidden;font-size:.93rem;line-height:1.25}
+.hand.pick{background:var(--mag);color:#fff}.hand.pick .cd{color:var(--ink);box-shadow:0 0 0 3px #fff}
 .sendit{position:absolute;width:200px;height:48px;z-index:3;transform-origin:50% 100%;transform:scale(clamp(1,calc(.95/var(--k,1)),1.25))}
 .bar{grid-area:bar;background:var(--deep);color:var(--paper);display:flex;align-items:center;gap:18px;padding:7px 14px;min-width:0}
 .bar h1{font-size:1.45rem}.bar .st{white-space:nowrap}.bar .st b{font-size:1.1rem}.bar .sp{flex:1}

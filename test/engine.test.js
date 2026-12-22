@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, act, moves, actor, view, RuleError, whyNot } from '../shared/engine.js';
-import { COMMISSIONS, SITES, SCHEMES, PATRONS, SPOTS, PLOTS, describe, describePerk, describePatron } from '../shared/data.js';
+import { newGame, act, moves, actor, view, RuleError, whyNot, plotTerms } from '../shared/engine.js';
+import { COMMISSIONS, SITES, SCHEMES, PATRONS, SPOTS, PLOTS, needsTide, describe, describePerk, describePatron } from '../shared/data.js';
 
 const rng = s => () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
 function play(n, opts, seed) {
@@ -23,7 +23,7 @@ function play(n, opts, seed) {
 test('random games finish legally in every configuration', () => {
   const seen = new Set();
   for (const vaults of [false, true]) for (const market of [false, true]) for (const long of [false, true])
-    for (let n = 2; n <= 6; n++) for (let s = 1; s <= 6; s++) play(n, { vaults, market, long, sixth: true }, s * 7919 + n).seen.forEach(x => seen.add(x));
+    for (let n = 2; n <= 6; n++) for (let s = 1; s <= 6; s++) play(n, { vaults, market, long, sixth: true, tide: s % 2 === 0 }, s * 7919 + n).seen.forEach(x => seen.add(x));
   assert.deepEqual([...seen].sort(), ['any', 'block', 'build', 'com', 'copy', 'dive', 'duel', 'finish', 'giveMark', 'payAny', 'play', 'prank', 'retrieve', 'steal', 'stealScheme', 'summon', 'swap', 'tide'].sort());
 });
 test('illegal moves are refused and change nothing', () => {
@@ -35,10 +35,15 @@ test('illegal moves are refused and change nothing', () => {
   assert.equal(JSON.stringify(S), before);
 });
 test('flooded ground costs a ferry and pays an extra good', () => {
-  let S = newGame(['A', 'B'], {}, 5); S.tides[0] = 1; const me = actor(S), coin = S.players[me].res.coin;
+  let S = newGame(['A', 'B'], { tide: true }, 5); S.tides[0] = 1; const me = actor(S), coin = S.players[me].res.coin;
   const T = act(S, me, { spot: 'boom' });
   assert.equal(T.players[me].res.coin, coin - 2); assert.equal(T.players[me].res.timber, 4); assert.deepEqual([T.pending.type, T.pending.n], ['any', 1]);
   S.players[me].res.coin = 1; assert.match(whyNot(S, me, 'boom'), /ferry/); assert.equal(whyNot(S, me, 'glass'), null);
+});
+test('without the tide nothing floods and no tide cards appear', () => {
+  const S = newGame(['A', 'B'], { vaults: true, market: true, long: true }, 5); assert.deepEqual(S.tides, Array(10).fill(0));
+  const cards = [...[...S.comDeck, ...S.comRow, ...S.players.flatMap(p => p.coms)].map(i => COMMISSIONS[i]), ...[...S.siteDeck, ...S.siteRow].map(i => SITES[i]), ...[...S.schemeDeck, ...S.players.flatMap(p => p.hand)].map(i => SCHEMES[i]), ...S.players.map(p => PATRONS[p.patron])];
+  assert.ok(!cards.some(needsTide)); assert.equal(plotTerms(S, 'l1').renown, plotTerms(S, 'h1').renown);
 });
 test('scheming crews are placed again once every crew is down', () => {
   let S = newGame(['A', 'B'], {}, 5); const me = actor(S); for (const p of S.players) { p.crew = 1; p.hand = ['b' + Object.values(SCHEMES).findIndex(x => x.name === 'Generous Accounting'), ...p.hand]; }

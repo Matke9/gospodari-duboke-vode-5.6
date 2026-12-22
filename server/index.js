@@ -53,7 +53,7 @@ function broadcast(r) {
 }
 const send = (w, o) => { if (w.readyState === 1) w.send(JSON.stringify(o)); };
 const cleanName = n => { const s = String(n ?? '').replace(/[\p{C}<>{}]/gu, '').trim().slice(0, 18); fail(s, 'Enter a name'); return s; };
-const cleanOpts = o => Object.fromEntries(['vaults', 'market', 'sixth', 'long'].map(k => [k, o?.[k] === true]));
+const cleanOpts = o => Object.fromEntries(['vaults', 'market', 'tide', 'sixth', 'long'].map(k => [k, o?.[k] === true]));
 function enter(w, r, token) { leave(w); w.token = token; w.r = r; r.sockets.add(w); send(w, { t: 'joined', code: r.room.code, token }); broadcast(r); }
 function leave(w) { const r = w.r; if (!r) return; r.sockets.delete(w); w.r = null; if (r.sockets.size) broadcast(r); else live.delete(r.room.code); }
 

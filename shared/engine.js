@@ -1,5 +1,5 @@
 // Pure rules engine. State is plain JSON; every change goes through act().
-import { GOODS, SPOTS, PLOTS, PLOT_TERMS, COMMISSIONS, SITES, SCHEMES, PATRONS, DIVE, HOUSES, FERRY, list } from './data.js';
+import { GOODS, SPOTS, PLOTS, PLOT_TERMS, FLAT_TERMS, needsTide, COMMISSIONS, SITES, SCHEMES, PATRONS, DIVE, HOUSES, FERRY, list } from './data.js';
 
 export class RuleError extends Error {}
 const need = (ok, msg) => { if (!ok) throw new RuleError(msg); };
@@ -16,7 +16,7 @@ export function rnd(S, n) { // mulberry32, seed kept in state
 function shuffle(S, a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(S, i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 // Chat shares the log so both stay in the order they happened.
 export function say(S, p, chat) { S.log.push({ r: S.round, p, chat }); if (S.log.length > 250) S.log.shift(); }
-const inPlay = (S, x) => !x.mod || S.opts[x.mod];
+const inPlay = (S, x) => (!x.mod || S.opts[x.mod]) && !(S.opts.tide ? x.dry : needsTide(x));
 const ids = (S, o) => Object.keys(o).filter(i => inPlay(S, o[i]));
 const log = (S, p, text) => { S.log.push({ r: S.round, p, text }); if (S.log.length > 250) S.log.shift(); };
 
@@ -24,7 +24,7 @@ export function newGame(names, opts, seed) {
   need(names.length >= 2 && names.length <= (opts.sixth ? 6 : 5), 'Wrong number of players');
   const S = { opts, seed: seed | 0, round: 0, rounds: opts.long ? 10 : 8, step: 'setup', queue: [], pending: null, occ: {}, blocked: [], recallQ: [], recalling: false, pranks: [], plots: {}, wreck: { timber: 1, brass: 1 }, log: [], results: null };
   S.first = rnd(S, names.length); S.nextFirst = S.first; S.turn = S.first;
-  S.tides = [0, ...shuffle(S, [0, 0, 0, 1, 1, 1, 1, 2, 2, 2])].slice(0, S.rounds);
+  S.tides = opts.tide ? [0, ...shuffle(S, [0, 0, 0, 1, 1, 1, 1, 2, 2, 2])].slice(0, S.rounds) : Array(S.rounds).fill(0);
   S.comDeck = shuffle(S, ids(S, COMMISSIONS).filter(i => !COMMISSIONS[i].summons)); S.comRow = S.comDeck.splice(0, 5);
   S.siteDeck = shuffle(S, ids(S, SITES)); S.siteRow = S.siteDeck.splice(0, 3);
   S.schemeDeck = shuffle(S, ids(S, SCHEMES)); S.schemeDiscard = [];
@@ -40,7 +40,7 @@ export function newGame(names, opts, seed) {
 function startRound(S) {
   S.round++; S.occ = {}; S.blocked = []; S.recallQ = []; S.recalling = false; S.first = S.turn = S.nextFirst; S.step = 'setup';
   const n = S.players.length, crew = CREW[n] + (S.round >= 4 ? 1 : 0) + (S.round >= 9 ? 1 : 0);
-  log(S, null, `Round ${S.round} begins. ${['The tide is out.', 'The tide covers Low ground.', 'Flood tide: Low and Middle ground are under water.'][S.tides[S.round - 1]]}`);
+  log(S, null, `Round ${S.round} begins.${!S.opts.tide ? '' : [' The tide is out.', ' The tide covers Low ground.', ' Flood tide: Low and Middle ground are under water.'][S.tides[S.round - 1]]}`);
   if (S.opts.vaults && S.round > 1) for (const x of ['timber', 'brass', S.round % 2 ? 'glass' : 'ink']) S.wreck[x] = (S.wreck[x] || 0) + 1;
   S.players.forEach((p, i) => {
     p.crew = crew;
@@ -63,8 +63,9 @@ export const ferryCost = (S, pi, spot) => flooded(S, spot) && !hasPerk(S.players
 const goodsOf = p => GOODS.reduce((n, x) => n + p.res[x], 0);
 export const canPay = (p, cost) => Object.entries(cost).every(([x, n]) => p.res[x] >= n);
 const freePlots = S => Object.keys(PLOTS).filter(i => !S.plots[i]);
-export const buildCost = (site, plot, off) => Math.max(0, SITES[site].cost - off) + PLOT_TERMS[PLOTS[plot].level].coin;
-const canBuild = (S, coin, off) => S.siteRow.some(i => freePlots(S).some(x => buildCost(i, x, off) <= coin));
+export const plotTerms = (S, plot) => S.opts.tide ? PLOT_TERMS[PLOTS[plot].level] : FLAT_TERMS;
+export const buildCost = (S, site, plot, off) => Math.max(0, SITES[site].cost - off) + plotTerms(S, plot).coin;
+const canBuild = (S, coin, off) => S.siteRow.some(i => freePlots(S).some(x => buildCost(S, i, x, off) <= coin));
 export const playsScheme = spot => spot.berths[0].some(o => o[0] === 'play');
 const copyable = S => allSpots(S).filter(i => S.occ[i]?.length && !berth(spotInfo(S, i), 0).some(o => o[0] === 'copy'));
 
@@ -234,7 +235,7 @@ function resolve(S, pi, m) {
     }
     case 'build': {
       need(Number.isInteger(m.index) && S.siteRow[m.index] !== undefined, 'Choose a site'); need(own(PLOTS, m.plot) && !S.plots[m.plot], 'Choose an empty plot');
-      const id = S.siteRow[m.index], cost = buildCost(id, m.plot, q.off), t = PLOT_TERMS[PLOTS[m.plot].level]; need(cost <= p.res.coin, `That costs ${cost} coins`);
+      const id = S.siteRow[m.index], cost = buildCost(S, id, m.plot, q.off), t = plotTerms(S, m.plot); need(cost <= p.res.coin, `That costs ${cost} coins`);
       S.siteRow.splice(m.index, 1); if (S.siteDeck.length) S.siteRow.push(S.siteDeck.pop());
       p.res.coin -= cost; S.plots[m.plot] = { site: id, owner: pi }; S.pending = null; gain(S, pi, { renown: t.renown }, true);
       log(S, pi, `builds ${SITES[id].name} for {${cost} coin} and gains {${t.renown} renown}`); perks(S, pi, 'build'); break;
@@ -306,7 +307,7 @@ export function moves(S, rand = Math.random) {
   const pick = (n, from) => { const o = {}; for (let i = 0; i < n; i++) { const c = GOODS.filter(x => !from || from[x] > (o[x] || 0)); const x = c[Math.floor(rand() * c.length)]; o[x] = (o[x] || 0) + 1; } return o; };
   const out = { any: () => [{ goods: pick(q.n) }], payAny: () => [{ goods: pick(q.n, p.res) }], swap: () => [{ give: pick(q.n, p.res), goods: pick(q.n) }],
     com: () => S.comRow.map((_, index) => ({ index })), play: () => p.hand.map(card => ({ card })), finish: () => canComplete(S, pi).map(card => ({ card })),
-    build: () => S.siteRow.flatMap((id, index) => freePlots(S).filter(x => buildCost(id, x, q.off) <= p.res.coin).map(plot => ({ index, plot }))),
+    build: () => S.siteRow.flatMap((id, index) => freePlots(S).filter(x => buildCost(S, id, x, q.off) <= p.res.coin).map(plot => ({ index, plot }))),
     ...Object.fromEntries(['steal', 'stealScheme', 'summon', 'prank', 'duel'].map(x => [x, () => q.targets.map(target => ({ target }))])), retrieve: () => q.targets.map(spot => ({ spot })), giveMark: () => q.targets.map(target => ({ target })), block: () => q.targets.map(spot => ({ spot })), copy: () => q.targets.map(spot => ({ spot })),
     tide: () => [1, -1].filter(d => S.tides[S.round] + d >= 0 && S.tides[S.round] + d <= 2).map(shift => ({ shift })), dive: () => [{ stop: true }, { more: true }],
   }[q.type]();

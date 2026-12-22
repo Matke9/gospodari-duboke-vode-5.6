@@ -38,6 +38,7 @@ export const PLOTS = {
   m1: { level: 2, x: 640, y: 432 }, m2: { level: 2, x: 1100, y: 432 }, m3: { level: 2, x: 520, y: 560 }, m4: { level: 2, x: 1220, y: 564 },
   l1: { level: 1, x: 578, y: 772 }, l2: { level: 1, x: 1034, y: 770 }, l3: { level: 1, x: 692, y: 896 }, l4: { level: 1, x: 1148, y: 890 },
 };
+export const FLAT_TERMS = { coin: 0, renown: 3 }; // every plot, when the tide is off
 export const PLOT_TERMS = { 1: { coin: 0, renown: 5 }, 2: { coin: 0, renown: 3 }, 3: { coin: 2, renown: 2 } };
 
 // ---------- Commissions ----------
@@ -267,6 +268,7 @@ export const PATRONS = {
   p10: pt('Ismay Thorne', 'Collects favours that last', [['perks', 6], ['sites', 2]]),
   p11: pt('Old Peregrin', 'Quantity has a quality', [['done', 3]]),
   p12: pt('Hesper Doyle', 'Lives below the waterline', [['flooded', 3], ['lowsites', 4]]),
+  p13: { ...pt('Bosun Halloran', 'Never throws anything away', [['salvage', 5], ['done', 1]]), dry: true },
   v1: pt('Nerys of the Bell', 'Eleven minutes, one breath', [['dives', 3], ['salvage', 3]], 'vaults'),
   v2: pt('Professor Undine Roe', 'Would rather be underwater', [['big', 4], ['dives', 2]], 'vaults'),
   m1: pt('Mister Plain', 'Never in debt to anyone', [['fewmarks', 12], ['trade', 3]], 'market'),
@@ -283,6 +285,9 @@ export const DIVE = [
   { gain: { glass: 1 } }, { gain: { glass: 1 } }, { gain: { glass: 2 } }, { gain: { ink: 1 } }, { gain: { ink: 1 } }, { gain: { ink: 2 } }, { gain: { renown: 2 } }, { gain: { renown: 3 } }, { gain: { renown: 2 } },
   { hazard: 'Snagged line' }, { hazard: 'Bad air' }, { hazard: 'Silt cloud' }, { hazard: 'Cracked glass' }, { hazard: 'Something moved' },
 ];
+
+// Cards that mean nothing without the tide are left out when it is off.
+export const needsTide = x => [...(x.ops || []), ...(Array.isArray(x.reward) ? x.reward : [])].some(o => o[0] === 'tide') || !!x.perk?.ferry || !!x.rules?.some(r => r[0] === 'flooded');
 
 // ---------- Card text. {3 timber} is turned into an icon by the client ----------
 export const list = o => Object.entries(o).map(([key, n]) => key === 'draw' ? `${n} scheme` : `{${n} ${key}}`).join(' ');
