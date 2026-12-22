@@ -1,3 +1,5 @@
+@font-face{font-family:Comic;src:url(/fonts/comic-neue-latin-400-normal.woff2);font-weight:400;font-display:swap}
+@font-face{font-family:Comic;src:url(/fonts/comic-neue-latin-700-normal.woff2);font-weight:600 700;font-display:swap}
 @font-face{font-family:Archivo;src:url(/fonts/archivo-narrow-latin-400-normal.woff2);font-weight:400;font-display:swap}
 @font-face{font-family:Archivo;src:url(/fonts/archivo-narrow-latin-600-normal.woff2);font-weight:600;font-display:swap}
 @font-face{font-family:Archivo;src:url(/fonts/archivo-narrow-latin-700-normal.woff2);font-weight:700;font-display:swap}
@@ -35,7 +37,7 @@ h1,h2,.sea{font-family:News,Georgia,serif;font-style:italic;font-weight:600;line
 .tide{display:flex;gap:3px;align-items:center}.tide i{width:15px;height:15px;border:1.5px solid var(--shoal);border-radius:2px}.tide i.on{background:var(--shoal)}
 .map{grid-area:map;position:relative;overflow:hidden;background:#cfe5ea;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .map.drag{cursor:grabbing}.world{position:absolute;left:0;top:0;width:2000px;height:1090px;transform-origin:0 0}.world>svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.zoom{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}.zoom button{width:46px;height:46px;border:1.5px solid var(--ink);background:var(--card);border-radius:6px;font-weight:700;font-size:1.2rem;padding:0}.zoom .fit{font-size:.9rem}
+.zoom{position:absolute;z-index:2;right:12px;bottom:12px;display:flex;flex-direction:column;gap:6px}.zoom button{width:46px;height:46px;border:1.5px solid var(--ink);background:var(--card);border-radius:6px;font-weight:700;font-size:1.2rem;padding:0}.zoom .fit{font-size:.9rem}
 .node{position:absolute;width:200px;height:108px;padding:6px 9px 5px;text-align:left;border:1.5px solid var(--ink);border-radius:5px;background:var(--card);display:flex;flex-direction:column;line-height:1.18}
 .node .n{font-weight:700;font-size:21px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.node .t{font-size:18.5px;line-height:1.12;flex:1;overflow:hidden}.node .t .i svg{width:19px;height:19px}
 .node.wet{background:#d9eef3;border-color:#1c6a82}.node.can{box-shadow:0 0 0 4px var(--mag)}.node.no{color:#4c5a5f}.node.shut{background:repeating-linear-gradient(135deg,#ece5cc 0 10px,#d9cfad 10px 20px)}
@@ -52,17 +54,23 @@ h1,h2,.sea{font-family:News,Georgia,serif;font-style:italic;font-weight:600;line
 .cd{display:block;width:100%;text-align:left;border:1.5px solid var(--ink);border-radius:5px;background:var(--card);padding:8px 10px;margin-bottom:7px}button.cd:hover{background:#fff6da}.cd.can{border-color:var(--mag);box-shadow:inset 0 0 0 1.5px var(--mag)}
 .cd .h{display:flex;gap:8px;align-items:baseline}.cd .h b{flex:1}.cd small{font-size:.92rem;color:var(--soft)}
 .tr{font-weight:700;font-size:.9rem}.tr::before{content:"";display:inline-block;width:10px;height:10px;margin-right:4px;background:currentColor}
-.works{color:#8a4b12}.salvage{color:#14606f}.trade{color:#5c5a10}.lore{color:#3d4a96}.shadow{color:#6d2a73}
+.works{color:#8a4b12}.salvage{color:#14606f}.trade{color:#5c5a10}.lore{color:#3d4a96}.shadow{color:#6d2a73}.due{color:var(--magd)}
 .pl{border-top:1px solid var(--line);padding:9px 0}.pl .h{display:flex;gap:8px;align-items:center}.pl .h b{flex:1;overflow-wrap:anywhere}.pl.on .h b::after{content:" (playing)";color:var(--mag)}
 .step{display:grid;grid-template-columns:1fr auto 34px auto;align-items:center;gap:4px;padding:3px 0}.step button{width:42px;height:42px;padding:0}.step output{text-align:center;font-weight:700;font-size:1.15rem}
 .log p{padding:4px 0;border-bottom:1px solid #e6dfc6;overflow-wrap:anywhere}.log .r{font-weight:700;padding-top:12px}
 .sc{border-top:1px solid var(--line);padding:10px 0}.sc .h{display:flex;gap:8px;align-items:center;font-size:1.15rem}.sc .h b:first-of-type{flex:1;overflow-wrap:anywhere}.sc .h b:last-child{font-size:1.5rem}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:11px 18px;border-radius:6px;opacity:0;pointer-events:none;max-width:90vw;z-index:9}#toast.on{opacity:1}
 dialog{margin:auto;border:2px solid var(--ink);border-radius:8px;background:var(--paper);color:var(--ink);padding:22px;width:min(680px,94vw);max-height:88dvh;overflow:auto}dialog::backdrop{background:#0c1d25b8}dialog h2{font-size:1.7rem;margin-bottom:10px}dialog h3{margin:14px 0 3px}dialog li{margin:3px 0 3px 18px}
+/* pranks */
+.prank{margin-top:8px;padding-top:6px;border-top:1px dashed var(--line);font-size:.95rem;color:var(--soft)}
+.pc.tiny{transform:scale(.4)}.pc.spin{transform:rotate(37deg)}.grey{filter:grayscale(1)}.flip .node{transform:rotate(180deg)}
+.fog .map::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 25% 35%,#eef3f3c4 0 18%,transparent 48%),radial-gradient(ellipse at 72% 62%,#eef3f3c4 0 20%,transparent 52%),#eef3f340}
+.scrawl,.scrawl h2{font-family:Comic,cursive}.wobble .node{transform:rotate(-3deg)}
 @media (max-width:820px){
  .door{display:block}.cover{min-height:36vh}.desk{justify-content:flex-start}
  .table{grid-template:auto minmax(0,1fr) minmax(0,1.05fr)/minmax(0,1fr);grid-template-areas:"bar" "map" "side"}.side{border-left:0;border-top:2px solid var(--ink)}
  .bar{gap:11px;padding:6px 10px;font-size:.95rem}.bar h1{display:none}.now{padding:9px 12px;max-height:66%}.now h2{font-size:1.15rem}.zoom{flex-direction:row;right:8px;bottom:8px}.zoom button{width:44px;height:44px}
 }
 @media (max-width:820px) and (orientation:landscape),(max-height:480px){.table{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 320px;grid-template-areas:"bar bar" "map side"}.side{border-top:0;border-left:2px solid var(--ink)}}
-@media (prefers-reduced-motion:no-preference){.world.ease{transition:transform .25s ease-out}.water{transition:opacity .9s}#toast{transition:opacity .2s}}
+@keyframes spin{to{rotate:360deg}}@keyframes sway{50%{rotate:7deg;translate:8px 5px}}
+@media (prefers-reduced-motion:no-preference){.pc.spin{animation:spin 1.6s linear infinite}.wobble .node{animation:sway 3.4s ease-in-out infinite}.world.ease{transition:transform .25s ease-out}.water{transition:opacity .9s}#toast{transition:opacity .2s}}

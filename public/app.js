@@ -1,5 +1,5 @@
-import { GOODS, TRADES, LEVELS, MODULES, SPOTS, PLOTS, PLOT_TERMS, COMMISSIONS, SITES, SCHEMES, PATRONS, DIVE, FERRY, describe, describePerk, describePatron, list } from '/shared/data.js';
-import { spotInfo, whyNot, capacity, canPay, flooded, ferryCost, buildCost, scorePlayer, actor } from '/shared/engine.js';
+import { GOODS, TRADES, LEVELS, MODULES, SPOTS, PLOTS, PLOT_TERMS, COMMISSIONS, SITES, SCHEMES, PATRONS, DIVE, NICKNAMES, FERRY, describe, describePerk, describePatron, list } from '/shared/data.js';
+import { spotInfo, whyNot, capacity, canPay, flooded, ferryCost, buildCost, scorePlayer, actor, canComplete, playsScheme } from '/shared/engine.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -22,7 +22,13 @@ const icon = (k, n = '') => `<span class="i">${n}<svg viewBox="0 0 20 20" role="
 const rich = t => esc(t).replace(/\{(\d+) (\w+)\}/g, (_, n, k) => icon(k, n));
 const COLORS = ['#c8371b', '#1c66b8', '#2c7d3d', '#e8b11a', '#7c3a93', '#20292e'];
 const PIECES = ['<circle cx="12" cy="12" r="10"/>', '<rect x="2.500" y="2.500" width="19" height="19"/>', '<path d="M12 1l11 21H1z"/>', '<path d="M12 1l11 11-11 11L1 12z"/>', '<path d="M7 2h10l6 10-6 10H7L1 12z"/>', '<path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7z"/>'];
-const piece = i => `<svg class="pc" viewBox="0 0 24 24" role="img" aria-label="${esc(G ? G.players[i].name : room.seats[i].name)}" fill="${COLORS[i]}" stroke="#fff" stroke-width="1.500">${PIECES[i]}</svg>`;
+// Pranks only change what is drawn, never what is legal.
+const pranked = (i, type) => G?.pranks.some(x => x.on === i && x.type === type);
+const nm = i => (pranked(i, 'name') ? NICKNAMES[i] + ' ' : '') + esc(G.players[i].name);
+const GOOSE = '<path d="M3 13c2-1 4-1 6-1V6c0-4 6-5 7-1l5 2-5 1v4c4 3 2 9-4 9H9c-4 0-6-4-6-8z"/><circle cx="13.500" cy="5" r=".9" fill="#fff" stroke="none"/>';
+const eel = id => ['Eel', 'More Eels', 'Eel Annexe', 'Regrettable Eel', 'Eel (Large)', 'House of Eels', 'Probably an Eel', 'Eel Street', 'Saint Eel'][[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 9];
+const spotName = (id, s) => id && pranked(G.me, 'eels') ? eel(id) : esc(s.name);
+const piece = i => `<svg class="pc ${pranked(i, 'spin') ? 'spin' : ''} ${pranked(i, 'tiny') ? 'tiny' : ''}" viewBox="0 0 24 24" role="img" aria-label="${esc(G ? G.players[i].name : room.seats[i].name)}" fill="${COLORS[i]}" stroke="#fff" stroke-width="1.500">${pranked(i, 'goose') ? GOOSE : PIECES[i]}</svg>`;
 
 // ---------- connection ----------
 let retry = 0, toastTimer;
@@ -107,7 +113,7 @@ function chart() {
   <g font-family="News,serif" font-style="italic" font-weight="600" fill="#2f6679"><text x="1000" y="1072" text-anchor="middle" font-size="42" letter-spacing="14">The Slow Sea</text>${G.opts.market ? '<text x="152" y="306" text-anchor="middle" font-size="27">Brackwater Market</text>' : ''}${G.opts.vaults ? '<text x="1848" y="306" text-anchor="middle" font-size="27">Drowned Vaults</text>' : ''}</g></svg>`;
 }
 const myTurn = () => actor(G) === G.me, placing = () => myTurn() && !G.pending, pend = () => myTurn() ? G.pending : null;
-function targetable(id) { const q = pend(); return placing() ? !whyNot(G, G.me, id) : q && (q.type === 'block' || q.type === 'copy') && q.targets.includes(id); }
+function targetable(id) { const q = pend(); return placing() ? !whyNot(G, G.me, id) : q && ['block', 'copy', 'retrieve'].includes(q.type) && q.targets.includes(id); }
 function nodes() {
   const q = pend(); let h = '';
   for (const [id, base] of [...Object.entries(SPOTS), ...Object.entries(PLOTS)]) {
@@ -116,29 +122,29 @@ function nodes() {
       h += `<button class="node plot ${can ? 'can' : ''}" style="${pos}" data-a="plot" data-id="${id}"><span class="n">Empty plot</span><span>${LEVELS[base.level]} ground</span><span>${icon('renown', '+' + t.renown)} ${t.coin ? icon('coin', '-' + t.coin) : ''}</span></button>`; continue; }
     const occ = G.occ[id] || [], shut = G.blocked.includes(id), wet = flooded(G, s), next = s.berths[Math.min(occ.length, s.berths.length - 1)], cap = capacity(G, s);
     const text = id === 'wreck' ? (Object.keys(G.wreck).length ? `Holds ${list(G.wreck)}` : 'Stripped bare') : describe(next);
-    h += `<button class="node ${wet ? 'wet' : ''} ${shut ? 'shut' : ''} ${targetable(id) ? 'can' : myTurn() ? 'no' : ''} ${sel === id ? 'sel' : ''}" style="${pos}" data-a="spot" data-id="${id}"><span class="n">${esc(s.name)}</span><span class="t">${shut ? 'Closed this round' : rich(text)}</span><span class="slots">${occ.map(piece).join('')}${s.open ? '' : '<span class="slot"></span>'.repeat(Math.max(0, cap - occ.length))}${s.owner !== undefined ? `<span class="own">Owner ${piece(s.owner)}</span>` : wet ? `<span class="own">Ferry ${icon('coin', FERRY)}</span>` : ''}</span></button>`;
+    h += `<button class="node ${wet ? 'wet' : ''} ${shut ? 'shut' : ''} ${targetable(id) ? 'can' : myTurn() ? 'no' : ''} ${sel === id ? 'sel' : ''}" style="${pos}" data-a="spot" data-id="${id}"><span class="n">${spotName(id, s)}</span><span class="t">${shut ? 'Closed this round' : rich(text)}</span><span class="slots">${occ.map(piece).join('')}${s.open ? '' : '<span class="slot"></span>'.repeat(Math.max(0, cap - occ.length))}${s.owner !== undefined ? `<span class="own">Owner ${piece(s.owner)}</span>` : wet ? `<span class="own">Ferry ${icon('coin', FERRY)}</span>` : ''}</span></button>`;
   }
   return h;
 }
 
 // ---------- cards ----------
-const comCard = (id, attr = '', can = false) => { const c = COMMISSIONS[id], el = attr ? 'button' : 'div'; return `<${el} class="cd ${can ? 'can' : ''}" ${attr}><span class="h"><b>${esc(c.name)}</b>${icon('renown', c.renown)}</span><span class="tr ${c.trade}">${TRADES[c.trade]}</span> <span>${rich(list(c.cost))}</span>${c.reward.length || c.perk ? `<br><small>${rich(describe(c.reward) + describePerk(c.perk))}</small>` : ''}</${el}>`; };
+const comCard = (id, attr = '', can = false) => { const c = COMMISSIONS[id], el = attr ? 'button' : 'div'; return `<${el} class="cd ${can ? 'can' : ''}" ${attr}><span class="h"><b>${esc(c.name)}</b>${icon('renown', c.renown)}</span><span class="tr ${c.trade || 'due'}">${c.summons ? 'Summons, complete this first' : TRADES[c.trade]}</span> <span>${rich(list(c.cost))}</span>${c.reward.length || c.perk ? `<br><small>${rich(describe(c.reward) + describePerk(c.perk))}</small>` : ''}</${el}>`; };
 const siteCard = (id, attr = '', on = false) => { const s = SITES[id], el = attr ? 'button' : 'div'; return `<${el} class="cd ${on ? 'can' : ''}" ${attr}><span class="h"><b>${esc(s.name)}</b>${icon('coin', s.cost)}</span><span>${rich(describe(s.ops))}</span><br><small>Owner gains ${rich(list(s.toll))} when a rival visits.</small></${el}>`; };
 const schemeCard = (id, attr = '') => { const s = SCHEMES[id], el = attr ? 'button' : 'div'; return `<${el} class="cd" ${attr}><b>${esc(s.name)}</b><br><span>${rich(describe(s.ops))}</span></${el}>`; };
 const resRow = p => `<div class="res">${[...GOODS, 'coin', 'renown'].map(k => icon(k, p.res[k])).join('')}${G.opts.market ? icon('marker', p.markers) : ''}</div>`;
 const stepper = (kind, o, max, left) => GOODS.map(k => `<div class="step"><span>${icon(k)} ${k[0].toUpperCase() + k.slice(1)}</span><button class="btn" data-a="mix" data-k="${k}" data-w="${kind}" data-d="-1" aria-label="Less ${k}" ${o[k] ? '' : 'disabled'}>-</button><output>${o[k] || 0}</output><button class="btn" data-a="mix" data-k="${k}" data-w="${kind}" data-d="1" aria-label="More ${k}" ${left > 0 && (o[k] || 0) < (max?.[k] ?? 99) ? '' : 'disabled'}>+</button></div>`).join('');
 const total = o => Object.values(o).reduce((a, b) => a + b, 0);
-const WAIT = { any: 'choosing goods', payAny: 'choosing goods to pay', com: 'choosing a commission', play: 'choosing a scheme', build: 'choosing a site', steal: 'choosing a rival', giveMark: 'choosing a rival', block: 'choosing a location', copy: 'choosing a location', tide: 'watching the tide', finish: 'reviewing commissions', swap: 'swapping goods', dive: 'on a dive' };
+const WAIT = { any: 'choosing goods', payAny: 'choosing goods to pay', com: 'choosing a commission', play: 'choosing a scheme', build: 'choosing a site', steal: 'choosing a rival', giveMark: 'choosing a rival', stealScheme: 'choosing a rival', summon: 'choosing who to summon', prank: 'planning something', duel: 'choosing an opponent', retrieve: 'taking back a crew', block: 'choosing a location', copy: 'choosing a location', tide: 'watching the tide', finish: 'reviewing commissions', swap: 'swapping goods', dive: 'on a dive' };
 
 function diveView(seen) { return `<div class="row">${seen.map(i => DIVE[i].hazard ? `<span class="cd can" style="width:auto;margin:0">${DIVE[i].hazard}</span>` : `<span class="cd" style="width:auto;margin:0">${rich(list(DIVE[i].gain))}</span>`).join('')}</div>`; }
 function prompt() {
   const a = actor(G), me = G.players[G.me], q = pend(), skip = q?.optional ? '<div class="row"><button class="btn" data-a="skip">Skip</button></div>' : '';
-  if (a === null) return `<h2>${G.winners.map(i => esc(G.players[i].name)).join(' and ')} won</h2><div class="row"><button class="btn go" data-a="results">See the scores</button>${room.me === room.host ? '<button class="btn" data-a="start">Play again</button>' : ''}</div>`;
+  if (a === null) return `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2><div class="row"><button class="btn go" data-a="results">See the scores</button>${room.me === room.host ? '<button class="btn" data-a="start">Play again</button>' : ''}</div>`;
   if (a !== G.me) {
     const w = room.seats[a], dv = G.pending?.type === 'dive' ? diveView(G.pending.seen) : '';
     return `<h2>${esc(w.name)} is ${G.pending ? WAIT[G.pending.type] : 'placing a crew'}</h2>${dv}${sel ? spotDetail() : ''}${w.online ? '' : `<p class="muted">${esc(w.name)} is offline.</p>${room.me === room.host ? '<div class="row"><button class="btn" data-a="cover">Play one step for them</button></div>' : ''}`}`;
   }
-  if (!q) return sel ? spotDetail() : `<h2>Place a crew</h2><p>${me.crew} left this round. Pick a location outlined in magenta.</p>`;
+  if (!q) return sel ? spotDetail() : `<h2>Place a ${G.recalling ? 'recalled ' : ''}crew</h2><p>${me.crew} ${G.recalling ? 'to place. Scheme locations are now closed' : 'left this round'}. Pick a location outlined in magenta.</p>`;
   const left = q.n - total(mix);
   switch (q.type) {
     case 'any': return `<h2>Choose ${q.n} good${q.n > 1 ? 's' : ''}</h2>${stepper('mix', mix, null, left)}<div class="row"><button class="btn go" data-a="ok" ${left ? 'disabled' : ''}>Take goods</button></div>`;
@@ -146,10 +152,11 @@ function prompt() {
     case 'swap': { const g = total(give), l = g - total(mix); return `<h2>Swap up to ${q.n} goods</h2><b>Give</b>${stepper('give', give, me.res, q.n - g)}<b>Receive</b>${stepper('mix', mix, null, l)}<div class="row"><button class="btn go" data-a="ok" ${g && !l ? '' : 'disabled'}>Swap goods</button><button class="btn" data-a="skip">Skip</button></div>`; }
     case 'com': return `<h2>Take a commission${q.left > 1 ? ` (${q.left} to take)` : ''}</h2>${G.comRow.map((id, i) => comCard(id, `data-a="index" data-i="${i}"`)).join('')}`;
     case 'play': return `<h2>Play a scheme</h2>${me.hand.map(id => schemeCard(id, `data-a="card" data-id="${id}"`)).join('')}`;
-    case 'finish': return `<h2>Complete a commission?</h2>${me.coms.filter(id => canPay(me, COMMISSIONS[id].cost)).map(id => comCard(id, `data-a="card" data-id="${id}"`, true)).join('')}${skip}`;
+    case 'finish': return `<h2>Complete a commission?</h2>${canComplete(G, G.me).map(id => comCard(id, `data-a="card" data-id="${id}"`, true)).join('')}${skip}`;
     case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty plot on the map'}</h2>${q.off ? `<p>${q.off} coins off.</p>` : ''}${G.siteRow.map((id, i) => siteCard(id, `data-a="site" data-i="${i}"`, site === i)).join('')}${skip}`;
-    case 'steal': case 'giveMark': return `<h2>Choose a rival</h2><div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${esc(G.players[i].name)}</button>`).join('')}</div>`;
+    case 'steal': case 'giveMark': case 'stealScheme': case 'summon': case 'prank': case 'duel': return `<h2>${{ summon: 'Who gets the summons?', prank: 'Choose your victim', duel: 'Choose an opponent' }[q.type] || 'Choose a rival'}</h2>${q.type === 'summon' ? comCard(q.card) : ''}<div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${nm(i)}</button>`).join('')}</div>`;
     case 'block': return `<h2>Close a location</h2><p>Pick an empty location on the map.</p>`;
+    case 'retrieve': return `<h2>Take back a crew</h2><p>Pick a location outlined in magenta. You can place that crew again.</p>`;
     case 'copy': return `<h2>Use an occupied location</h2><p>Pick one outlined in magenta.</p>`;
     case 'tide': { const t = G.tides[G.round]; return `<h2>Shift the next tide?</h2><p>Forecast: ${TIDE[t]}</p><div class="row"><button class="btn" data-a="shift" data-i="-1" ${t ? '' : 'disabled'}>Lower it</button><button class="btn" data-a="shift" data-i="1" ${t < 2 ? '' : 'disabled'}>Raise it</button><button class="btn" data-a="skip">Leave it</button></div>`; }
     case 'dive': return `<h2>Go deeper?</h2><p>A second hazard loses the whole haul. 5 of the 22 dive cards are hazards.</p>${diveView(q.seen)}<div class="row"><button class="btn go" data-a="more">Go deeper</button><button class="btn" data-a="stop">Surface with the haul</button></div>`;
@@ -158,18 +165,18 @@ function prompt() {
 const TIDE = ['Low water, nothing floods', 'High water, Low ground floods', 'Flood tide, Low and Middle ground flood'];
 function spotDetail() {
   const s = spotInfo(G, sel); if (!s) { sel = null; return ''; } const occ = G.occ[sel] || [], why = placing() ? whyNot(G, G.me, sel) : null, wet = flooded(G, s), fare = ferryCost(G, G.me, s), same = s.berths.every(b => b === s.berths[0]);
-  return `<h2>${esc(s.name)}</h2><p class="muted">${LEVELS[s.level]}${s.level < 4 ? ' ground' : ', never floods'}${s.owner !== undefined ? `, owned by ${esc(G.players[s.owner].name)} (gains ${rich(list(s.toll))} when a rival visits)` : ''}</p>${same ? `<p>${rich(describe(s.berths[0]))}</p>` : s.berths.map((b, i) => `<p>${i < occ.length ? '<s>' : ''}Visitor ${i + 1}: ${rich(describe(b))}${i < occ.length ? '</s>' : ''}</p>`).join('')}${wet ? `<p>Flooded: ${fare ? `the ferry costs ${icon('coin', fare)}, and` : 'your ferry is free, and'} you gain ${icon('any', 1)} extra.</p>` : ''}${placing() ? `<div class="row"><button class="btn go" data-a="place" ${why ? 'disabled' : ''}>Send crew</button><button class="btn" data-a="unsel">Back</button>${why ? `<span>${esc(why)}</span>` : ''}</div>` : '<div class="row"><button class="btn" data-a="unsel">Close</button></div>'}`;
+  return `<h2>${spotName(sel, s)}</h2><p class="muted">${LEVELS[s.level]}${s.level < 4 ? ' ground' : ', never floods'}${s.owner !== undefined ? `, owned by ${nm(s.owner)} (gains ${rich(list(s.toll))} when a rival visits)` : ''}</p>${same ? `<p>${rich(describe(s.berths[0]))}</p>` : s.berths.map((b, i) => `<p>${i < occ.length ? '<s>' : ''}Visitor ${i + 1}: ${rich(describe(b))}${i < occ.length ? '</s>' : ''}</p>`).join('')}${playsScheme(s) ? '<p>This crew is placed again after everyone has finished placing.</p>' : ''}${wet ? `<p>Flooded: ${fare ? `the ferry costs ${icon('coin', fare)}, and` : 'your ferry is free, and'} you gain ${icon('any', 1)} extra.</p>` : ''}${placing() ? `<div class="row"><button class="btn go" data-a="place" ${why ? 'disabled' : ''}>Send crew</button><button class="btn" data-a="unsel">Back</button>${why ? `<span>${esc(why)}</span>` : ''}</div>` : '<div class="row"><button class="btn" data-a="unsel">Close</button></div>'}`;
 }
 function body() {
   const me = G.players[G.me];
-  if (tab === 'mine') { const pa = PATRONS[me.patron], sc = scorePlayer(G, G.me); return `${resRow(me)}<h3>Commissions in hand</h3>${me.coms.map(id => comCard(id, '', canPay(me, COMMISSIONS[id].cost))).join('') || '<p class="muted">None. Visit the Commission Hall to take one.</p>'}<h3>Schemes</h3>${me.hand.map(id => schemeCard(id)).join('') || '<p class="muted">None. The Bell Tower lets you draw one.</p>'}<h3>Your patron (secret)</h3><div class="cd"><b>${esc(pa.name)}</b> <span class="muted">${esc(pa.line)}</span><br>${rich(describePatron(pa))}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div><h3>Completed</h3>${me.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
+  if (tab === 'mine') { const pa = PATRONS[me.patron], sc = scorePlayer(G, G.me); const ok = canComplete(G, G.me); return `${resRow(me)}<h3>Commissions in hand</h3>${me.coms.map(id => comCard(id, '', ok.includes(id))).join('') || '<p class="muted">None. Visit the Commission Hall to take one.</p>'}<h3>Schemes</h3>${me.hand.map(id => schemeCard(id)).join('') || '<p class="muted">None. The Bell Tower lets you draw one.</p>'}<h3>Your patron (secret)</h3><div class="cd"><b>${esc(pa.name)}</b> <span class="muted">${esc(pa.line)}</span><br>${rich(describePatron(pa))}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div><h3>Completed</h3>${me.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
   if (tab === 'offers') return `<h3>Commissions on offer</h3>${G.comRow.map(id => comCard(id)).join('')}<h3>Sites to build</h3>${G.siteRow.map(id => siteCard(id)).join('')}`;
-  if (tab === 'rivals') return G.players.map((p, i) => `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${esc(p.name)}</b><span class="muted">House ${p.house}${room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} scheme${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed</p>${p.coms.length ? `<small>Working on: ${p.coms.map(id => esc(COMMISSIONS[id].name)).join(', ')}</small>` : ''}${p.done.length ? `<br><small>Completed: ${p.done.map(id => `<span class="tr ${COMMISSIONS[id].trade}">${esc(COMMISSIONS[id].name)}</span>`).join(' ')}</small>` : ''}</div>`).join('');
-  return `<div class="log">${G.log.slice().reverse().map(l => l.p === null ? `<p class="r">${rich(l.text)}</p>` : `<p><b>${esc(G.players[l.p].name)}</b> ${rich(l.text)}</p>`).join('')}</div>`;
+  if (tab === 'rivals') return G.players.map((p, i) => `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${nm(i)}</b><span class="muted">House ${p.house}${room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} scheme${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed</p>${p.coms.length ? `<small>Working on: ${p.coms.map(id => esc(COMMISSIONS[id].name)).join(', ')}</small>` : ''}${p.done.length ? `<br><small>Completed: ${p.done.map(id => `<span class="tr ${COMMISSIONS[id].trade}">${esc(COMMISSIONS[id].name)}</span>`).join(' ')}</small>` : ''}</div>`).join('');
+  return `<div class="log">${G.log.slice().reverse().map(l => l.p === null ? `<p class="r">${rich(l.text)}</p>` : `<p><b>${nm(l.p)}</b> ${rich(l.text)}</p>`).join('')}</div>`;
 }
 function results() {
   const o = G.players.map((_, i) => i).sort((a, b) => G.results[b].total - G.results[a].total);
-  dlg.innerHTML = `<h2>${G.winners.map(i => esc(G.players[i].name)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${esc(G.players[i].name)}</b><b>${r.total}</b></div><p>Renown ${r.renown}, patron ${r.patron}, goods ${r.goods}, coins ${r.coins}${G.opts.market ? `, markers ${r.markers}` : ''}</p><p class="muted">Served ${esc(pa.name)}: ${rich(describePatron(pa))}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
+  dlg.innerHTML = `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${nm(i)}</b><b>${r.total}</b></div><p>Renown ${r.renown}, patron ${r.patron}, goods ${r.goods}, coins ${r.coins}${G.opts.market ? `, markers ${r.markers}` : ''}</p><p class="muted">Served ${esc(pa.name)}: ${rich(describePatron(pa))}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
   if (!dlg.open) dlg.showModal();
 }
 function rules() {
@@ -177,7 +184,7 @@ function rules() {
   <h3>Your turn</h3><p>Send one crew to a location with a free berth and take what it offers. You may then complete one commission by paying its cost. Play passes round the table until every crew is placed.</p>
   <h3>The tide</h3><p>Each round the tide is at one of three heights. The next round's height is always forecast.</p><ul><li>High water floods Low ground. A flood tide also covers Middle ground.</li><li>A flooded location needs a ferry costing ${FERRY} coins, but whoever goes there gains one extra good of their choice.</li></ul>
   <h3>Building</h3><p>The Surveyors' Office lets you put a site on an empty plot. You gain a toll whenever a rival uses it.</p><ul>${[1, 2, 3].map(l => `<li>${LEVELS[l]} ground: gain ${icon('renown', PLOT_TERMS[l].renown)}${PLOT_TERMS[l].coin ? `, pay ${icon('coin', PLOT_TERMS[l].coin)} extra` : ''}</li>`).join('')}</ul>
-  <h3>Schemes and patron</h3><p>Schemes are secret cards, played at Whisper Bridge. Your patron is a secret goal scored at the end.</p>
+  <h3>Schemes and patron</h3><p>Schemes are secret cards, played at Whisper Bridge. Once every crew is placed, the crews that played schemes are recalled in order and placed again somewhere else.</p><p>A summons is a commission a rival forces on you. You must complete it before any other. Pranks change how things look, never the rules. Your patron is a secret goal scored at the end.</p>
   <h3>Final scoring</h3><p>Renown, plus your patron, plus 1 for every 3 goods and 1 for every 3 coins. Ties go to whoever completed more commissions.</p>
   <h3>${MODULES.vaults.name}</h3><p>On a dive you reveal cards one at a time and stop when you like. A second hazard loses the haul and leaves you 1 coin. The wreck gains goods every round until somebody strips it.</p>
   <h3>${MODULES.market.name}</h3><p>Markers cost renown at the end: 1 for the first, 2 for the second, 3 for the third, and so on.</p>
@@ -185,6 +192,10 @@ function rules() {
   if (!dlg.open) dlg.showModal();
 }
 
+function prankNote() { // always say why the screen looks wrong
+  const mine = G.pranks.filter(x => x.on === G.me); if (!mine.length || G.step === 'over') return '';
+  return `<p class="prank">${mine.map(x => `Pranked by ${nm(x.by)}: ${{ spin: 'your pieces spin', goose: 'your pieces are geese', tiny: 'your pieces are tiny', name: `you are now ${nm(G.me)}`, grey: 'you see no colour', flip: 'locations are upside down', eels: 'every location is eels', fog: 'there is fog on your map', wobble: 'your map will not hold still', scrawl: 'everything is badly handwritten' }[x.type]}${x.left ? ` (${x.left} turn${x.left > 1 ? 's' : ''} left)` : ''}`).join('<br>')}</p>`;
+}
 function render() {
   if (!G) { lobby(); return; }
   const key = JSON.stringify([G.pending, G.round, actor(G), G.log.length, G.log.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; }
@@ -194,7 +205,8 @@ function render() {
   const t = G.tides[G.round - 1], f = G.tides[G.round], sq = n => `<span class="tide">${[1, 2].map(i => `<i class="${n >= i ? 'on' : ''}"></i>`).join('')}</span>`, short = ['Low water', 'High water', 'Flood tide'];
   $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span><span class="st row" title="${TIDE[t]}" style="flex-wrap:nowrap">${sq(t)} ${short[t]}</span>${f === undefined || G.step === 'over' ? '' : `<span class="st row" title="${TIDE[f]}" style="flex-wrap:nowrap">Next ${sq(f)}</span>`}<span class="sp"></span><button data-a="rules">Rules</button>`;
   $('.world').innerHTML = chart() + nodes(); if (!opened) { opened = true; fit(); }
-  $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt();
+  $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt() + prankNote();
+  const on = t => pranked(G.me, t) ? t : ''; $('.table').className = ['table', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].map(on)].filter(Boolean).join(' ');
   $('.tabs').innerHTML = [['mine', 'My house'], ['offers', 'On offer'], ['rivals', 'Players'], ['log', 'Log']].map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" data-a="tab" data-k="${k}">${n}</button>`).join('');
   $('.body').innerHTML = body(); document.title = (myTurn() ? 'Your turn: ' : '') + 'Floodmark';
   if (G.step === 'over' && !resultsShown) { resultsShown = true; results(); } if (G.step !== 'over' && resultsShown) { resultsShown = false; dlg.close(); }

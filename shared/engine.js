@@ -20,12 +20,12 @@ const log = (S, p, text) => { S.log.push({ r: S.round, p, text }); if (S.log.len
 
 export function newGame(names, opts, seed) {
   need(names.length >= 2 && names.length <= (opts.sixth ? 6 : 5), 'Wrong number of players');
-  const S = { opts, seed: seed | 0, round: 0, rounds: opts.long ? 10 : 8, step: 'setup', queue: [], pending: null, occ: {}, blocked: [], plots: {}, wreck: { timber: 1, brass: 1 }, log: [], results: null };
+  const S = { opts, seed: seed | 0, round: 0, rounds: opts.long ? 10 : 8, step: 'setup', queue: [], pending: null, occ: {}, blocked: [], recallQ: [], recalling: false, pranks: [], plots: {}, wreck: { timber: 1, brass: 1 }, log: [], results: null };
   S.first = rnd(S, names.length); S.nextFirst = S.first; S.turn = S.first;
   S.tides = [0, ...shuffle(S, [0, 0, 0, 1, 1, 1, 1, 2, 2, 2])].slice(0, S.rounds);
-  S.comDeck = shuffle(S, ids(S, COMMISSIONS)); S.comRow = S.comDeck.splice(0, 5);
+  S.comDeck = shuffle(S, ids(S, COMMISSIONS).filter(i => !COMMISSIONS[i].summons)); S.comRow = S.comDeck.splice(0, 5);
   S.siteDeck = shuffle(S, ids(S, SITES)); S.siteRow = S.siteDeck.splice(0, 3);
-  S.schemeDeck = shuffle(S, ids(S, SCHEMES).flatMap(i => [i, i])); S.schemeDiscard = [];
+  S.schemeDeck = shuffle(S, ids(S, SCHEMES)); S.schemeDiscard = [];
   const patrons = shuffle(S, ids(S, PATRONS));
   S.players = names.map((name, i) => ({
     name, house: HOUSES[i], res: { timber: 1, brass: 1, glass: 0, ink: 0, coin: 4 + (i - S.first + names.length) % names.length, renown: 0 },
@@ -36,7 +36,7 @@ export function newGame(names, opts, seed) {
 }
 
 function startRound(S) {
-  S.round++; S.occ = {}; S.blocked = []; S.first = S.turn = S.nextFirst; S.step = 'setup';
+  S.round++; S.occ = {}; S.blocked = []; S.recallQ = []; S.recalling = false; S.first = S.turn = S.nextFirst; S.step = 'setup';
   const n = S.players.length, crew = CREW[n] + (S.round >= 4 ? 1 : 0) + (S.round >= 9 ? 1 : 0);
   log(S, null, `Round ${S.round} begins. ${['The tide is out.', 'The tide covers Low ground.', 'Flood tide: Low and Middle ground are under water.'][S.tides[S.round - 1]]}`);
   if (S.opts.vaults && S.round > 1) for (const x of ['timber', 'brass', S.round % 2 ? 'glass' : 'ink']) S.wreck[x] = (S.wreck[x] || 0) + 1;
@@ -63,6 +63,7 @@ export const canPay = (p, cost) => Object.entries(cost).every(([x, n]) => p.res[
 const freePlots = S => Object.keys(PLOTS).filter(i => !S.plots[i]);
 export const buildCost = (site, plot, off) => Math.max(0, SITES[site].cost - off) + PLOT_TERMS[PLOTS[plot].level].coin;
 const canBuild = (S, coin, off) => S.siteRow.some(i => freePlots(S).some(x => buildCost(i, x, off) <= coin));
+export const playsScheme = spot => spot.berths[0].some(o => o[0] === 'play');
 const copyable = S => allSpots(S).filter(i => S.occ[i]?.length && !berth(spotInfo(S, i), 0).some(o => o[0] === 'copy'));
 
 // Returns null if the crew can go there, otherwise the reason it cannot.
@@ -70,6 +71,7 @@ export function whyNot(S, pi, id) {
   const spot = spotInfo(S, id), p = S.players[pi];
   if (!spot) return 'No such location';
   if (S.blocked.includes(id)) return 'Closed this round';
+  if (S.recalling && playsScheme(spot)) return 'Closed while scheming crews are recalled';
   const n = S.occ[id]?.length || 0;
   if (n >= capacity(S, spot)) return 'No free berth';
   const fare = ferryCost(S, pi, spot); let coin = p.res.coin - fare;
@@ -83,7 +85,14 @@ export function whyNot(S, pi, id) {
   }
   return null;
 }
-export const canComplete = (S, pi) => S.players[pi].coms.filter(i => canPay(S.players[pi], COMMISSIONS[i].cost));
+// A summons has to be completed before anything else.
+export function canComplete(S, pi) {
+  const p = S.players[pi], due = p.coms.filter(i => COMMISSIONS[i].summons);
+  return (due.length ? due : p.coms).filter(i => canPay(p, COMMISSIONS[i].cost));
+}
+const retrievable = (S, pi) => allSpots(S).filter(i => S.occ[i]?.includes(pi) && !playsScheme(spotInfo(S, i)));
+function addPrank(S, by, on, type, left = null) { S.pranks = S.pranks.filter(x => !(x.on === on && x.type === type)); S.pranks.push({ by, on, type, left }); }
+const takeGood = (S, p) => { const bag = GOODS.flatMap(x => Array(p.res[x]).fill(x)); if (!bag.length) return null; const x = bag[rnd(S, bag.length)]; p.res[x]--; return x; };
 
 function push(S, p, ops, front = false) { const items = ops.map(op => ({ p, op })); front ? S.queue.unshift(...items) : S.queue.push(...items); }
 function perks(S, pi, event) {
@@ -131,6 +140,22 @@ function exec(S, pi, [op, a, b]) {
     case 'mark': p.markers += a; log(S, pi, `takes {${a} marker}`); perks(S, pi, 'mark'); break;
     case 'clear': { const n = Math.min(a, p.markers); p.markers -= n; if (n) log(S, pi, `discards {${n} marker}`); break; }
     case 'giveMark': if (p.markers) ask(S, pi, 'giveMark', { targets: rivals(S, pi, () => true) }); break;
+    case 'per': {
+      const n = { sites: Object.values(S.plots).filter(x => x.owner === pi).length, done: p.done.length, kinds: new Set(p.done.map(i => COMMISSIONS[i].trade)).size }[a];
+      if (n) { const got = Object.fromEntries(Object.entries(b).map(([x, v]) => [x, v * n])); gain(S, pi, got); log(S, pi, `gains ${list(got)}`); } break;
+    }
+    case 'under': ask(S, pi, 'any', { n: S.players.some(x => x.res.renown < p.res.renown) ? b : a }); break;
+    case 'retrieve': { const t = retrievable(S, pi); if (t.length) ask(S, pi, 'retrieve', { targets: t }); break; }
+    case 'refresh': S.comDeck = shuffle(S, [...S.comDeck, ...S.comRow]); S.comRow = S.comDeck.splice(0, 5); log(S, pi, 'replaces the commissions on offer'); break;
+    case 'levy': for (const i of rivals(S, pi, () => true)) S.players[i].res.coin -= Math.min(a, S.players[i].res.coin); log(S, pi, `makes each rival lose up to {${a} coin}`); break;
+    case 'stealScheme': { const t = rivals(S, pi, x => x.hand.length > 0); if (t.length) ask(S, pi, 'stealScheme', { targets: t }); break; }
+    case 'summon': ask(S, pi, 'summon', { card: a, targets: rivals(S, pi, () => true) }); break;
+    case 'prank': ask(S, pi, 'prank', { prank: a, turns: b ?? null, targets: rivals(S, pi, () => true) }); break;
+    case 'prankAll': for (const i of rivals(S, pi, () => true)) addPrank(S, pi, i, a, b); log(S, pi, 'plays a prank on every rival'); break;
+    case 'gull': { const i = rnd(S, S.players.length), x = takeGood(S, S.players[i]); log(S, null, `A gull swoops at ${S.players[i].name} and ${x ? `leaves with {1 ${x}}` : 'finds nothing worth stealing'}.`); break; }
+    case 'passHands': { const h = S.players.map(x => x.hand); S.players.forEach((x, i) => { x.hand = h[(i + h.length - 1) % h.length]; }); log(S, pi, 'makes everyone pass their schemes to the next player'); break; }
+    case 'random': { const got = {}; for (let i = 0; i < a; i++) { const x = GOODS[rnd(S, 4)]; got[x] = (got[x] || 0) + 1; } gain(S, pi, got); log(S, pi, `opens a crate and gains ${list(got)}`); break; }
+    case 'duel': ask(S, pi, 'duel', { n: a, targets: rivals(S, pi, () => true) }); break;
     default: throw new Error('Unknown effect ' + op);
   }
 }
@@ -145,9 +170,16 @@ function run(S) {
     if (S.pending || S.step === 'over' || S.step === 'place') return;
     if (S.step === 'setup') { S.step = 'place'; return; }
     // the turn is finished: find the next player with crew left
+    for (const x of S.pranks) if (x.on === S.turn && x.left !== null) x.left--;
+    S.pranks = S.pranks.filter(x => x.left !== 0);
     const n = S.players.length; let next = -1;
     for (let i = 1; i <= n; i++) if (S.players[(S.turn + i) % n].crew > 0) { next = (S.turn + i) % n; break; }
     if (next >= 0) { S.turn = next; S.step = 'place'; return; }
+    // Crews that played schemes are placed again, in the order they were first sent.
+    if (S.recallQ.length) {
+      S.recalling = true; const { p, spot } = S.recallQ.shift(), occ = S.occ[spot]; occ.splice(occ.indexOf(p), 1);
+      S.players[p].crew++; S.turn = p; S.step = 'place'; log(S, p, `recalls a crew from ${spotInfo(S, spot).name}`); return;
+    }
     if (S.round >= S.rounds) { finish(S); return; }
     startRound(S);
   }
@@ -218,11 +250,20 @@ function resolve(S, pi, m) {
       const cost = ops.find(o => o[0] === 'pay')?.[1]; S.pending = null;
       if (cost && !canPay(p, cost)) log(S, pi, `copies ${sp.name} but cannot pay`); else { log(S, pi, `copies ${sp.name}`); push(S, pi, ops, true); } break;
     }
+    case 'retrieve': { need(q.targets.includes(m.spot), 'Choose one of your crews'); const occ = S.occ[m.spot]; S.pending = null; occ.splice(occ.lastIndexOf(pi), 1); p.crew++; log(S, pi, `takes back a crew from ${spotInfo(S, m.spot).name}`); break; }
+    case 'stealScheme': { need(q.targets.includes(m.target), 'Choose a rival'); const v = S.players[m.target]; S.pending = null; p.hand.push(v.hand.splice(rnd(S, v.hand.length), 1)[0]); log(S, pi, `takes a scheme from ${v.name}`); break; }
+    case 'summon': need(q.targets.includes(m.target), 'Choose a rival'); S.pending = null; S.players[m.target].coms.push(q.card); log(S, pi, `serves ${S.players[m.target].name} the summons "${COMMISSIONS[q.card].name}"`); break;
+    case 'prank': need(q.targets.includes(m.target), 'Choose a rival'); S.pending = null; addPrank(S, pi, m.target, q.prank, q.turns); log(S, pi, `plays a prank on ${S.players[m.target].name}`); break;
+    case 'duel': {
+      need(q.targets.includes(m.target), 'Choose a rival'); S.pending = null; const x = 1 + rnd(S, 6), y = 1 + rnd(S, 6), v = S.players[m.target], [win, lose] = x > y ? [p, v] : [v, p], n = x === y ? 0 : Math.min(q.n, lose.res.coin);
+      lose.res.coin -= n; win.res.coin += n; log(S, pi, `duels ${v.name}, ${x} against ${y}: ${x === y ? 'a draw' : `${win.name} takes {${n} coin}`}`); break;
+    }
     case 'tide': { need(m.shift === 1 || m.shift === -1, 'Choose a direction'); const to = S.tides[S.round] + m.shift; need(to >= 0 && to <= 2, 'The tide cannot go further'); S.tides[S.round] = to; S.pending = null; log(S, pi, `shifts the next tide ${m.shift > 0 ? 'up' : 'down'}`); break; }
     case 'finish': {
-      const id = m.card; need(p.coms.includes(id), 'You do not hold that commission'); const x = COMMISSIONS[id]; need(canPay(p, x.cost), 'You cannot pay for that yet');
+      const id = m.card; need(p.coms.includes(id), 'You do not hold that commission'); const x = COMMISSIONS[id]; need(canPay(p, x.cost), 'You cannot pay for that yet'); need(canComplete(S, pi).includes(id), 'Complete your summons first');
       for (const y in x.cost) p.res[y] -= x.cost[y]; S.pending = null; p.coms.splice(p.coms.indexOf(id), 1); p.res.renown += x.renown;
       log(S, pi, `completes "${x.name}" for {${x.renown} renown}`);
+      if (x.summons) break; // gone for good, and never counts as a completed commission
       for (const d of p.done) { const k = COMMISSIONS[d].perk; if (k?.done === x.trade) gain(S, pi, k.give, true); }
       p.done.push(id); push(S, pi, x.reward, true); break;
     }
@@ -244,7 +285,7 @@ export function act(S, pi, m) { // throws RuleError and leaves S untouched on an
     const why = whyNot(T, pi, m.spot); need(!why, why);
     const p = T.players[pi], spot = spotInfo(T, m.spot), occ = (T.occ[m.spot] ||= []), fare = ferryCost(T, pi, spot), wet = flooded(T, spot);
     const ops = [...berth(spot, occ.length)];
-    occ.push(pi); p.crew--; p.res.coin -= fare; T.step = 'acting';
+    occ.push(pi); p.crew--; if (playsScheme(spot)) T.recallQ.push({ p: pi, spot: m.spot }); p.res.coin -= fare; T.step = 'acting';
     log(T, pi, `sends a crew to ${spot.name}${fare ? ` by ferry, paying {${fare} coin}` : ''}`);
     if (wet) { p.stats.flooded++; ops.push(['any', 1]); }
     push(T, pi, ops);
@@ -264,7 +305,7 @@ export function moves(S, rand = Math.random) {
   const out = { any: () => [{ goods: pick(q.n) }], payAny: () => [{ goods: pick(q.n, p.res) }], swap: () => [{ give: pick(q.n, p.res), goods: pick(q.n) }],
     com: () => S.comRow.map((_, index) => ({ index })), play: () => p.hand.map(card => ({ card })), finish: () => canComplete(S, pi).map(card => ({ card })),
     build: () => S.siteRow.flatMap((id, index) => freePlots(S).filter(x => buildCost(id, x, q.off) <= p.res.coin).map(plot => ({ index, plot }))),
-    steal: () => q.targets.map(target => ({ target })), giveMark: () => q.targets.map(target => ({ target })), block: () => q.targets.map(spot => ({ spot })), copy: () => q.targets.map(spot => ({ spot })),
+    ...Object.fromEntries(['steal', 'stealScheme', 'summon', 'prank', 'duel'].map(x => [x, () => q.targets.map(target => ({ target }))])), retrieve: () => q.targets.map(spot => ({ spot })), giveMark: () => q.targets.map(target => ({ target })), block: () => q.targets.map(spot => ({ spot })), copy: () => q.targets.map(spot => ({ spot })),
     tide: () => [1, -1].filter(d => S.tides[S.round] + d >= 0 && S.tides[S.round] + d <= 2).map(shift => ({ shift })), dive: () => [{ stop: true }, { more: true }],
   }[q.type]();
   if (q.optional) out.push({ skip: true });

@@ -15,7 +15,7 @@ function play(n, opts, seed) {
     S = act(S, actor(S), ms[Math.floor(r() * ms.length)]);
     for (const p of S.players) for (const v of [...Object.values(p.res), p.markers, p.crew]) assert.ok(Number.isInteger(v) && v >= 0);
     assert.equal(S.schemeDeck.length + S.schemeDiscard.length + S.players.reduce((a, p) => a + p.hand.length, 0), total);
-    assert.equal(S.comDeck.length + S.comRow.length + S.players.reduce((a, p) => a + p.coms.length + p.done.length, 0), coms);
+    assert.equal(S.comDeck.length + S.comRow.length + S.players.reduce((a, p) => a + p.coms.filter(i => !COMMISSIONS[i].summons).length + p.done.length, 0), coms);
   }
   assert.equal(S.round, opts.long ? 10 : 8);
   return { S, seen };
@@ -24,7 +24,7 @@ test('random games finish legally in every configuration', () => {
   const seen = new Set();
   for (const vaults of [false, true]) for (const market of [false, true]) for (const long of [false, true])
     for (let n = 2; n <= 6; n++) for (let s = 1; s <= 6; s++) play(n, { vaults, market, long, sixth: true }, s * 7919 + n).seen.forEach(x => seen.add(x));
-  assert.deepEqual([...seen].sort(), ['any', 'block', 'build', 'com', 'copy', 'dive', 'finish', 'giveMark', 'payAny', 'play', 'steal', 'swap', 'tide'].sort());
+  assert.deepEqual([...seen].sort(), ['any', 'block', 'build', 'com', 'copy', 'dive', 'duel', 'finish', 'giveMark', 'payAny', 'play', 'prank', 'retrieve', 'steal', 'stealScheme', 'summon', 'swap', 'tide'].sort());
 });
 test('illegal moves are refused and change nothing', () => {
   const S = newGame(['A', 'B'], {}, 5), before = JSON.stringify(S), me = actor(S);
@@ -39,6 +39,22 @@ test('flooded ground costs a ferry and pays an extra good', () => {
   const T = act(S, me, { spot: 'boom' });
   assert.equal(T.players[me].res.coin, coin - 2); assert.equal(T.players[me].res.timber, 4); assert.deepEqual([T.pending.type, T.pending.n], ['any', 1]);
   S.players[me].res.coin = 1; assert.match(whyNot(S, me, 'boom'), /ferry/); assert.equal(whyNot(S, me, 'glass'), null);
+});
+test('scheming crews are placed again once every crew is down', () => {
+  let S = newGame(['A', 'B'], {}, 5); const me = actor(S); for (const p of S.players) { p.crew = 1; p.hand = ['b' + Object.values(SCHEMES).findIndex(x => x.name === 'Generous Accounting'), ...p.hand]; }
+  S = act(S, me, { spot: 'bridge' }); S = act(S, me, { card: S.players[me].hand[0] }); S = act(S, 1 - me, { spot: 'causeway' });
+  assert.equal(S.round, 1); assert.equal(actor(S), me); assert.deepEqual(S.occ.bridge, []); assert.match(whyNot(S, me, 'bridge'), /recalled/);
+  S = act(S, me, { spot: 'counting' }); assert.equal(S.round, 2); assert.equal(S.recalling, false);
+});
+test('a summons blocks other commissions and vanishes when completed', () => {
+  let S = newGame(['A', 'B'], {}, 5); const me = actor(S), p = S.players[me]; Object.assign(p.res, { timber: 20, brass: 20, glass: 20, ink: 20, coin: 40 }); const other = p.coms[0]; p.coms.push('s2');
+  S = act(S, me, { spot: 'causeway' }); assert.equal(S.pending.type, 'finish'); assert.throws(() => act(S, me, { card: other }), RuleError);
+  S = act(S, me, { card: 's2' }); assert.equal(S.players[me].done.length, 0); assert.ok(!S.players[me].coms.includes('s2')); assert.equal(S.players[me].res.renown, 2);
+});
+test('timed pranks run out after the victim has taken that many turns', () => {
+  let S = newGame(['A', 'B'], {}, 5); const v = actor(S); S.pranks = [{ by: 1 - v, on: v, type: 'grey', left: 2 }, { by: 1 - v, on: v, type: 'spin', left: null }];
+  for (let i = 0; i < 4; i++) { S = act(S, actor(S), { spot: 'causeway' }); while (S.pending) S = act(S, actor(S), { skip: true }); }
+  assert.deepEqual(S.pranks.map(x => x.type), ['spin']);
 });
 test('views hide secrets', () => {
   const S = newGame(['A', 'B', 'C'], { vaults: true }, 9), v = view(S, 1);

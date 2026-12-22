@@ -128,6 +128,15 @@ c('salvage', 'Dump the Evidence at Sea', { brass: 3, timber: 2 }, [['clear', 2]]
 c('lore', 'Expert Testimony, Reasonable Rates', { glass: 2, ink: 1 }, [g({ coin: 5 }), ['mark', 1]], null, 'market');
 c('trade', 'Pawnshop Chain', { coin: 6, brass: 2 }, [], { on: 'mark', give: { coin: 3 } }, 'market');
 
+// Summons: obligatory commissions handed out by schemes. They block every other commission until done.
+const summons = (id, name, cost) => { COMMISSIONS[id] = { name, trade: null, cost, reward: [], perk: null, renown: 2, mod: null, summons: true }; };
+summons('s1', 'Jury Duty', { coin: 4 });
+summons('s2', 'Sandbag Rota', { timber: 3 });
+summons('s3', 'Overdue Library Books', { ink: 1, glass: 1 });
+summons('s4', 'Mandatory Bell Polishing', { brass: 3 });
+summons('s5', "Host the Mayor's Nephew", { coin: 2, glass: 1 });
+summons('s6', 'Apologise to the Seagulls', { timber: 1, brass: 1, coin: 1 });
+
 // ---------- Sites players can build ----------
 export const SITES = {};
 const s = (name, cost, ops, toll, mod = null) => { SITES[(mod ? mod[0] : 'b') + Object.keys(SITES).length] = { name, cost, ops, toll, mod }; };
@@ -152,7 +161,7 @@ s('Public Gardens', 6, [g({ renown: 4 })], { renown: 2 });
 s('Regatta Club', 6, [['payAny', 2], g({ renown: 7 })], { renown: 2 });
 s('Dry Dock', 6, [g({ timber: 3 }), ['com', 1]], { timber: 1 });
 s('Tide Mill', 5, [g({ brass: 2, coin: 3 })], { brass: 1 });
-s('Quiet Chapel', 4, [['play'], ['any', 1]], { renown: 2 });
+s('Quiet Chapel', 6, [['play'], ['any', 1]], { renown: 2 });
 s('Barter Steps', 4, [['swap', 4], g({ coin: 2 })], { coin: 2 });
 s("Builders' Guildhall", 6, [['build', 3]], { coin: 3 });
 s('Dive School', 5, [['dive']], { coin: 2 }, 'vaults');
@@ -166,7 +175,7 @@ s('Counterfeiter', 4, [g({ coin: 9 }), ['mark', 1]], { coin: 2 }, 'market');
 s("Fence's Cellar", 5, [g({ glass: 2, ink: 1 }), ['mark', 1]], { ink: 1 }, 'market');
 s('Notary of Last Resort', 6, [['giveMark'], ['any', 1]], { coin: 2 }, 'market');
 
-// ---------- Schemes (two copies of each) ----------
+// ---------- Schemes (one copy of each) ----------
 export const SCHEMES = {};
 const k = (name, ops, mod = null) => { SCHEMES[(mod ? mod[0] : 'b') + Object.keys(SCHEMES).length] = { name, ops, mod }; };
 k('Skeleton Crew', [['crew']]);
@@ -199,6 +208,49 @@ k('Clean Hands', [['clear', 2]], 'market');
 k('Easy Money', [g({ coin: 8 }), ['mark', 1]], 'market');
 k('No Questions Asked', [['any', 5], ['mark', 1]], 'market');
 k('Convenient Fire', [['clear', 1], ['any', 1]], 'market');
+
+// Serious
+k('Underwriter', [['per', 'sites', { coin: 3 }], g({ coin: 2 })]);
+k('Reputation Precedes You', [['per', 'done', { renown: 1 }], g({ coin: 2 })]);
+k('Underdog Fund', [['under', 4, 2]]);
+k('Trade Secrets', [['draw', 3]]);
+k('Change of Plan', [['retrieve']]);
+k('New Broom', [['refresh'], ['com', 1], g({ coin: 2 })]);
+k('Flood Levy', [['levy', 2], ['any', 1]]);
+k('Pickpocketed Notebook', [['stealScheme'], g({ coin: 2 })]);
+k('Early Tide, Early Worm', [['first'], g({ coin: 4 })]);
+k('Matching Funds', [['per', 'kinds', { coin: 2 }], ['any', 1]]);
+// Obligatory commissions
+k('You Have Been Selected', [['summon', 's1'], g({ coin: 2 })]);
+k('Neighbourhood Volunteer', [['summon', 's2'], g({ coin: 2 })]);
+k('Final Notice', [['summon', 's3'], g({ coin: 2 })]);
+k('Community Spirit', [['summon', 's4'], g({ coin: 2 })]);
+k('He Will Only Stay a Week', [['summon', 's5'], g({ coin: 2 })]);
+k('They Remember Faces', [['summon', 's6'], g({ coin: 2 })]);
+// Nonsense
+k('Dizzy Spell', [['prank', 'spin'], ['any', 1]]);
+k('Honk', [['prank', 'goose'], ['any', 1]]);
+k('Budget Cuts', [['prank', 'tiny'], g({ coin: 3 })]);
+k('Unflattering Nickname', [['prank', 'name'], g({ coin: 3 })]);
+k('The Colour Tax', [['prankAll', 'grey', 3], g({ coin: 2 })]);
+k('Chart Printed Upside Down', [['prank', 'flip', 2], ['any', 2]]);
+k('Everything Is Eels', [['prank', 'eels', 3], ['any', 2]]);
+k('Sea Fog, Indoors', [['prank', 'fog', 3], ['any', 2]]);
+k('Seasick on Dry Land', [['prankAll', 'wobble', 2], g({ coin: 2 })]);
+k('Doctor Filled In the Forms', [['prank', 'scrawl', 3], ['any', 2]]);
+k('Seagull Incident', [['gull'], g({ renown: 2 })]);
+k('Pass to the Left', [['passHands'], ['draw', 1]]);
+k('Mystery Crate', [['random', 4]]);
+k('Duel at an Inconvenient Hour', [['duel', 4], g({ coin: 1 })]);
+k('Buddy System', [['dive'], ['any', 1]], 'vaults');
+k('Family Discount', [['clear', 1], g({ coin: 4 })], 'market');
+
+export const PRANKS = {
+  spin: "pieces spin", goose: 'pieces are geese', tiny: 'pieces are tiny', name: 'gets an unflattering nickname',
+  grey: 'sees no colour', flip: 'sees every location upside down', eels: 'sees every location named after eels', fog: 'has fog on the map', wobble: 'has a map that will not hold still', scrawl: 'reads everything in bad handwriting',
+};
+export const NICKNAMES = ['Soggy', 'Damp', 'Allegedly', 'Lesser', 'Barnacle', 'Moist'];
+const prankText = (t, n) => PRANKS[t] + (n ? ` for their next ${n} turns` : ' until the end of the game');
 
 // ---------- Patrons: secret end-of-game scoring ----------
 const pt = (name, line, rules, mod = null) => ({ name, line, rules, mod });
@@ -244,6 +296,12 @@ export function describe(ops) {
     block: () => 'Close an empty location this round', copy: () => 'Use an occupied location', tide: () => 'You may shift the next tide by 1',
     crew: () => 'Gain an extra crew this round', finish: () => 'You may complete a commission', swap: () => `Swap up to ${a} goods for others`,
     dive: () => 'Make a dive', wreck: () => 'Take everything on the wreck', mark: () => `Take {${a} marker}`, clear: () => `Discard up to {${a} marker}`, giveMark: () => 'Pass {1 marker} to a rival',
+    per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', done: 'commission you have completed', kinds: 'different trade you have completed' }[a]}`,
+    under: () => `Gain {${b} any}, or {${a} any} if nobody has less renown than you`, retrieve: () => 'Take back a crew you placed this round (not one that played a scheme)', refresh: () => 'Replace all commissions on offer',
+    levy: () => `Each rival loses up to {${a} coin}`, stealScheme: () => 'Take a random scheme from a rival',
+    summon: () => `Give a rival the summons "${COMMISSIONS[a].name}" (${list(COMMISSIONS[a].cost)}). They must complete it before any other commission`,
+    prank: () => `Choose a rival: ${['spin', 'goose', 'tiny'].includes(a) ? 'their ' : ''}${prankText(a, b)}`, prankAll: () => `Every rival ${prankText(a, b)}`,
+    gull: () => 'A gull steals 1 good from a random player, possibly you', passHands: () => 'Everyone passes their schemes to the next player', random: () => `Gain ${a} random goods`, duel: () => `Roll a die against a rival. The winner takes up to {${a} coin} from the loser. Ties do nothing`,
   })[op]()).join('. ') + (ops.length ? '.' : '');
 }
 export function describePerk(p) {
