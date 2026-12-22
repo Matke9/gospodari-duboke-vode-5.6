@@ -1,0 +1,54 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { newGame, act, moves, actor, view, RuleError, whyNot } from '../shared/engine.js';
+import { COMMISSIONS, SITES, SCHEMES, PATRONS, SPOTS, PLOTS, describe, describePerk, describePatron } from '../shared/data.js';
+
+const rng = s => () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
+function play(n, opts, seed) {
+  const r = rng(seed); let S = newGame(Array.from({ length: n }, (_, i) => 'P' + i), opts, seed), steps = 0;
+  const total = S.schemeDeck.length + n * 2, coms = S.comDeck.length + 5 + n * 2, seen = new Set();
+  while (actor(S) !== null) {
+    assert.ok(++steps < 5000, 'game must end');
+    if (S.pending) seen.add(S.pending.type);
+    let ms = moves(S, r); assert.ok(ms.length, 'a move must exist: ' + JSON.stringify(S.pending));
+    if (S.pending?.type === 'finish') ms = ms.slice(0, 1);
+    S = act(S, actor(S), ms[Math.floor(r() * ms.length)]);
+    for (const p of S.players) for (const v of [...Object.values(p.res), p.markers, p.crew]) assert.ok(Number.isInteger(v) && v >= 0);
+    assert.equal(S.schemeDeck.length + S.schemeDiscard.length + S.players.reduce((a, p) => a + p.hand.length, 0), total);
+    assert.equal(S.comDeck.length + S.comRow.length + S.players.reduce((a, p) => a + p.coms.length + p.done.length, 0), coms);
+  }
+  assert.equal(S.round, opts.long ? 10 : 8);
+  return { S, seen };
+}
+test('random games finish legally in every configuration', () => {
+  const seen = new Set();
+  for (const vaults of [false, true]) for (const market of [false, true]) for (const long of [false, true])
+    for (let n = 2; n <= 6; n++) for (let s = 1; s <= 6; s++) play(n, { vaults, market, long, sixth: true }, s * 7919 + n).seen.forEach(x => seen.add(x));
+  assert.deepEqual([...seen].sort(), ['any', 'block', 'build', 'com', 'copy', 'dive', 'finish', 'giveMark', 'payAny', 'play', 'steal', 'swap', 'tide'].sort());
+});
+test('illegal moves are refused and change nothing', () => {
+  const S = newGame(['A', 'B'], {}, 5), before = JSON.stringify(S), me = actor(S);
+  for (const m of [null, {}, { spot: 'nope' }, { spot: '__proto__' }, { spot: 'lender' }, { spot: 'h1' }, { skip: true }]) assert.throws(() => act(S, me, m), RuleError);
+  assert.throws(() => act(S, 1 - me, { spot: 'causeway' }), RuleError);
+  const T = act(S, me, { spot: 'eel' });
+  for (const goods of [{ timber: 3 }, { timber: -1, ink: 3 }, { coin: 2 }, { timber: 0.5, ink: 1.5 }, null]) assert.throws(() => act(T, me, { goods }), RuleError);
+  assert.equal(JSON.stringify(S), before);
+});
+test('flooded ground costs a ferry and pays an extra good', () => {
+  let S = newGame(['A', 'B'], {}, 5); S.tides[0] = 1; const me = actor(S), coin = S.players[me].res.coin;
+  const T = act(S, me, { spot: 'boom' });
+  assert.equal(T.players[me].res.coin, coin - 2); assert.equal(T.players[me].res.timber, 4); assert.deepEqual([T.pending.type, T.pending.n], ['any', 1]);
+  S.players[me].res.coin = 1; assert.match(whyNot(S, me, 'boom'), /ferry/); assert.equal(whyNot(S, me, 'glass'), null);
+});
+test('views hide secrets', () => {
+  const S = newGame(['A', 'B', 'C'], { vaults: true }, 9), v = view(S, 1);
+  assert.equal(v.players[0].hand, null); assert.equal(v.players[0].patron, null); assert.ok(v.players[1].patron);
+  for (const x of ['seed', 'comDeck', 'siteDeck', 'schemeDeck', 'schemeDiscard', 'dive', 'queue']) assert.ok(!(x in v)); assert.equal(v.tides.length, 2);
+});
+test('all content can be described and no locations overlap', () => {
+  for (const c of Object.values(COMMISSIONS)) assert.doesNotMatch(describe(c.reward) + describePerk(c.perk), /undefined|NaN/);
+  for (const c of [...Object.values(SITES), ...Object.values(SCHEMES)]) assert.doesNotMatch(describe(c.ops), /undefined|NaN/);
+  for (const p of Object.values(PATRONS)) assert.doesNotMatch(describePatron(p), /undefined/);
+  const all = [...Object.entries(SPOTS), ...Object.entries(PLOTS)];
+  for (const [i, a] of all) for (const [j, b] of all) if (i < j) assert.ok(Math.abs(a.x - b.x) >= 208 || Math.abs(a.y - b.y) >= 116, i + ' overlaps ' + j);
+});
