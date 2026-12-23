@@ -70,7 +70,7 @@
 | 5.7 | Gold | Yellow coin `#f1c84b`, ink outline, inner ring | Gold coins |
 | 5.8 | Points | Magenta ribbon `#b5124f`, notched bottom | Renown track position; renown tokens |
 | 5.9 | Any type | White square, dashed outline, plus sign | Generic symbol |
-| 5.10 | Penalty token | Black triangle with white "!" | Marker (skull), 25 |
+| 5.10 | Penalty token | Blue `#2f6fd0` skull in side profile, facing right | Marker (skull), 25 |
 | 5.11 | ×5 tokens | None; supply 25 → 45 | 16 ×5 adventurer tokens, 4 per type |
 
 ## 6. Cards
