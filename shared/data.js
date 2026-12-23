@@ -419,13 +419,13 @@ const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export function describe(ops) {
   return ops.map(([op, a, b]) => ({
     gain: () => `Gain ${list(a)}`, pay: () => `Pay ${list(a)}`, any: () => !b ? `Gain {${a} any}` : a === 1 ? `Gain 1 ${b.join(' or ')}` : `Gain ${a} ${b.map(x => x + 's').join(' and ')} in any mix`, payAny: () => `Pay {${a} any}`,
-    draw: () => `Draw ${many(a, 'scheme')}`, com: () => `Take {${a} com}${b ? `. You may complete it at once for {${b} renown} more` : ''}`, play: () => 'Play a scheme',
+    draw: () => `Draw {${a} scheme}`, com: () => `Take {${a} com}${b ? `. You may complete it at once for {${b} renown} more` : ''}`, play: () => 'Play a scheme',
     build: () => a === 'free' ? 'Build a site for free' : a ? `Build a site for up to ${a} gold less` : 'Build a site', first: () => 'Go first next round',
     others: () => `Each rival gains ${list(a)}`, steal: () => a === 'goods' ? `Take up to ${b} adventurers from a rival` : `Take up to {${b} ${a}} from a rival`,
     block: () => 'Close an empty location this round', copy: () => 'Use an occupied location',
     crew: () => 'Gain an extra crew this round', finish: () => 'You may complete a commission', swap: () => `Swap up to ${a} adventurers for others`,
     stash: () => `Put ${list(a)} on ${b > 1 ? `each of ${b} different locations` : 'a location'} for whoever goes there next`, claim: () => 'Take everything put on one location',
-    choose: () => a.map(o => describe(o).replace(/\.$/, '')).join(', or '), discard: () => `Discard ${many(a, 'scheme')}`, dropCom: () => 'Discard 1 commission you hold (not a summons)',
+    choose: () => a.map(o => describe(o).replace(/\.$/, '')).join(', or '), discard: () => `Discard {${a} scheme}`, dropCom: () => 'Discard 1 commission you hold (not a summons)',
     seed: () => `Pay {${a} any}, putting each on a different location for whoever goes there next. Gain {${b} renown}`,
     refresh: () => 'Replace all commissions on offer', mark: () => `Take {${a} marker}`, clear: () => `Return up to {${a} marker} to the track`, giveMark: () => 'Pass {1 marker} to a rival',
     box: () => `Send up to {${a} marker} of yours out of the game (they still count against everyone)`,

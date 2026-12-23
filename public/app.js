@@ -16,10 +16,11 @@ const SHAPES = {
   gold: '<circle cx="10" cy="10" r="8" fill="#f1c84b" stroke="#14262e"/><circle cx="10" cy="10" r="4.500" fill="none" stroke="#14262e"/>',
   renown: '<path d="M4 2h12v16l-6-4-6 4z" fill="#b5124f" stroke="#14262e"/>',
   com: '<rect x="4" y="1.500" width="12" height="17" rx="1.500" fill="#c8211b" stroke="#1f8a3a" stroke-width="1.800"/><text x="10" y="14" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#fff">Q</text>',
+  scheme: '<rect x="4" y="1.500" width="12" height="17" rx="1.500" fill="#c8211b" stroke="#e8b11a" stroke-width="1.800"/><path d="M6.500 5h7v2.200h-2V12.800h2V15h-7v-2.200h2V7.200h-2z" fill="#fff"/>',
   any: '<rect x="3" y="3" width="14" height="14" fill="#fff" stroke="#14262e" stroke-dasharray="3 2"/><path d="M10 6v8M6 10h8" stroke="#14262e"/>',
   marker: '<path d="M5.500 16.500C2.500 14.500 1.500 11 2.500 7.500 3.500 3.500 7 1.500 10.500 1.500 14.500 1.500 17 4.500 17 8l1.500 3-1.500.500v1.500l-1 .500V16h-4.500l-.500-1.500-1 .500-.500 1.500z" fill="#2f6fd0" stroke="#14262e" stroke-linejoin="round"/><circle cx="12.800" cy="8" r="1.900" fill="#14262e"/><path d="M15.700 10.200l.900 1.100h-1.300z" fill="#14262e"/><path d="M11.500 14v2M13.500 14v2M11 14h5" stroke="#14262e" stroke-width=".8"/>',
 };
-const LABEL = { any: 'adventurers of your choice', dockhand: 'dockhands', smuggler: 'smugglers', navigator: 'navigators', scholar: 'scholars', gold: 'gold', renown: 'renown', marker: 'markers', com: 'commissions' };
+const LABEL = { any: 'adventurers of your choice', dockhand: 'dockhands', smuggler: 'smugglers', navigator: 'navigators', scholar: 'scholars', gold: 'gold', renown: 'renown', marker: 'markers', com: 'commissions', scheme: 'schemes' };
 const NAME = k => k[0].toUpperCase() + k.slice(1) + 's';
 const icon = (k, n = '') => `<span class="i">${n}<svg viewBox="0 0 20 20" role="img" aria-label="${LABEL[k] || k}"><title>${LABEL[k] || k}</title>${SHAPES[k]}</svg></span>`;
 const rich = t => esc(t).replace(/\{(\d+) (\w+)\}/g, (_, n, k) => icon(k, n));
