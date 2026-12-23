@@ -23,7 +23,7 @@ const SHAPES = {
 const LABEL = { any: 'adventurers of your choice', dockhand: 'dockhands', smuggler: 'smugglers', navigator: 'navigators', scholar: 'scholars', gold: 'gold', renown: 'renown', marker: 'markers', com: 'commissions', scheme: 'schemes' };
 const NAME = k => k[0].toUpperCase() + k.slice(1) + 's';
 const icon = (k, n = '') => `<span class="i">${n}<svg viewBox="0 0 20 20" role="img" aria-label="${LABEL[k] || k}"><title>${LABEL[k] || k}</title>${SHAPES[k]}</svg></span>`;
-const rich = t => esc(t).replace(/\{(\d+) (\w+)\}/g, (_, n, k) => icon(k, n));
+const rich = t => esc(t).replace(/\{(?:(\d+) )?(\w+)\}/g, (m, n, k) => SHAPES[k] ? icon(k, n) : m);
 const COLORS = ['#c8371b', '#1c66b8', '#2c7d3d', '#e8b11a', '#7c3a93', '#20292e', '#e0701a', '#d65a9a'];
 const PIECES = ['<circle cx="12" cy="12" r="10"/>', '<rect x="2.500" y="2.500" width="19" height="19"/>', '<path d="M12 1l11 21H1z"/>', '<path d="M12 1l11 11-11 11L1 12z"/>', '<path d="M7 2h10l6 10-6 10H7L1 12z"/>', '<path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7z"/>', '<path d="M12 1l3.200 7.300 7.800.8-5.900 5.300 1.700 7.800-6.800-4-6.800 4 1.700-7.800L1 9.100l7.800-.8z"/>', '<path d="M12 22C4 16 1 12 1 7.500 1 4 3.500 2 6.500 2 9 2 11 3.500 12 5.500 13 3.500 15 2 17.500 2 20.500 2 23 4 23 7.500 23 12 20 16 12 22z"/>'];
 // Pranks only change what is drawn, never what is legal.

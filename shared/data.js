@@ -402,10 +402,10 @@ export const PATRONS = {
   v2: vp('Kesh the Diver', 'Has not surfaced since spring', ['vsite', 7]),
   v3: vp('The Salvage Factor', 'Pays for what you leave behind', ['stashed', 2]),
 };
-export const RULE_TEXT = { works: 'Works commission', salvage: 'Salvage commission', trade: 'Trade commission', lore: 'Lore commission', shadow: 'Shadow commission', sites: 'site you own',
-  cleared: 'marker you discarded or sent out of the game', held: 'marker you hold at the end', mcom: 'Brackwater Market commission you completed', msite: 'Brackwater Market site you own',
-  schemes: 'scheme you played', mvisit: 'crew you sent to a Brackwater Market location',
-  vcom: 'Drowned Vaults commission you completed', vsite: 'Drowned Vaults site you own', stashed: 'adventurer, gold pile or marker you left on a location' };
+export const RULE_TEXT = { works: 'Works {com}', salvage: 'Salvage {com}', trade: 'Trade {com}', lore: 'Lore {com}', shadow: 'Shadow {com}', sites: 'site you own',
+  cleared: 'marker you discarded or sent out of the game', held: 'marker you hold at the end', mcom: 'Brackwater Market {com} you completed', msite: 'Brackwater Market site you own',
+  schemes: '{scheme} you played', mvisit: 'crew you sent to a Brackwater Market location',
+  vcom: 'Drowned Vaults {com} you completed', vsite: 'Drowned Vaults site you own', stashed: 'adventurer, gold pile or marker you left on a location' };
 // Adventurers of each kind. The caravan tokens of the modules (4 per kind, worth 5 each) add 20 more of each.
 export const SUPPLY = 25, CARAVANS = 20;
 
@@ -414,37 +414,37 @@ export const SUPPLY = 25, CARAVANS = 20;
 export const markRate = total => total ? Math.min(9, 1 + Math.floor((total - 1) / 3)) : 0;
 
 // ---------- Card text. {3 dockhand} is turned into an icon by the client ----------
-export const list = o => Object.entries(o).map(([key, n]) => key === 'draw' ? `${n} scheme` : `{${n} ${key}}`).join(' ');
+export const list = o => Object.entries(o).map(([key, n]) => key === 'draw' ? `{${n} scheme}` : `{${n} ${key}}`).join(' ');
 const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export function describe(ops) {
   return ops.map(([op, a, b]) => ({
     gain: () => `Gain ${list(a)}`, pay: () => `Pay ${list(a)}`, any: () => !b ? `Gain {${a} any}` : a === 1 ? `Gain 1 ${b.join(' or ')}` : `Gain ${a} ${b.map(x => x + 's').join(' and ')} in any mix`, payAny: () => `Pay {${a} any}`,
-    draw: () => `Draw {${a} scheme}`, com: () => `Take {${a} com}${b ? `. You may complete it at once for {${b} renown} more` : ''}`, play: () => 'Play a scheme',
+    draw: () => `Draw {${a} scheme}`, com: () => `Take {${a} com}${b ? `. You may complete it at once for {${b} renown} more` : ''}`, play: () => 'Play {1 scheme}',
     build: () => a === 'free' ? 'Build a site for free' : a ? `Build a site for up to ${a} gold less` : 'Build a site', first: () => 'Go first next round',
     others: () => `Each rival gains ${list(a)}`, steal: () => a === 'goods' ? `Take up to ${b} adventurers from a rival` : `Take up to {${b} ${a}} from a rival`,
     block: () => 'Close an empty location this round', copy: () => 'Use an occupied location',
-    crew: () => 'Gain an extra crew this round', finish: () => 'You may complete a commission', swap: () => `Swap up to ${a} adventurers for others`,
+    crew: () => 'Gain an extra crew this round', finish: () => 'You may complete {1 com}', swap: () => `Swap up to ${a} adventurers for others`,
     stash: () => `Put ${list(a)} on ${b > 1 ? `each of ${b} different locations` : 'a location'} for whoever goes there next`, claim: () => 'Take everything put on one location',
-    choose: () => a.map(o => describe(o).replace(/\.$/, '')).join(', or '), discard: () => `Discard {${a} scheme}`, dropCom: () => 'Discard 1 commission you hold (not a summons)',
+    choose: () => a.map(o => describe(o).replace(/\.$/, '')).join(', or '), discard: () => `Discard {${a} scheme}`, dropCom: () => 'Discard {1 com} you hold (not a summons)',
     seed: () => `Pay {${a} any}, putting each on a different location for whoever goes there next. Gain {${b} renown}`,
-    refresh: () => 'Replace all commissions on offer', mark: () => `Take {${a} marker}`, clear: () => `Return up to {${a} marker} to the track`, giveMark: () => 'Pass {1 marker} to a rival',
+    refresh: () => 'Replace all {com} on offer', mark: () => `Take {${a} marker}`, clear: () => `Return up to {${a} marker} to the track`, giveMark: () => 'Pass {1 marker} to a rival',
     box: () => `Send up to {${a} marker} of yours out of the game (they still count against everyone)`,
     pilot: () => 'Engage the Harbour Pilot: next round you place it before anyone else', mate: () => 'Gain the First Mate: one more crew, starting now, for the rest of the game',
     pile: () => 'Take everything piled on this site', plant: () => 'Put {1 marker} of yours on a location for whoever goes there next',
     handOver: () => 'Return {1 any}; the owner gains it', 
     collect: () => 'Take every marker on this site. For each one, you may take back one of your crews placed this round to use again',
-    per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', built: 'site in play', done: 'commission you have completed', kinds: 'different trade you have completed' }[a]}`,
+    per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', built: 'site in play', done: '{com} you have completed', kinds: 'different trade you have completed' }[a]}`,
     under: () => `Gain {${b} any}, or {${a} any} if nobody has less renown than you`, retrieve: () => 'Take back a crew you placed this round (not one in the harbour)',
-    levy: () => `Each rival loses up to {${a} gold}`, stealScheme: () => 'Take a random scheme from a rival',
-    summon: () => `Give a rival the summons "${COMMISSIONS[a].name}" (${list(COMMISSIONS[a].cost)}). They must complete it before any other commission`,
-    gull: () => 'A gull steals 1 adventurer from a random player, possibly you', passHands: () => 'Everyone passes their schemes to the next player', random: () => `Gain ${a} random adventurers`, prank: () => `Choose a rival: ${['spin', 'goose', 'tiny'].includes(a) ? 'their ' : ''}${prankText(a, b)}`, prankAll: () => `Every rival ${prankText(a, b)}`,
+    levy: () => `Each rival loses up to {${a} gold}`, stealScheme: () => 'Take a random {scheme} from a rival',
+    summon: () => `Give a rival the summons "${COMMISSIONS[a].name}" (${list(COMMISSIONS[a].cost)}). They must complete it before any other {com}`,
+    gull: () => 'A gull steals 1 adventurer from a random player, possibly you', passHands: () => 'Everyone passes their {scheme} to the next player', random: () => `Gain ${a} random adventurers`, prank: () => `Choose a rival: ${['spin', 'goose', 'tiny'].includes(a) ? 'their ' : ''}${prankText(a, b)}`, prankAll: () => `Every rival ${prankText(a, b)}`,
     duel: () => `Roll a die against a rival. The winner takes up to {${a} gold} from the loser. Ties do nothing`,
   })[op]()).join('. ') + (ops.length ? '.' : '');
 }
 export function describePerk(p) {
   if (!p) return '';
   if (p.round) return `Standing: each round, gain ${list(p.round)}.`;
-  const when = p.done ? `you complete another ${TRADES[p.done]} commission` : { build: 'you build a site', scheme: 'you play a scheme', stash: 'you put something on a location', mark: 'you take a marker' }[p.on] || `you gain {1 ${p.on}} or more`;
+  const when = p.done ? `you complete another ${TRADES[p.done]} {com}` : { build: 'you build a site', scheme: 'you play {1 scheme}', stash: 'you put something on a location', mark: 'you take a marker' }[p.on] || `you gain {1 ${p.on}} or more`;
   return `Standing: when ${when}, gain ${list(p.give)}.`;
 }
 export const describeToll = t => Array.isArray(t) ? describe(t).replace(/\.$/, '') : list(t);
