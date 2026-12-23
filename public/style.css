@@ -68,6 +68,12 @@ select{font:inherit;color:inherit;padding:8px 10px;border:1.5px solid var(--ink)
 .node.mod{background:#fbf6ec}.node.can{box-shadow:0 0 0 4px var(--mag)}.node.no{color:#4c5a5f}.node.shut{background:repeating-linear-gradient(135deg,#ece5cc 0 10px,#d9cfad 10px 20px)}
 .node:hover{background:#fff6da}
 .node.sel{outline:4px solid var(--ink);outline-offset:4px}.node.plot{font-size:18px;background:#f4ebcae6;border-style:dashed;justify-content:center;text-align:center;color:#4c4a35}.node.plot.can{background:#fff}
+.offers{position:absolute;display:flex;gap:10px;width:640px}.offers .cd{flex:1 1 0;min-width:0;width:auto;height:180px;margin:0;overflow:hidden;font-size:14px;line-height:1.2;padding:6px 8px}.offers .cd .i svg{width:16px;height:16px}
+.trk{position:absolute;display:flex;align-items:flex-start;gap:6px;width:890px;font-size:15px}.trk .lbl{flex:none;width:92px;align-self:center;font-family:News,serif;font-style:italic;font-weight:600;font-size:21px;color:var(--magd);line-height:1.05}
+.rd{display:flex;flex-direction:column;align-items:center;gap:2px;width:70px}.rd .c{width:62px;height:62px;border-radius:50%;border:2px solid var(--ink);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}.rd .c b{font-size:20px}.rd .c .i svg{width:22px;height:22px}
+.rd.past .c{background:#d9cfad;color:#6d6a55}.rd.cur .c{border-color:var(--mag);box-shadow:0 0 0 3px var(--mag)}.rd small{display:flex;align-items:center;gap:2px;font-weight:700;font-size:14px}.rd small .pc{width:20px;height:20px}
+.pen .sp{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;border:1.5px solid var(--ink);border-radius:5px;background:var(--card);height:84px}.pen .sp b{display:flex;align-items:center;gap:1px;font-size:16px}.pen .sp b .i svg{width:17px;height:17px}
+.pen .sk{display:flex;flex-wrap:wrap;justify-content:center;gap:1px}.pen .sk .i svg{width:22px;height:22px}.pen .sk .gone{opacity:.22;filter:grayscale(1)}.pen .sp small{font-size:12px;text-align:center;line-height:1.1}.pen .sp.cur{border-color:var(--mag);box-shadow:0 0 0 3px var(--mag)}
 .slots{display:flex;gap:4px;height:24px;align-items:center}.slot{width:23px;height:23px;border:1.5px dashed #8c8a75;border-radius:50%}.slots .own{margin-left:auto;display:flex;align-items:center;gap:3px;font-size:13px;font-weight:600}.slots .stash{background:#fff2b8;border:1px solid #8f8559;border-radius:4px;padding:0 4px}
 .pc{width:24px;height:24px;flex:none}
 /* side panel */

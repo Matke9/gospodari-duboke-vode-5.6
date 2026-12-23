@@ -129,12 +129,28 @@ function chart() {
   <rect x="${c.x + 8}" y="${c.y + 10}" width="${c.w}" height="${c.h}" rx="18" fill="#14262e" opacity=".25"/><rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="18" fill="#efe3b8" stroke="#14262e" stroke-width="3"/>
   <rect x="${c.x + 140}" y="${c.y + 138}" width="${c.w - 280}" height="${c.h - 276}" rx="10" fill="#f6ebc8" stroke="#8f8559" stroke-dasharray="10 6"/>
   <g fill="#c5b98a" fill-opacity=".45" stroke="#8f8559" stroke-opacity=".4">${roofs}</g>
-  <g font-family="News,serif" font-style="italic" font-weight="600" font-size="24" fill="#8f0c3d">${grp('Commission Hall', 560, 146)}${grp('Whisper Harbour', 560, 686)}</g>
+  <rect x="545" y="8" width="670" height="356" rx="12" fill="#f3dfb0" stroke="#8f0c3d" stroke-width="2.500"/>
+  <g font-family="News,serif" font-style="italic" font-weight="600" font-size="24" fill="#8f0c3d">${grp('Commission Hall', 560, 37)}${grp('Whisper Harbour', 560, 714)}</g>
 </svg>`;
 }
 const myTurn = () => actor(G) === G.me, placing = () => myTurn() && !G.pending, pend = () => myTurn() ? G.pending : null;
 function targetable(id) { const q = pend(); return placing() ? !whyNot(G, G.me, id) : q?.type === 'seed' ? !!seedGood && q.targets.includes(id) && !q.used.includes(id) : q && ['block', 'copy', 'retrieve', 'reassign', 'stash', 'claim', 'plant'].includes(q.type) && q.targets.includes(id); }
 const stashTag = id => (G.stash[id] ? `<span class="own stash">On it: ${rich(list(G.stash[id]))}</span>` : '') + (G.heap?.[id] ? `<span class="own stash">On it: ${icon('marker', G.heap[id])}</span>` : '') + (G.pile?.[id] && Object.keys(G.pile[id]).length ? `<span class="own stash">Piled: ${rich(list(G.pile[id]))}</span>` : '') + (G.pilot?.spot === id ? '<span class="own stash">Pilot</span>' : '');
+// Commissions on offer, shown on the board above the Commission Hall. While you are choosing one they can be clicked.
+const offerRow = () => { const pick = pend()?.type === 'com'; return `<div class="offers" style="left:560px;top:48px">${G.comRow.map((id, i) => comCard(id, pick ? `data-a="index" data-i="${i}"` : '', pick)).join('')}</div>`; };
+// Round track: a ruby on each round still to come (sites on offer gain 1 renown when it starts), and the extra crew marked.
+function roundTrack() {
+  let h = '';
+  for (let r = 1; r <= G.rounds; r++) h += `<span class="rd ${r < G.round ? 'past' : r === G.round ? 'cur' : ''}"><span class="c"><b>${r}</b>${r > G.round ? icon('renown') : ''}</span>${r === EXTRA_CREW_ROUND ? `<small>+1 crew ${piece(G.me)}</small>` : ''}</span>`;
+  return `<div class="trk" style="left:560px;top:846px" title="A ruby: each site on offer gains 1 renown when that round starts"><span class="lbl">Rounds</span>${h}</div>`;
+}
+// Marker track (Brackwater Market): every skull, taken or not, and the renown each held marker costs once its space is emptied.
+function penaltyTrack() {
+  if (!G.opts.market) return '';
+  const t = markTotal(G), rate = markRate(t); let h = '', j = 0;
+  for (let sp = 1; sp <= 9; sp++) { let sk = ''; for (let k = 0; k < (sp === 1 ? 1 : 3); k++) sk += `<span class="${j++ < t ? 'gone' : ''}">${icon('marker')}</span>`; h += `<span class="sp ${rate === sp && t < TRACK ? 'cur' : ''}"><b>-${sp} ${icon('renown')}</b><span class="sk">${sk}</span></span>`; }
+  return `<div class="trk pen" style="left:560px;top:952px" title="Each marker held at the end costs the renown of the farthest emptied space"><span class="lbl">Markers ${TRACK - Math.min(t, TRACK)}/${TRACK}</span>${h}<span class="sp ${t >= TRACK ? 'cur' : ''}"><b>-${EMPTY_TRACK} ${icon('renown')}</b><small>each, at once, when empty</small></span></div>`;
+}
 function nodes() {
   const q = pend(); let h = '';
   const show = new Set(shownPlots());
@@ -145,6 +161,7 @@ function nodes() {
     const occ = G.occ[id] || [], shut = G.blocked.includes(id);
     h += `<button class="node ${s.module ? 'mod' : ''} ${shut ? 'shut' : ''} ${targetable(id) ? 'can' : myTurn() ? 'no' : ''} ${sel === id ? 'sel' : ''}" style="${pos}" data-a="spot" data-id="${id}"><span class="n">${spotName(id, s)}</span><span class="t">${shut ? 'Closed this round' : rich(describe(s.ops))}</span><span class="slots">${occ.map(piece).join('')}${occ.length ? '' : '<span class="slot"></span>'}${stashTag(id)}${s.owner !== undefined ? `<span class="own">Owner ${piece(s.owner)}</span>` : ''}</span></button>`;
   }
+  h += offerRow() + roundTrack() + penaltyTrack();
   if (sel && placing() && !whyNot(G, G.me, sel)) { const s = SPOTS[sel] || PLOTS[sel]; h += `<button class="btn go sendit" style="left:${s.x}px;top:${s.y + 60}px" data-a="place">${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`; }
   $('.world').style.height = worldH() + 'px';
   return h;

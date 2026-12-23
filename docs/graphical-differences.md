@@ -22,21 +22,22 @@
 | 2.3 | Location graphic | Rectangular card 200×108, 1.5 px ink border, radius 5, `#fffdf6`; name bold 21 px one line, effect text 18.5 px with inline icons, slot row | Illustrated building area with circular crew space(s), action as icons |
 | 2.4 | Action description | English sentence with inline icons | Iconographic, little or no prose |
 | 2.5 | Agent space | One dashed circle `#8c8a75`, replaced by occupant piece | Circle |
-| 2.6 | Location groups | Magenta Newsreader Italic 24 px labels on board: "Commission Hall", "Whisper Harbour" | Named illustrated buildings holding several locations |
-| 2.7 | Location layout | Rigid grid: row 1 (4), row 2 (4), row 3 (2), row 4 (3 berths) | Spread across the map at in-world positions |
+| 2.6 | Location groups | Magenta Newsreader Italic 24 px labels on board: "Commission Hall", "Whisper Harbour"; Commission Hall framed in a magenta-outlined panel, Bell Tower outside it | Named illustrated buildings holding several locations |
+| 2.7 | Location layout | Rigid grid: commission row and Commission Hall (3) with Bell Tower apart, row 2 (4), row 3 (2), row 4 (3 berths) | Spread across the map at in-world positions |
 | 2.8 | Location names | Purser's Desk, Back Stair, Notice Board, Bell Tower, Dockers' Gate, Eel Stairs, Pilot House, Lamp Academy, Counting House, Surveyors' Office, North / Middle / South Berth | Commission Hall (3 locations), Bell Tower, Dockers' Gate, Eel Stairs, Pilot House, Lamp Academy, Counting House, Surveyors' Office, Whisper Harbour (3 berths) |
 | 2.9 | Items on a location | Yellow tag `#fff2b8`, brown border: "On it: …", "Piled: …", "Pilot" | Adventurer pieces on the location |
 | 2.10 | Score track | None; number beside magenta ruby icon | Numbered renown track around the board edge, renown pieces |
-| 2.11 | Round track | Text "Round N/8", "Extra crew from round 5" | Track 1–8, round marker, round 5 marked |
-| 2.12 | Contract row | Off-board, 4 cards | On board, 4 face-up commissions |
+| 2.11 | Round track | On board: circles 1–8, current ringed magenta, past greyed, ruby on each round to come; "+1 crew" under round 5; header text kept | Track 1–8, round marker, round 5 marked |
+| 2.12 | Contract row | On board above the Commission Hall, 4 cards (also in the On offer tab); clickable when taking one | On board, 4 face-up commissions |
 | 2.13 | Building row | Off-board, 3 cards | On board, 3 face-up sites |
 | 2.14 | Unbuilt building bonus | Text line only | Renown tokens stacked on each site |
+| 2.15 | Marker track | On board when Brackwater Market is in play: 9 spaces (1, then 3 skulls each) labelled -1 to -9 renown, taken skulls faded, current cost ringed; -10 space for an empty track | — |
 
 ## 3. Building spaces and buildings
 
 | # | Element | P1 | P2 |
 |---|---|---|---|
-| 3.1 | Empty lots | 12 dashed cards "Building space / Empty": 4 top, 4 bottom, 2 each side; fill `#f4ebcae6`, centred brown text | Empty plots painted on the map |
+| 3.1 | Empty lots | 12 dashed cards "Building space / Empty": 6 in a column on each side; fill `#f4ebcae6`, centred brown text | Empty plots painted on the map |
 | 3.2 | Overflow | "Beyond the walls" plots, 6-wide grid below board | Plots beyond the walls, off-board |
 | 3.3 | Built building | Location card + "Owner {piece}" right of slot row | Square illustrated site: name, cost, action icons, owner's-share box, owner piece |
 | 3.4 | Building for sale | Text card: name, coin icon + cost top-right, effect, pile line, "Owner's share…" and renown line | Site with gold cost, renown tokens on top |

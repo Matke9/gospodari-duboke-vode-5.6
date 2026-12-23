@@ -19,19 +19,19 @@ export const expansion = o => !!(o.vaults || o.market);
 // ---------- Locations: each holds one crew. Boards: city, vaults, market ----------
 const g = o => ['gain', o];
 export const SPOTS = {
-  purse:    { name: "Purser's Desk", group: 'Commission Hall', x: 560, y: 150, ops: [['com', 1], g({ gold: 2 })] },
-  stair:    { name: 'Back Stair', group: 'Commission Hall', x: 780, y: 150, ops: [['com', 1], ['draw', 1]] },
-  notice:   { name: 'Notice Board', group: 'Commission Hall', x: 1000, y: 150, ops: [['refresh'], ['com', 1]] },
-  bell:     { name: 'Bell Tower', x: 1220, y: 150, ops: [['first'], ['draw', 1]] },
-  dock:     { name: "Dockers' Gate", x: 560, y: 330, ops: [g({ dockhand: 2 })] },
-  eel:      { name: 'Eel Stairs', x: 780, y: 330, ops: [g({ smuggler: 2 })] },
-  pilot:    { name: 'Pilot House', x: 1000, y: 330, ops: [g({ navigator: 1 })] },
-  lamp:     { name: 'Lamp Academy', x: 1220, y: 330, ops: [g({ scholar: 1 })] },
-  counting: { name: 'Counting House', x: 670, y: 500, ops: [g({ gold: 4 })] },
-  survey:   { name: "Surveyors' Office", x: 1110, y: 500, ops: [['build', 0]] },
-  q1:       { name: 'North Berth', group: 'Whisper Harbour', x: 560, y: 690, ops: [['play']], harbour: true },
-  q2:       { name: 'Middle Berth', group: 'Whisper Harbour', x: 780, y: 690, ops: [['play']], harbour: true },
-  q3:       { name: 'South Berth', group: 'Whisper Harbour', x: 1000, y: 690, ops: [['play']], harbour: true },
+  purse:    { name: "Purser's Desk", group: 'Commission Hall', x: 560, y: 240, ops: [['com', 1], g({ gold: 2 })] },
+  stair:    { name: 'Back Stair', group: 'Commission Hall', x: 780, y: 240, ops: [['com', 1], ['draw', 1]] },
+  notice:   { name: 'Notice Board', group: 'Commission Hall', x: 1000, y: 240, ops: [['refresh'], ['com', 1]] },
+  bell:     { name: 'Bell Tower', x: 1250, y: 240, ops: [['first'], ['draw', 1]] },
+  dock:     { name: "Dockers' Gate", x: 560, y: 400, ops: [g({ dockhand: 2 })] },
+  eel:      { name: 'Eel Stairs', x: 780, y: 400, ops: [g({ smuggler: 2 })] },
+  pilot:    { name: 'Pilot House', x: 1000, y: 400, ops: [g({ navigator: 1 })] },
+  lamp:     { name: 'Lamp Academy', x: 1220, y: 400, ops: [g({ scholar: 1 })] },
+  counting: { name: 'Counting House', x: 670, y: 560, ops: [g({ gold: 4 })] },
+  survey:   { name: "Surveyors' Office", x: 1110, y: 560, ops: [['build', 0]] },
+  q1:       { name: 'North Berth', group: 'Whisper Harbour', x: 560, y: 720, ops: [['play']], harbour: true },
+  q2:       { name: 'Middle Berth', group: 'Whisper Harbour', x: 780, y: 720, ops: [['play']], harbour: true },
+  q3:       { name: 'South Berth', group: 'Whisper Harbour', x: 1000, y: 720, ops: [['play']], harbour: true },
   bellDive: { name: 'Diving Bell', x: 1765, y: 330, ops: [['com', 1], ['play']], module: 'vaults' },
   wreck:    { name: 'Wreck of the Meridian', x: 1765, y: 500, ops: [['choose', [[['any', 1]], [g({ dockhand: 1, smuggler: 1 })]]]], module: 'vaults' },
   salvors:  { name: "Salvors' Raft", x: 1765, y: 670, ops: [['draw', 2]], module: 'vaults' },
@@ -39,11 +39,10 @@ export const SPOTS = {
   crates:   { name: 'Unmarked Crates', x: 35, y: 500, ops: [g({ dockhand: 2, smuggler: 2 }), ['mark', 1]], module: 'market' },
   quay:     { name: 'Gull Rock', x: 35, y: 670, ops: [['any', 2], ['mark', 1]], module: 'market' },
 };
-// Building spaces around the edge of the city board.
+// Building spaces in two columns at the sides of the city board. The ids stay as they were so games in progress keep their sites.
 export const PLOTS = {
-  t1: { x: 560, y: 14 }, t2: { x: 780, y: 14 }, t3: { x: 1000, y: 14 }, t4: { x: 1220, y: 14 },
-  e1: { x: 1475, y: 300 }, e2: { x: 1475, y: 640 }, w1: { x: 325, y: 300 }, w2: { x: 325, y: 640 },
-  s1: { x: 560, y: 960 }, s2: { x: 780, y: 960 }, s3: { x: 1000, y: 960 }, s4: { x: 1220, y: 960 },
+  t1: { x: 325, y: 14 }, t2: { x: 325, y: 190 }, w1: { x: 325, y: 366 }, w2: { x: 325, y: 542 }, s1: { x: 325, y: 718 }, s2: { x: 325, y: 894 },
+  t3: { x: 1475, y: 14 }, t4: { x: 1475, y: 190 }, e1: { x: 1475, y: 366 }, e2: { x: 1475, y: 542 }, s3: { x: 1475, y: 718 }, s4: { x: 1475, y: 894 },
 };
 // Once every space on the board is built on, further sites go beyond the walls, below the city board.
 for (let i = 0; i < 24; i++) PLOTS['o' + (i + 1)] = { x: 300 + (i % 6) * 230, y: 1120 + Math.floor(i / 6) * 130, extra: true };
