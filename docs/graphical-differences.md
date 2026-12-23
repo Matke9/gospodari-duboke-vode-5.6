@@ -61,12 +61,12 @@
 
 | # | Element | P1 | P2 |
 |---|---|---|---|
-| 5.1 | Worker resources | Meeple figures: dockhand, smuggler, navigator, scholar | Cubes: dockhand (orange), smuggler (black), navigator (purple), scholar (white) |
-| 5.2 | Type 1 | Dockhand: brown `#a8641f`, square head | Dockhand: orange |
-| 5.3 | Type 2 | Smuggler: purple `#6a4bb0`, hooded arch head, white eye slit | Smuggler: black |
-| 5.4 | Type 3 | Navigator: teal `#2f9c8f`, round head, white compass cross | Navigator: purple |
-| 5.5 | Type 4 | Scholar: mustard `#e0aa1c`, round head, black mortarboard | Scholar: white |
-| 5.6 | Purple | Type 2 | Type 3 |
+| 5.1 | Worker resources | Cubes (hexagon with three edges meeting in the middle): dockhand, smuggler, navigator, scholar | Cubes: dockhand (orange), smuggler (black), navigator (purple), scholar (white) |
+| 5.2 | Type 1 | Dockhand: orange `#e0701a` cube | Dockhand: orange |
+| 5.3 | Type 2 | Smuggler: black `#14262e` cube, white edge lines | Smuggler: black |
+| 5.4 | Type 3 | Navigator: purple `#7c3a93` cube | Navigator: purple |
+| 5.5 | Type 4 | Scholar: white `#fff` cube | Scholar: white |
+| 5.6 | Purple | Type 3 | Type 3 |
 | 5.7 | Gold | Yellow coin `#f1c84b`, ink outline, inner ring | Gold coins |
 | 5.8 | Points | Magenta ribbon `#b5124f`, notched bottom | Renown track position; renown tokens |
 | 5.9 | Any type | White square, dashed outline, plus sign | Generic symbol |

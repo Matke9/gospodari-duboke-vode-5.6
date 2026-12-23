@@ -6,13 +6,13 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('floodmark.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('floodmark.' + k, JSON.stringify(v)); } catch { /* storage may be blocked */ } } };
 let ws, room = null, G = null, tab = 'mine', sel = null, mix = {}, give = {}, site = null, seedGood = null, askKey = '', opened = false, resultsShown = false;
 
-// ---------- icons: every adventurer type has its own silhouette as well as its own colour ----------
-const figure = (fill, head) => `<path d="M4 19c0-5 2.500-7.500 6-7.500s6 2.500 6 7.500z" fill="${fill}" stroke="#14262e"/>${head}`;
+// ---------- icons: adventurers are cubes drawn as a hexagon with three edges meeting in the middle ----------
+const cube = (fill, edge) => `<path d="M10 1.500l7.400 4.250v8.500L10 18.500l-7.400-4.250v-8.500z" fill="${fill}" stroke="#14262e" stroke-linejoin="round"/><path d="M10 10L2.600 5.750M10 10l7.400-4.250M10 10v8.500" stroke="${edge}" stroke-linecap="round"/>`;
 const SHAPES = {
-  dockhand: figure('#a8641f', '<rect x="6" y="2" width="8" height="8" rx="1" fill="#a8641f" stroke="#14262e"/>'),
-  smuggler: figure('#6a4bb0', '<path d="M4.500 10C4.500 4 7 1.500 10 1.500S15.500 4 15.500 10z" fill="#6a4bb0" stroke="#14262e"/><path d="M7.500 8.500h5" stroke="#fff" stroke-width="1.400"/>'),
-  navigator: figure('#2f9c8f', '<circle cx="10" cy="6" r="4.300" fill="#2f9c8f" stroke="#14262e"/><path d="M10 2.500v7M6.500 6h7" stroke="#fff" stroke-width="1.200"/>'),
-  scholar: figure('#e0aa1c', '<circle cx="10" cy="6.500" r="3.800" fill="#e0aa1c" stroke="#14262e"/><path d="M4 3.500l6-2.500 6 2.500-6 2.500z" fill="#14262e"/>'),
+  dockhand: cube('#e0701a', '#14262e'),
+  smuggler: cube('#14262e', '#fff'),
+  navigator: cube('#7c3a93', '#14262e'),
+  scholar: cube('#fff', '#14262e'),
   gold: '<circle cx="10" cy="10" r="8" fill="#f1c84b" stroke="#14262e"/><circle cx="10" cy="10" r="4.500" fill="none" stroke="#14262e"/>',
   renown: '<path d="M4 2h12v16l-6-4-6 4z" fill="#b5124f" stroke="#14262e"/>',
   any: '<rect x="3" y="3" width="14" height="14" fill="#fff" stroke="#14262e" stroke-dasharray="3 2"/><path d="M10 6v8M6 10h8" stroke="#14262e"/>',
