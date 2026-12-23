@@ -72,6 +72,7 @@
 | 5.9 | Any type | White square, dashed outline, plus sign | Generic symbol |
 | 5.10 | Penalty token | Blue `#2f6fd0` skull in side profile, facing right | Marker (skull), 25 |
 | 5.11 | ×5 tokens | None; supply 25 → 45 | 16 ×5 adventurer tokens, 4 per type |
+| 5.12 | Commission symbol | Red `#c8211b` card, green `#1f8a3a` border, white "Q" | — |
 
 ## 6. Cards
 

@@ -419,7 +419,7 @@ const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export function describe(ops) {
   return ops.map(([op, a, b]) => ({
     gain: () => `Gain ${list(a)}`, pay: () => `Pay ${list(a)}`, any: () => !b ? `Gain {${a} any}` : a === 1 ? `Gain 1 ${b.join(' or ')}` : `Gain ${a} ${b.map(x => x + 's').join(' and ')} in any mix`, payAny: () => `Pay {${a} any}`,
-    draw: () => `Draw ${many(a, 'scheme')}`, com: () => `Take ${many(a, 'commission')}${b ? `. You may complete it at once for {${b} renown} more` : ''}`, play: () => 'Play a scheme',
+    draw: () => `Draw ${many(a, 'scheme')}`, com: () => `Take {${a} com}${b ? `. You may complete it at once for {${b} renown} more` : ''}`, play: () => 'Play a scheme',
     build: () => a === 'free' ? 'Build a site for free' : a ? `Build a site for up to ${a} gold less` : 'Build a site', first: () => 'Go first next round',
     others: () => `Each rival gains ${list(a)}`, steal: () => a === 'goods' ? `Take up to ${b} adventurers from a rival` : `Take up to {${b} ${a}} from a rival`,
     block: () => 'Close an empty location this round', copy: () => 'Use an occupied location',
