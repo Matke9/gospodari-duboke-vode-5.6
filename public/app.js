@@ -212,6 +212,14 @@ function results() {
   dlg.innerHTML = `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${nm(i)}</b><b>${r.total}</b></div><p>Renown ${r.renown}, patron ${r.patron}, adventurers ${r.adventurers}, gold ${r.gold}${G.opts.market ? `, markers ${r.markers}` : ''}. ${G.players[i].res.gold} gold left.</p><p class="muted">Served ${esc(pa.name)}: ${rich(describePatron(pa))}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
   if (!dlg.open) dlg.showModal();
 }
+// In the rules, each word that has a symbol is followed by that symbol in brackets. Headings and names are left alone.
+const WORD = /\b(adventurers? of your choice|dockhands?|smugglers?|navigators?|scholars?|gold|renown|markers?|commissions?(?! Hall)|schemes?)\b/gi;
+const wordKey = w => { w = w.toLowerCase(); return w.includes('choice') ? 'any' : w.startsWith('commission') ? 'com' : w.replace(/s$/, ''); };
+function tagWords(root) {
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('h2, h3, .i, .row') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT }), found = [];
+  while (walk.nextNode()) found.push(walk.currentNode);
+  for (const n of found) { const h = esc(n.data).replace(WORD, w => `${w} <span style="white-space:nowrap">(${icon(wordKey(w))})</span>`); if (h === esc(n.data)) continue; const t = document.createElement('template'); t.innerHTML = h; n.replaceWith(t.content); }
+}
 function rules() {
   dlg.innerHTML = `<h2>How to play</h2><p>Score the most renown over eight rounds.</p>
   <h3>Your turn</h3><p>Send one crew to an empty location and take what it offers. Every location holds one crew, whatever the player count. You may then complete one commission by paying its cost. Play passes round the table until every crew is placed.</p>
@@ -229,6 +237,7 @@ function rules() {
   <h3>${MODULES.market.name}</h3><p>A separate board of rich deals that hand you markers. The track holds ${TRACK}. At the end each marker you hold costs the renown shown by the track: 1 while up to 3 are off it, 2 with 4 to 6, 3 with 7 to 9, and so on up to 9. Markers held, sent out of the game and waiting on a Tally House all count. Returning a marker to the track lowers the cost for everyone; sending one out of the game does not. When the track is empty, each marker you should take costs ${icon('renown', EMPTY_TRACK)} at once instead. A Tally House gains a marker from the track when built and at the start of each round; its visitor takes them all and, for each, may call one of their crews placed this round back to their pool.</p>
   <h3>Room options</h3><p>Serious mode leaves out the schemes that run on luck or chaos. Pranks add schemes that change how the game looks to a rival, never the rules. With a turn timer, a turn that runs out is finished automatically with simple legal choices.</p>
   <h3>Icons</h3><p class="row">${Object.keys(SHAPES).map(k => `<span>${icon(k)} ${LABEL[k] || k}</span>`).join('')}</p><div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
+  tagWords(dlg);
   if (!dlg.open) dlg.showModal();
 }
 
