@@ -13,8 +13,8 @@ const SHAPES = {
   smuggler: figure('#6a4bb0', '<path d="M4.500 10C4.500 4 7 1.500 10 1.500S15.500 4 15.500 10z" fill="#6a4bb0" stroke="#14262e"/><path d="M7.500 8.500h5" stroke="#fff" stroke-width="1.400"/>'),
   navigator: figure('#2f9c8f', '<circle cx="10" cy="6" r="4.300" fill="#2f9c8f" stroke="#14262e"/><path d="M10 2.500v7M6.500 6h7" stroke="#fff" stroke-width="1.200"/>'),
   scholar: figure('#e0aa1c', '<circle cx="10" cy="6.500" r="3.800" fill="#e0aa1c" stroke="#14262e"/><path d="M4 3.500l6-2.500 6 2.500-6 2.500z" fill="#14262e"/>'),
-  gold: '<circle cx="10" cy="10" r="8" fill="#f1c84b" stroke="#14262e"/><circle cx="10" cy="10" r="4.500" fill="none" stroke="#14262e"/>',
-  renown: '<path d="M4 2h12v16l-6-4-6 4z" fill="#b5124f" stroke="#14262e"/>',
+  gold: '<path d="M4.500 2.500h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM10 7.300a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 1 0 0-5.400z" fill="#f1c84b" fill-rule="evenodd" stroke="#14262e"/>',
+  renown: '<path d="M1 10l4.500-6h9l4.500 6-4.500 6h-9z" fill="#b5124f" stroke="#14262e"/><path d="M5.500 4l2.500 6h4l2.500-6M8 10l-2.500 6M12 10l2.500 6M1 10h7M12 10h7" fill="none" stroke="#f3a6c0" stroke-width=".8"/>',
   any: '<rect x="3" y="3" width="14" height="14" fill="#fff" stroke="#14262e" stroke-dasharray="3 2"/><path d="M10 6v8M6 10h8" stroke="#14262e"/>',
   marker: '<path d="M10 2l8 15H2z" fill="#14262e"/><path d="M10 7v5M10 14v1.500" stroke="#fff"/>',
 };

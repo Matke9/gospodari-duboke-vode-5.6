@@ -26,7 +26,7 @@
 | 2.7 | Location layout | Rigid grid: row 1 (4), row 2 (4), row 3 (2), row 4 (3 berths) | Spread across the map at in-world positions |
 | 2.8 | Location names | Purser's Desk, Back Stair, Notice Board, Bell Tower, Dockers' Gate, Eel Stairs, Pilot House, Lamp Academy, Counting House, Surveyors' Office, North / Middle / South Berth | Commission Hall (3 locations), Bell Tower, Dockers' Gate, Eel Stairs, Pilot House, Lamp Academy, Counting House, Surveyors' Office, Whisper Harbour (3 berths) |
 | 2.9 | Items on a location | Yellow tag `#fff2b8`, brown border: "On it: …", "Piled: …", "Pilot" | Adventurer pieces on the location |
-| 2.10 | Score track | None; number beside magenta ribbon icon | Numbered renown track around the board edge, renown pieces |
+| 2.10 | Score track | None; number beside magenta ruby icon | Numbered renown track around the board edge, renown pieces |
 | 2.11 | Round track | Text "Round N/8", "Extra crew from round 5" | Track 1–8, round marker, round 5 marked |
 | 2.12 | Contract row | Off-board, 4 cards | On board, 4 face-up commissions |
 | 2.13 | Building row | Off-board, 3 cards | On board, 3 face-up sites |
@@ -67,8 +67,8 @@
 | 5.4 | Type 3 | Navigator: teal `#2f9c8f`, round head, white compass cross | Navigator: purple |
 | 5.5 | Type 4 | Scholar: mustard `#e0aa1c`, round head, black mortarboard | Scholar: white |
 | 5.6 | Purple | Type 2 | Type 3 |
-| 5.7 | Gold | Yellow coin `#f1c84b`, ink outline, inner ring | Gold coins |
-| 5.8 | Points | Magenta ribbon `#b5124f`, notched bottom | Renown track position; renown tokens |
+| 5.7 | Gold | Square yellow coin `#f1c84b` with rounded corners, round hole, ink outline | Gold coins |
+| 5.8 | Points | Wide hexagonal ruby `#b5124f`, pale facet lines | Renown track position; renown tokens |
 | 5.9 | Any type | White square, dashed outline, plus sign | Generic symbol |
 | 5.10 | Penalty token | Black triangle with white "!" | Marker (skull), 25 |
 | 5.11 | ×5 tokens | None; supply 25 → 45 | 16 ×5 adventurer tokens, 4 per type |
