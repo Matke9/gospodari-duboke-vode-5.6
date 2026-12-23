@@ -1,0 +1,113 @@
+# Graphics diff: P1 / P2
+
+## 1. Presentation, palette, typography
+
+| # | Element | P1 | P2 |
+|---|---|---|---|
+| 1.1 | Art style | Flat vector, schematic, nautical-chart styling; no figures, buildings or scenes | Painted fantasy illustration |
+| 1.2 | Setting shown | Sinking harbour city; water, tides, salvage, guild trades | Fantasy walled city; underground port and dungeon beneath it |
+| 1.3 | Core palette | `#14262e` ink, `#16323f` navy, `#214655`, `#f7f3e6` buff paper, `#fffdf6` card, `#c9c1a4` line, `#b5124f` / `#8f0c3d` magenta, `#a9d3df` shallow blue, `#1f6b4c` green | Parchment, stone greys, browns, golds; card frames coloured per card type; expansion darker |
+| 1.4 | Attention colour | Magenta: active player, legal targets, primary buttons, renown icon, board labels | None; iconography only |
+| 1.5 | Typography | Archivo Narrow 400/600/700 body; Newsreader Italic 400/600 headings and board labels; Comic Neue 400/700 (prank only) | Fantasy display face for titles; serif body text |
+| 1.6 | Logo | "Floodmark" set in Newsreader Italic 600, no logotype | Stylised logotype with publisher branding |
+| 1.7 | Emblem | Navy rounded square, buff tower with two pennant bars, magenta wave band | None |
+| 1.8 | Cover | 17 stacked sine-wave contour bands, buff `#f0e4bd` → blues → navy `#16323f`; title and tagline bottom-left | Painted city scene with characters |
+
+## 2. Main board
+
+| # | Element | P1 | P2 |
+|---|---|---|---|
+| 2.1 | City board shape | Rounded rect rx 18, 1400×1090, fill `#efe3b8`, 3 px ink stroke, offset shadow 25 %; inner dashed rect `#f6ebc8` / `#8f8559`, dash 10/6 | Painted top-down map with streets, walls, buildings; action spaces on illustrated buildings |
+| 2.2 | Map texture | 260 small rotated rectangles, `#c5b98a` 45 % | Painted streets and roofs |
+| 2.3 | Location graphic | Rectangular card 200×108, 1.5 px ink border, radius 5, `#fffdf6`; name bold 21 px one line, effect text 18.5 px with inline icons, slot row | Illustrated building area with circular agent space(s), action as icons |
+| 2.4 | Action description | English sentence with inline icons | Iconographic, little or no prose |
+| 2.5 | Agent space | One dashed circle `#8c8a75`, replaced by occupant piece | Circle |
+| 2.6 | Location groups | Magenta Newsreader Italic 24 px labels on board: "Commission Hall", "Whisper Harbour" | Named illustrated buildings holding several spaces |
+| 2.7 | Location layout | Rigid grid: row 1 (4), row 2 (4), row 3 (2), row 4 (3 berths) | Spread across the map at in-world positions |
+| 2.8 | Location names | Purser's Desk, Back Stair, Notice Board, Bell Tower, Dockers' Gate, Eel Stairs, Pilot House, Lamp Academy, Counting House, Surveyors' Office, North / Middle / South Berth | Inn (3 spaces), castle, arena field, tavern, wizard's tower, temple plinth, shop, builders' hall, harbour (3 spaces) |
+| 2.9 | Items on a location | Yellow tag `#fff2b8`, brown border: "On it: …", "Piled: …", "Pilot" | Resource pieces on the space |
+| 2.10 | Score track | None; number beside magenta ribbon icon | Numbered track around the board edge, score pieces |
+| 2.11 | Round track | Text "Round N/8", "Extra crew from round 5" | Track 1–8, round marker, round 5 marked |
+| 2.12 | Contract row | Off-board, 4 cards | On board, 4 face-up cards |
+| 2.13 | Building row | Off-board, 3 cards | On board, 3 face-up tiles |
+| 2.14 | Unbuilt building bonus | Text line only | VP tokens stacked on each tile |
+
+## 3. Building spaces and buildings
+
+| # | Element | P1 | P2 |
+|---|---|---|---|
+| 3.1 | Empty lots | 12 dashed cards "Building space / Empty": 4 top, 4 bottom, 2 each side; fill `#f4ebcae6`, centred brown text | Empty lots painted on the map |
+| 3.2 | Overflow | "Beyond the walls" plots, 6-wide grid below board | Off-board placement |
+| 3.3 | Built building | Location card + "Owner {piece}" right of slot row | Square illustrated tile: name, cost, action icons, owner-benefit box, owner marker |
+| 3.4 | Building for sale | Text card: name, coin icon + cost top-right, effect, pile line, "Owner's share…" and renown line | Tile with gold cost, VP tokens on top |
+| 3.5 | Build cap | 9 | None |
+| 3.6 | Accumulating buildings | "Piled: {icons}" tag | Resources on the tile |
+
+## 4. Player pieces and identity
+
+| # | Element | P1 | P2 |
+|---|---|---|---|
+| 4.1 | Identity | House named after an animal: Heron, Otter, Pike, Cormorant, Eel, Crab, Swan, Newt; no emblem | Secret-society faction with coat of arms |
+| 4.2 | Colours | 8: `#c8371b` red, `#1c66b8` blue, `#2c7d3d` green, `#e8b11a` yellow, `#7c3a93` purple, `#20292e` black, `#e0701a` orange, `#d65a9a` pink | 5: black, red, yellow, green, blue; expansion +1 |
+| 4.3 | Piece shape | Distinct shape per colour, white stroke: circle, square, triangle, diamond, hexagon, cross, star, heart | Identical pawns, colour only |
+| 4.4 | Extra worker | Crew count change | Extra pawn |
+| 4.5 | Neutral worker | No piece; "Pilot" text tag | Distinct neutral pawn |
+| 4.6 | Permanent extra worker | No piece; text + count | Larger pawn in player colour |
+| 4.7 | First player marker | None | Token |
+| 4.8 | Player mat | None; icon + number row | Mat for cubes, coins, tokens |
+| 4.9 | Ownership mark | Owner piece beside "Owner" | Faction marker on tile |
+
+## 5. Resources and icons
+
+| # | Element | P1 | P2 |
+|---|---|---|---|
+| 5.1 | Worker resources | Meeple figures: dockhand, smuggler, navigator, scholar | Cubes: fighter (orange), rogue (black), wizard (purple), cleric (white) |
+| 5.2 | Type 1 | Dockhand: brown `#a8641f`, square head | Fighter: orange |
+| 5.3 | Type 2 | Smuggler: purple `#6a4bb0`, hooded arch head, white eye slit | Rogue: black |
+| 5.4 | Type 3 | Navigator: teal `#2f9c8f`, round head, white compass cross | Wizard: purple |
+| 5.5 | Type 4 | Scholar: mustard `#e0aa1c`, round head, black mortarboard | Cleric: white |
+| 5.6 | Purple | Type 2 | Type 3 |
+| 5.7 | Gold | Yellow coin `#f1c84b`, ink outline, inner ring | Coin tokens |
+| 5.8 | Points | Magenta ribbon `#b5124f`, notched bottom | Score track position; VP tokens |
+| 5.9 | Any type | White square, dashed outline, plus sign | Generic symbol |
+| 5.10 | Penalty token | Black triangle with white "!" | Skull token, 25 |
+| 5.11 | ×5 tokens | None; supply 25 → 45 | 16 tokens, 4 per type |
+
+## 6. Cards
+
+| # | Element | P1 | P2 |
+|---|---|---|---|
+| 6.1 | Contract types | Works, Salvage, Trade, Lore, Shadow | Five types with their own names |
+| 6.2 | Type colours | `#8a4b12`, `#14606f`, `#5c5a10`, `#3d4a96`, `#6d2a73`; small square + coloured label | Full coloured card frame + type symbol |
+| 6.3 | Contract card | Text box, ink border, radius 5; bold name + renown icon right; type square + name, cost icons; small grey reward/standing line; no art | Illustrated card: title, type icon, art, flavour text, cost icons, reward |
+| 6.4 | Completable | Magenta border + inner ring | None |
+| 6.5 | Ongoing effect | "Standing: …" small line, no special frame | Labelled ongoing-effect card kept face up |
+| 6.6 | Forced contract | Magenta label "Summons, complete this first", renown 2, 6 cards | Distinct-frame card from the action deck, 2 VP |
+| 6.7 | Action card | Name + sentence, no art, no category | Illustrated card in three categories |
+| 6.8 | Secret scorer | Text box: name, grey tagline, rule line, live score line; no portrait | Portrait card, name, two type icons |
+| 6.9 | Secret scorer count | 11 + 6 + 3 | Base set + 6 |
+| 6.10 | Card text | Uniform generated wording | Individual rules and flavour text |
+
+## 7. Expansion modules
+
+| # | Element | P1 | P2 |
+|---|---|---|---|
+| 7.1 | Module A name | The Drowned Vaults | Dungeon module |
+| 7.2 | Module A board | Rounded rect 250×570 right of city, `#bcd9e0`, 3 px ink stroke, shadow, title "Drowned Vaults" italic 25 px; Diving Bell, Wreck of the Meridian, Salvors' Raft stacked | Separate painted dungeon board with action spaces |
+| 7.3 | Module B name | The Brackwater Market | Underground-port module |
+| 7.4 | Module B board | Rounded rect 250×570 left of city, `#e9d3c3`, same frame, title "Brackwater Market"; Lender's Barge, Unmarked Crates, Gull Rock | Separate painted board with action spaces and penalty track |
+| 7.5 | Module location | Base card, background `#fbf6ec` | Distinct board art |
+| 7.6 | Penalty track | None; text "Markers off the track: T of 25 … N left on the track" | Track with spaces |
+| 7.7 | Penalty token | Black "!" triangle, number in resource row | Token on player mat |
+| 7.8 | Items on spaces | Yellow "On it" tag | Pieces on the space |
+| 7.9 | Module cards | Same designs, no module badge | Module identifier on cards |
+| 7.10 | Module secret scorers | Vaults: Warden Oriel Fenn, Kesh the Diver, The Salvage Factor. Market: Magistrate Ondine Graff, Bastien Rook, Mother Sabine Larke, Hollis Vane, Aunt Perpetua, Ferryman Lorne; text only | Portrait cards |
+| 7.11 | Sixth player | No new graphic | New colour pieces + player mat |
+| 7.12 | Long game | Crew count only | Extra pawn |
+| 7.13 | Token-collecting building | "On it: {marker n}" tag | Tokens stacked on tile |
+
+## 8. P1 only
+
+| # | Element | P1 | P2 |
+|---|---|---|---|
+| 8.1 | Pranks | Spin, geese, 40 % scale, nickname prefix (Soggy, Damp, Allegedly, Lesser, Barnacle, Moist), greyscale, locations 180°, eel names, fog, sway, Comic Neue text; dashed note line | — |
