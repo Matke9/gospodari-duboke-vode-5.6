@@ -81,3 +81,8 @@ Entry screen (`door()` `:70`) and lobby (`lobby()` `:78`) are not part of the ga
 ### Commission Hall and Whisper Harbour
 1. Commission Hall is one plaque with pointed ends; its three spaces show the name small above the icons.
 2. Whisper Harbour shows three numbered berth sockets (I, II, III) joined by gold links and one shared "Play" tab. Berth names are in each berth's tooltip and accessible name; each berth is still its own button.
+
+### Commission cards and building spaces
+1. Commission cards on offer share the plaque frame (parchment, ink edge, shadow).
+2. An empty building space is a faint chalk outline over the map. Its words "Building space / Empty" (or "Beyond the walls") moved to its tooltip and accessible name: "Empty building space" (or "... beyond the walls").
+3. A built site is a plaque with a grey stone frame, a crew socket and a strip in the owner's colour with the owner's shape. The "Owner" tag moved into that strip (owner's name in its tooltip and the plaque's accessible name).

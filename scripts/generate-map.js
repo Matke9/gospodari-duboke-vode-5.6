@@ -243,7 +243,8 @@ const canalLine = sample(CANAL.points, 6);
 const inCanal = (x, y, m = 0) => lineDist(canalLine, x, y) < CANAL.width / 2 + CANAL.bank + m;
 const inBox = ([bx, by, bw, bh], x, y, m = 0) => x > bx - m && x < bx + bw + m && y > by - m && y < by + bh + m;
 const inLandmark = (x, y, m = CITY.landmarkMargin) => Object.values(LANDMARK).some(b => inBox(b, x, y, m));
-const PLAQUES = [...Object.entries(LOC).filter(([k]) => !/^o\d/.test(k)).map(([, b]) => b), BOX.comCards, BOX.comHall, BOX.harbour, BOX.markerTrack, BOX.roundTrack, BOX.plots];
+// Building spaces are see-through chalk outlines, so the city is drawn under them.
+const PLAQUES = [...Object.entries(LOC).filter(([k]) => !/^o\d|^[tswe]\d$/.test(k)).map(([, b]) => b), BOX.comCards, BOX.comHall, BOX.harbour, BOX.markerTrack, BOX.roundTrack];
 const hiddenByPlaque = (x, y, r) => PLAQUES.some(([bx, by, bw, bh]) => x - r > bx && x + r < bx + bw && y - r > by && y + r < by + bh);
 
 // Streets as segments in a grid, for fast distance queries.

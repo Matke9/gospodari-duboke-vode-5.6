@@ -133,7 +133,7 @@ function bindMap(m) {
   m.addEventListener('click', e => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true); // a drag is never a click on a location
   // Long press on a touch screen shows a location's full text; the tooltip stays up briefly after the finger lifts.
   let press = null;
-  m.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; const n = e.target.closest('.loc'); clearTimeout(press); if (n) press = setTimeout(() => { if (!dragged) { m.querySelectorAll('.loc.press').forEach(x => x.classList.remove('press')); n.classList.add('press'); setTimeout(() => n.classList.remove('press'), 2500); } }, 450); });
+  m.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; const n = e.target.closest('.loc,.plot'); clearTimeout(press); if (n) press = setTimeout(() => { if (!dragged) { m.querySelectorAll('.press').forEach(x => x.classList.remove('press')); n.classList.add('press'); setTimeout(() => n.classList.remove('press'), 2500); } }, 450); });
   m.addEventListener('pointerup', () => clearTimeout(press)); m.addEventListener('pointercancel', () => clearTimeout(press));
   m.addEventListener('wheel', e => { e.preventDefault(); const r = m.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.deltaMode ? .04 : .0014))); }, { passive: false });
   const ro = new ResizeObserver(frameStage); for (const e of [m, $('.hudtop'), $('.hand'), $('.side')]) ro.observe(e);
@@ -182,6 +182,8 @@ function opIcons([op, a, b]) {
     case 'draw': return rIcons('scheme', a);
     case 'com': return b ? null : rIcons('com', a);
     case 'mark': return rIcons('marker', a);
+    case 'clear': return `<span class="rt">Return</span>${rIcons('marker', a)}`;
+    case 'per': return null;
     case 'refresh': return ticon('refresh');
     case 'choose': { const o = a.map(x => x.map(opIcons)); return o.some(x => x.includes(null)) ? null : o.map(x => x.join('<i class="sep"></i>')).join('<i class="or">/</i>'); }
   }
@@ -198,12 +200,14 @@ function locPlaque(id, s, box, st) {
   const pawn = ticon('pawn', { title: seat ? seat.name : 'Empty', color: seat ? COLORS[seat.color] : null, cls: seat ? 'pawn' : 'pawn empty' });
   const label = `${name.replace(/&#\d+;/g, "'")}. ${st.shut ? 'Closed this round. ' : ''}${plain(full)}${who.length ? ` Occupied by ${who.join(' and ')}.` : ''}${s.owner !== undefined ? ` Owner: ${G.players[s.owner].name}.` : ''}`;
   const num = st.berth ? `<span class="num">${['I', 'II', 'III'][+id.slice(1) - 1]}</span>` : '';
-  const bars = st.bare ? ['', ''] : [plate(w - rx, th, { cut: [0, 16, 0, 0] }), plate(w - rx - 10, hh - th - 4, { cut: [0, 0, 8, 0], lower: .22 })];
-  return `<button class="node loc ${st.bare ? 'bare' : ''} ${st.berth ? 'berth' : ''} ${st.small} ${s.module ? 'mod' : ''} ${st.shut ? 'shut' : ''} ${st.can ? 'can' : st.no ? 'no' : ''} ${st.sel ? 'sel' : ''} ${st.occ.length ? 'full' : ''}" style="${at(box)};--sw:${sw}px;--th:${th}px;--rx:${rx}px" data-a="spot" data-id="${id}" aria-label="${esc(label)}">`
+  const site = s.owner !== undefined, kind = site ? 'stone' : 'parchment', oseat = site ? room.seats[s.owner] : null;
+  const bars = st.bare ? ['', ''] : [plate(w - rx, th, { kind, cut: [0, 16, 0, 0] }), plate(w - rx - 10, hh - th - 4, { kind, cut: [0, 0, 8, 0], lower: .22 })];
+  return `<button class="node loc ${site ? 'site' : ''} ${st.bare ? 'bare' : ''} ${st.berth ? 'berth' : ''} ${st.small} ${s.module ? 'mod' : ''} ${st.shut ? 'shut' : ''} ${st.can ? 'can' : st.no ? 'no' : ''} ${st.sel ? 'sel' : ''} ${st.occ.length ? 'full' : ''}" style="${at(box)};--sw:${sw}px;--th:${th}px;--rx:${rx}px" data-a="spot" data-id="${id}" aria-label="${esc(label)}">`
     + (st.berth ? '' : `<span class="ttlbar">${bars[0]}<span class="n">${name}</span></span>`
     + `<span class="strip">${bars[1]}<span class="rws">${st.shut ? '<span class="rw"><span class="rt">Closed this round</span></span>' : rewardStrip(s.ops)}</span></span>`)
     + `<span class="sock">${plate(sw, hh, { kind: 'gold', cut: 8 })}${plate(sw - 12, hh - 12, { kind: 'slate', cut: 5 })}${pawn}${seat ? `<span class="shape">${piece(st.occ[0])}</span>` : ''}${st.occ.slice(1).map(i => `<span class="more">${piece(i)}</span>`).join('')}${num}</span>`
-    + `<span class="tags">${stashTag(id)}${s.owner !== undefined ? `<span class="own">Owner ${piece(s.owner)}</span>` : ''}</span>`
+    + (site ? `<span class="ownstrip" style="--oc:${COLORS[oseat.color]}" title="Owner: ${esc(G.players[s.owner].name)}">${piece(s.owner)}</span>` : '')
+    + `<span class="tags">${stashTag(id)}</span>`
     + `<span class="tip" role="tooltip"><b>${name}</b> ${rich(full)}</span></button>`;
 }
 function nodes() {
@@ -212,7 +216,8 @@ function nodes() {
   for (const [id, base] of [...Object.entries(SPOTS), ...Object.entries(PLOTS).filter(([i]) => show.has(i))]) {
     const s = spotInfo(G, id), box = LOC[id], pos = at(box), small = box[3] < 110 ? 'small' : '';
     if (!s) { if (base.module) continue; const can = q?.type === 'build' && site !== null && buildCost(G, G.siteRow[site], q.off) <= G.players[G.me].res.gold;
-      h += `<button class="node plot ${small} ${can ? 'can' : ''}" style="${pos}" data-a="plot" data-id="${id}"><span class="n">${base.extra ? 'Beyond the walls' : 'Building space'}</span><span>Empty</span></button>`; continue; }
+      const what = base.extra ? 'Empty building space beyond the walls' : 'Empty building space';
+      h += `<button class="node plot ${small} ${can ? 'can' : ''}" style="${pos}" data-a="plot" data-id="${id}" aria-label="${what}"><span class="tip" role="tooltip">${what}</span></button>`; continue; }
     const occ = G.occ[id] || [], shut = G.blocked.includes(id);
     h += locPlaque(id, s, box, { small, bare: SPOTS[id]?.group === 'Commission Hall', berth: !!SPOTS[id]?.harbour, shut, occ, can: targetable(id), no: myTurn() && !targetable(id), sel: sel === id });
   }
