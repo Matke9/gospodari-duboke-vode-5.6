@@ -77,3 +77,7 @@ Entry screen (`door()` `:70`) and lobby (`lobby()` `:78`) are not part of the ga
 1. Each location is a plaque: crew socket (left), name bar, reward strip. The effect text that used to be on the board is now the reward icons; the full text is in the tooltip (hover, keyboard focus, long press) and in the button's accessible name.
 2. Occupants are the pawn in the socket (owner colour plus shape); extra occupants show as small shapes in the socket corner. Things left on a location, the Harbour Pilot and a site's owner are tags above the plaque's top edge.
 3. "Outlined in magenta" became "whose socket glows gold" in every prompt.
+
+### Commission Hall and Whisper Harbour
+1. Commission Hall is one plaque with pointed ends; its three spaces show the name small above the icons.
+2. Whisper Harbour shows three numbered berth sockets (I, II, III) joined by gold links and one shared "Play" tab. Berth names are in each berth's tooltip and accessible name; each berth is still its own button.

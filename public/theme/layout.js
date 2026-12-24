@@ -62,7 +62,9 @@ const inside = ([x, y, w, h], ids, { top = PLAQUE.title, bottom = PLAQUE.pad, pa
   ids.forEach((id, i) => { LOC[id] = [Math.round(x + padX + i * (cw + gap)), y + top, Math.floor(cw), ch]; });
 };
 inside(BOX.comHall, ['purse', 'stair', 'notice'], { top: HALL.top, bottom: HALL.title, padX: HALL.padX, gap: HALL.gap });
-inside(BOX.harbour, ['q1', 'q2', 'q3']);
+// Whisper Harbour: a parchment header, then three square berth sockets joined by gold links, and a shared Play tab at the bottom.
+export const HARBOUR = { header: 44, top: 50, bottom: 24, padX: 84, tab: { w: 150, h: 40 } };
+inside(BOX.harbour, ['q1', 'q2', 'q3'], { top: HARBOUR.top, bottom: HARBOUR.bottom, padX: HARBOUR.padX, gap: (BOX.harbour[2] - 2 * HARBOUR.padX - 3 * (BOX.harbour[3] - HARBOUR.top - HARBOUR.bottom)) / 2 });
 
 // Building spaces: the twelve board spaces in two columns of six, keeping the ids of shared/data.js.
 const PLOT_COLS = [['t1', 't2', 'w1', 'w2', 's1', 's2'], ['t3', 't4', 'e1', 'e2', 's3', 's4']], PLOT_GAP = 10;
