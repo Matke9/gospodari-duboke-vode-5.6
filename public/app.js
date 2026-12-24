@@ -282,7 +282,7 @@ function prompt() {
     case 'com': return `<h2>Take a commission${q.left > 1 ? ` (${q.left} to take)` : ''}</h2>${G.comRow.map((id, i) => comCard(id, `data-a="index" data-i="${i}"`)).join('')}`;
     case 'play': return '<h2>Play a scheme</h2><p>Choose one from the bar at the bottom.</p>';
     case 'finish': return `<h2>Complete ${q.only ? 'it now' : 'a commission'}?</h2>${q.bonus ? `<p>Completing it now gains ${icon('renown', q.bonus)} more.</p>` : ''}${(q.only ? [q.only] : canComplete(G, G.me)).map(id => comCard(id, `data-a="card" data-id="${id}"`, true)).join('')}${skip}`;
-    case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off === 'free' ? 'Free of charge.' : `${q.off} gold off.`}</p>` : ''}${site === null ? '<p class="wide">Pick one from the sites on the left.</p>' : ''}<div class="narrow">${siteRow()}</div>${skip}`;
+    case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off === 'free' ? 'Free of charge.' : `${icon('gold', q.off)} off.`}</p>` : ''}${site === null ? '<p class="wide">Pick one from the sites on the left.</p>' : ''}<div class="narrow">${siteRow()}</div>${skip}`;
     case 'steal': case 'giveMark': case 'stealScheme': case 'summon': case 'prank': case 'duel': return `<h2>${{ summon: 'Who gets the summons?', prank: 'Choose your victim', duel: 'Choose an opponent' }[q.type] || 'Choose a rival'}</h2>${q.type === 'summon' ? comCard(q.card) : ''}<div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${nm(i)}</button>`).join('')}</div>`;
     case 'block': return '<h2>Close a location</h2><p>Pick an empty location on the map.</p>';
     case 'retrieve': return '<h2>Take back a crew</h2><p>Pick a location whose socket glows gold. You can place that crew again.</p>';
@@ -322,7 +322,7 @@ function body() {
 }
 function results() {
   const o = G.players.map((_, i) => i).sort((a, b) => G.results[b].total - G.results[a].total || G.players[b].res.gold - G.players[a].res.gold);
-  dlg.innerHTML = `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${nm(i)}</b><b>${r.total}</b></div><p>Victory points ${r.renown}, patron ${r.patron}, adventurers ${r.adventurers}, gold ${r.gold}${G.opts.market ? `, markers ${r.markers}` : ''}. ${G.players[i].res.gold} gold left.</p><p class="muted">Served ${esc(pa.name)}: ${patronText(pa)}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
+  dlg.innerHTML = `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${nm(i)}</b><b>${r.total}</b></div><p>Victory points ${r.renown}, patron ${r.patron}, adventurers ${r.adventurers}, gold ${r.gold}${G.opts.market ? `, markers ${r.markers}` : ''}. ${icon('gold', G.players[i].res.gold)} left.</p><p class="muted">Served ${esc(pa.name)}: ${patronText(pa)}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
   if (!dlg.open) dlg.showModal();
 }
 // In the rules, each word that has a symbol is followed by that symbol in brackets. Headings and names are left alone.
