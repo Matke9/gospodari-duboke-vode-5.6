@@ -44,7 +44,7 @@
   --fs-hud:16px; --fs-text:18px; --fs-small:14px; --fs-plaque-title:24px; --fs-region:34px;
   --icon-s:20px; --icon-m:28px; --icon-l:48px;
   /* board, in world units (px at zoom 1) */
-  --fs-loc-name:25px; --fs-plaque-name:26px; --fs-hall-name:21px; --fs-berth-num:28px; --own-strip-h:14px; --fs-round-num:34px; --fs-hex-num:26px; --edge-size:30px; --edge-gap:4px; --fs-loc-strip-small:15px; --rw-icon-small:24px; --fs-loc-strip:19px; --rw-icon:32px; --pawn-h:80px; --shape-s:24px; --indent:12px; --fs-loc-text:21px; --fs-loc-name-small:22px; --fs-loc-text-small:18px; --fs-card:20px; --fs-track-label:26px; --fs-track:20px; --hand-card-h:84px;
+  --fs-loc-name:25px; --fs-plaque-name:26px; --fs-hall-name:21px; --fs-berth-num:28px; --own-strip-h:14px; --hud-top-h:56px; --pcol-w:132px; --btn-h:40px; --fs-title:28px; --fs-ribbon:19px; --fs-action:22px; --fs-round-num:34px; --fs-hex-num:26px; --edge-size:30px; --edge-gap:4px; --fs-loc-strip-small:15px; --rw-icon-small:24px; --fs-loc-strip:19px; --rw-icon:32px; --pawn-h:80px; --shape-s:24px; --indent:12px; --fs-loc-text:21px; --fs-loc-name-small:22px; --fs-loc-text-small:18px; --fs-card:20px; --fs-track-label:26px; --fs-track:20px; --hand-card-h:84px;
   /* stage frame */
   --drawer-w:360px; --drawer-h-narrow:46%; --hud-gap:12px;
 

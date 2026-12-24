@@ -90,8 +90,6 @@ export const ROUND_TRACK = { tileW: 100, tileH: 84, gap: 8 };
 // Commission cards on offer: a row of four inside BOX.comCards. The hall plaque covers their lower edge.
 export const COM_GAP = 10;
 
-// Where the floating "Send crew" button sits, relative to a location: centred, overlapping its bottom edge.
-export const SEND = { w: 200, h: 48, overlap: 20 };
 
 // Camera limits: zoom out stops at the fitted view; zoom in stops at this scale.
 export const ZOOM = { max: 2.2, step: 1.35 };

@@ -91,3 +91,10 @@ Entry screen (`door()` `:70`) and lobby (`lobby()` `:78`) are not part of the ga
 1. Marker track: ten hex stone tiles (-1 to -10) in two interlocking columns, each holding its markers; a taken marker leaves an empty recess. The words "each, at once, when empty" on the last tile and the word "Markers" moved to tooltips; the count ("25/25") stays below the tiles.
 2. Round track: eight stone tiles with engraved numbers, rubies on rounds still to come, the gold round marker on the current round. The "Rounds" label and the "+1 crew" badge sit just below the tiles.
 3. Both tracks get a compact copy at the window edge whenever the board is panned or zoomed so that the track is not fully in view.
+
+### HUD frame
+1. Top bar: dark wood strip with a gold edge. Left: title and a gear button (opens Rules). Centre: one chip per rival (click shows that rival in the right column; the Players tab still lists everyone). Right: turn clock and the panel toggle.
+2. Under the bar, a parchment ribbon repeats the current prompt heading, with a "1st" badge when you are first player.
+3. Left column: your house (portrait, nameplate, renown, resources and markers on a banner in your colour, commission/scheme/completed stacks, crew medal). Right column: the rival playing now, or the one you chose.
+4. "Round 1/8" moved from the top bar into your nameplate (it is also on the round track). "Extra crew from round 5" moved to that nameplate's tooltip (and stays on the round track as the "+1" badge). Your own chip ("Ada (you)") became the left column.
+5. Bottom-right corner: zoom stack and the main action. "Send crew" sits there instead of floating under the selected plaque; it is grey until a legal location is selected, then green with a gold glow. A red "Back" appears beside it while a location is selected. The drawer keeps its own "Send crew" and "Back" buttons.

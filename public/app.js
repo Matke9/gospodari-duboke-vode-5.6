@@ -1,11 +1,12 @@
 import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
-import { WORLD, ART, INSET_ART, BOX, LOC, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, COM_GAP, SEND, ZOOM } from '/theme/layout.js';
+import { WORLD, ART, INSET_ART, BOX, LOC, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, COM_GAP, ZOOM } from '/theme/layout.js';
 import { plate, hexTile, icon as ticon } from '/theme/icons.js';
 import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT, supplyLeft, supplyCap } from '/shared/engine.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('floodmark.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('floodmark.' + k, JSON.stringify(v)); } catch { /* storage may be blocked */ } } };
+let oppView = null; // which rival the right-hand column shows; null: the rival playing now, else the next one
 let ws, room = null, G = null, tab = 'mine', sel = null, mix = {}, give = {}, site = null, seedGood = null, askKey = '', opened = false, resultsShown = false, drawerOpen = store.get('drawer') ?? true;
 
 // ---------- icons: adventurers are cubes drawn as a hexagon with three edges meeting in the middle ----------
@@ -98,7 +99,8 @@ const at = ([x, y, w, h]) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`
 function area() {
   const m = $('.map'), pad = 8, top = $('.hudtop').getBoundingClientRect().bottom; let r = m.clientWidth, b = Math.min(m.clientHeight, $('.hand').getBoundingClientRect().top);
   if (drawerOpen) { const d = $('.side').getBoundingClientRect(); if (d.left > m.clientWidth / 2) r = d.left; else b = Math.min(b, d.top); }
-  return { l: pad, t: top + pad, w: Math.max(50, r - 2 * pad), h: Math.max(50, b - top - 2 * pad) };
+  let l = pad; const L = $('.pcolL .pcol'), Rc = $('.pcolR .pcol'); if (L) l = L.getBoundingClientRect().right + pad; if (Rc) { const x = Rc.getBoundingClientRect().left; if (x > m.clientWidth / 2) r = Math.min(r, x); }
+  return { l, t: top + pad, w: Math.max(50, r - l - pad), h: Math.max(50, b - top - 2 * pad) };
 }
 const fitK = (A = area()) => Math.min(A.w / WORLD.w, A.h / worldH());
 // Zoom never goes below the fitted view, and the board never leaves its area: centred while it is smaller, edge to edge once larger.
@@ -243,7 +245,6 @@ function nodes() {
     h += locPlaque(id, s, box, { small, bare: SPOTS[id]?.group === 'Commission Hall', berth: !!SPOTS[id]?.harbour, shut, occ, can: targetable(id), no: myTurn() && !targetable(id), sel: sel === id });
   }
   h = offerRow() + plaques() + h + roundTrack() + penaltyTrack();
-  if (sel && placing() && !whyNot(G, G.me, sel)) { const [x, y, w, hh] = LOC[sel]; h += `<button class="btn go sendit" style="${at([x + (w - SEND.w) / 2, y + hh - SEND.overlap, SEND.w, SEND.h])}" data-a="place">${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`; }
   $('.world').style.width = WORLD.w + 'px'; $('.world').style.height = worldH() + 'px';
   return h;
 }
@@ -343,19 +344,43 @@ function prankNote() { // always say why the screen looks wrong
   const mine = (G.pranks || []).filter(x => x.on === G.me); if (!mine.length || G.step === 'over') return '';
   return `<p class="prank">${mine.map(x => `Pranked by ${nm(x.by)}: ${{ spin: 'your pieces spin', goose: 'your pieces are geese', tiny: 'your pieces are tiny', name: `you are now ${nm(G.me)}`, grey: 'you see no colour', flip: 'locations are upside down', eels: 'every location is eels', fog: 'there is fog on your map', wobble: 'your map will not hold still', scrawl: 'everything is badly handwritten' }[x.type]}${x.left ? ` (${x.left} turn${x.left > 1 ? 's' : ''} left)` : ''}`).join('<br>')}</p>`;
 }
+// ---------- HUD frame: a column for your house on the left, one for a rival on the right ----------
+const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8z" fill="currentColor" stroke="#1E1710" stroke-width="1.1"/><circle cx="12" cy="12" r="3.6" fill="#2a241c" stroke="#1E1710"/></svg>';
+const oppShown = () => { const n = G.players.length; if (n < 2) return null; if (oppView !== null && oppView !== G.me && oppView < n) return oppView; const a = actor(G); return a !== null && a !== G.me ? a : (G.me + 1) % n; };
+const RES_COL = [['gold', 'coin'], ['scholar', 'white'], ['dockhand', 'orange'], ['smuggler', 'black'], ['navigator', 'purple']];
+function pcol(i, mine) {
+  const p = G.players[i], seat = room.seats[i], on = actor(G) === i, hand = mine ? p.hand.length : p.handCount;
+  const res = [...RES_COL.map(([k, ic]) => [LABEL[k], ticon(ic), p.res[k]]), ...(G.opts.market ? [['markers', ticon('marker'), p.markers]] : [])];
+  return `<section class="pcol ${mine ? 'mine' : 'opp'} ${on ? 'on' : ''}" aria-label="${mine ? 'Your house' : `${esc(p.name)}, public information`}" style="--hc:${COLORS[seat.color]}">`
+    + `<span class="portrait" title="House ${HOUSES[seat.color]}">${piece(i)}</span>`
+    + `<span class="nameplate"><b>${nm(i)}</b><small ${mine ? `title="${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `Extra crew from round ${EXTRA_CREW_ROUND}` : ''}"` : ''}>${mine ? `Round ${G.round}/${G.rounds}` : on ? 'Playing now' : seat.online ? 'Waiting' : 'Offline'}</small></span>`
+    + `<span class="score" title="Renown"><b>${p.res.renown}</b></span>`
+    + `<span class="banner">${res.map(([l, ic, n]) => `<span title="${l}">${ic}<b>${n}</b></span>`).join('')}</span>`
+    + `<span class="stacks"><span class="stk" title="Commissions in hand">${ticon('commission')}<b>${p.coms.length}</b></span><span class="stk" title="Schemes in hand">${ticon('scheme')}<b>${hand}</b></span><span class="stk done" title="Commissions completed">${ticon('commission')}<b>${p.done.length}</b></span></span>`
+    + `<span class="medal" title="Crew left this round">${ticon('pawn', { title: 'crew', color: COLORS[seat.color] })}<b>${p.crew}</b></span></section>`;
+}
+// Main action in the bottom-right corner: green when it can be used; the red cancel button only where "Back" exists.
+function mainActs() {
+  const ok = !!(sel && placing() && !whyNot(G, G.me, sel)), back = !!sel && !!spotInfo(G, sel);
+  return `${back ? '<button class="act cancel" data-a="unsel">Back</button>' : ''}<button class="act main ${ok ? 'ready' : ''}" data-a="place" ${ok ? '' : 'disabled'}>${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`;
+}
 function render() {
   if (!G) { lobby(); return; }
   const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; seedGood = null; if (G.pending && myTurn() && !drawerOpen) { drawerOpen = true; store.set('drawer', true); } } // a new choice for you opens the panel that asks it
   if (!$('.table')) {
-    app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Players"></nav></div><div class="edgetrk"></div><div class="zoom"><button data-a="zin" aria-label="Zoom in">+</button><button data-a="zout" aria-label="Zoom out">-</button><button class="fit" data-a="fit">Fit</button></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
+    app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Rivals"></nav><div class="hudr"></div><p class="ribbon" aria-live="polite"></p></div><div class="pcolL"></div><div class="pcolR"></div><div class="edgetrk"></div><div class="corner"><div class="zoom"><button class="brass" data-a="zin" aria-label="Zoom in">+</button><button class="brass" data-a="zout" aria-label="Zoom out">-</button><button class="brass fit" data-a="fit">Fit</button></div><div class="acts"></div></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
   }
-  $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span>${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `<span class="st">Extra crew from round ${EXTRA_CREW_ROUND}</span>` : ''}<span class="clock" aria-label="Time left this turn" hidden></span><span class="sp"></span><button data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button><button data-a="rules">Rules</button>`; tick();
+  $('.bar').innerHTML = `<h1>Floodmark</h1><button class="brass gear" data-a="rules" aria-label="Rules" title="Rules">${GEAR}</button>`;
+  $('.hudr').innerHTML = `<span class="clock" aria-label="Time left this turn" hidden></span><button class="brass" data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button>`; tick();
+  $('.pcolL').innerHTML = pcol(G.me, true); const opp = oppShown(); $('.pcolR').innerHTML = opp === null ? '' : pcol(opp, false);
+  $('.acts').innerHTML = mainActs();
   $('.world').innerHTML = nodes(); $('.edgetrk').innerHTML = edgeTracks();
   $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt() + prankNote();
   $('.table').className = ['table', drawerOpen ? 'open' : '', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].filter(t => pranked(G.me, t))].join(' ');
   $('.tabs').innerHTML = [['mine', 'My house'], ['offers', 'On offer'], ['rivals', 'Players'], ['log', 'Chat']].map(([k, n]) => `<button role="tab" class="${k === 'log' ? 'narrow' : ''}" aria-selected="${tab === k}" data-a="tab" data-k="${k}">${n}</button>`).join('');
   $('.body').innerHTML = body(); $('.side').classList.toggle('chatting', tab === 'log'); document.title = `${myTurn() ? 'Your turn: ' : ''}${G.players[G.me].name}, Floodmark`;
-  $('.who').innerHTML = G.players.map((p, i) => { const on = actor(G) === i; return `<button class="${on ? 'on' : ''}" data-a="tab" data-k="rivals" ${on ? 'aria-current="true"' : ''}>${piece(i)}<span><b>${nm(i)}${i === G.me ? ' (you)' : ''}</b><small>${on ? 'Playing now' : room.seats[i].online ? 'Waiting' : 'Offline'}</small></span><span class="nums">${icon('renown', p.res.renown)}<small>${p.crew} crew</small></span></button>`; }).join('');
+  $('.who').innerHTML = G.players.map((p, i) => { if (i === G.me) return ''; const on = actor(G) === i; return `<button class="chip ${on ? 'on' : ''} ${oppShown() === i ? 'shown' : ''}" data-a="opp" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="Show ${esc(p.name)} in the right-hand column">${piece(i)}<span><b>${nm(i)}</b><small>${on ? 'Playing now' : room.seats[i].online ? 'Waiting' : 'Offline'}</small></span><span class="nums">${ticon('gem')}<b>${p.res.renown}</b><small>${p.crew} crew</small></span>${G.first === i ? `<span class="first" title="First player this round">1st</span>` : ''}</button>`; }).join('');
+  $('.ribbon').innerHTML = esc($('.now h2')?.textContent || '') + (G.first === G.me ? ' <span class="first" title="You are first player this round">1st</span>' : '');
   const who = $('.who'), lit = who.querySelector('.on'); if (lit) who.scrollLeft = lit.offsetLeft - who.offsetLeft - (who.clientWidth - lit.offsetWidth) / 2;
   $('.hand').classList.toggle('pick', ['play', 'discard'].includes(pend()?.type)); $('.hand').innerHTML = `<h3>${pend()?.type === 'play' ? 'Play one of these' : pend()?.type === 'discard' ? 'Discard one' : 'Your schemes'}</h3>${G.players[G.me].hand.map(id => schemeCard(id, `data-a="scheme" data-id="${id}"`)).join('') || '<p class="muted">None. The Bell Tower and the Back Stair let you draw one.</p>'}`;
   if (!opened) { opened = true; cam.fitted = true; } frameStage();
@@ -375,6 +400,7 @@ const actions = {
     if (play && matchMedia('(min-width:1101px) and (min-height:701px)').matches) { move({ card: d.id }); return; } // full text is already visible
     dlg.innerHTML = `<h2>${play ? 'Play this scheme?' : 'Your scheme'}</h2>${schemeCard(d.id)}<div class="row" style="margin-top:14px">${play ? `<button class="btn go" data-a="card" data-id="${d.id}">Play scheme</button>` : ''}<button class="btn" data-a="close">Close</button></div>${play ? '' : '<p class="muted" style="margin-top:10px">Send a crew to a Whisper Harbour berth to play a scheme.</p>'}`; dlg.showModal();
   },
+  opp: d => { oppView = +d.i; render(); },
   place: () => move({ spot: sel }), unsel: () => { sel = null; render(); }, skip: () => move({ skip: true }),
   site: d => { site = site === +d.i ? null : +d.i; render(); },
   plot: d => { if (pend()?.type !== 'build') { toast("Build here from the Surveyors' Office"); return; } if (site === null) { toast('Choose a site first'); return; } move({ index: site, plot: d.id }); },
