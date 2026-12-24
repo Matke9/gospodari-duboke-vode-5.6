@@ -30,6 +30,9 @@ const T2S = { orange: 'dockhand', black: 'smuggler', purple: 'navigator', white:
 const ticon = (name, o = {}) => { const k = T2S[name]; if (!k) return themeIcon(name, o); const l = esc(o.title || LABEL[k] || k); return `<svg class="ico ico-${name} ${o.cls || ''}" viewBox="0 0 20 20" role="img" aria-label="${l}"><title>${l}</title>${SHAPES[k]}</svg>`; };
 const vp = t => t.replace(/\{[^}]*\}|\b([Rr])enown\b/g, (m, r) => r ? (r === 'R' ? 'Victory points' : 'victory points') : m); // display name only; data keeps renown
 const rich = t => vp(esc(t)).replace(/\{(?:(\d+) )?(\w+)\}/g, (m, n, k) => SHAPES[k] ? icon(k, n) : m);
+// A patron's trades carry the same swatch and colour as the commission labels, so the resource to collect shows from the first turn.
+const TRADE_WORD = new RegExp(`\\bper (${Object.values(TRADES).join('|')})\\b`, 'g'), TRADE_KEY = Object.fromEntries(Object.entries(TRADES).map(([k, v]) => [v, k]));
+const patronText = pa => rich(describePatron(pa)).replace(TRADE_WORD, (m, w) => `per <span class="tr ${TRADE_KEY[w]}">${w}</span>`);
 const COLORS = ['#c8371b', '#1c66b8', '#2c7d3d', '#e8b11a', '#7c3a93', '#20292e', '#e0701a', '#d65a9a'];
 const PIECES = ['<circle cx="12" cy="12" r="10"/>', '<rect x="2.500" y="2.500" width="19" height="19"/>', '<path d="M12 1l11 21H1z"/>', '<path d="M12 1l11 11-11 11L1 12z"/>', '<path d="M7 2h10l6 10-6 10H7L1 12z"/>', '<path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7z"/>', '<path d="M12 1l3.200 7.300 7.800.8-5.900 5.300 1.700 7.800-6.800-4-6.800 4 1.700-7.800L1 9.100l7.800-.8z"/>', '<path d="M12 22C4 16 1 12 1 7.500 1 4 3.500 2 6.500 2 9 2 11 3.500 12 5.500 13 3.500 15 2 17.500 2 20.500 2 23 4 23 7.500 23 12 20 16 12 22z"/>'];
 // Pranks only change what is drawn, never what is legal.
@@ -43,7 +46,7 @@ const mark = (c, label, cls = '', shape = PIECES[c]) => `<svg class="pc ${cls}" 
 const piece = i => mark(room.seats[i].color, room.seats[i].name, ['spin', 'tiny'].filter(t => pranked(i, t)).join(' '), pranked(i, 'goose') ? GOOSE : undefined);
 
 // ---------- connection ----------
-let retry = 0, toastTimer, ends = null;
+let retry = 0, toastTimer, ends = null, leftCode = '';
 function tick() { // the server decides; this only shows it
   const e = $('.clock'); if (!e) return; e.hidden = ends === null; if (ends === null) return;
   const s = Math.max(0, Math.ceil((ends - Date.now()) / 1000)); e.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; e.classList.toggle('low', s <= 10);
@@ -74,7 +77,7 @@ const optRows = (o, dis) => { const x = !expansion(o); return Object.entries(MOD
 const readOpts = f => { const o = Object.fromEntries(['vaults', 'market', 'sixth', 'long', 'serious', 'pranks'].map(k => [k, f.elements[k].checked])); o.timer = +f.elements.timer.value; if (o.vaults && o.market) o.long = true; if (!expansion(o)) o.sixth = o.long = false; if (o.serious) o.pranks = false; return o; };
 const frame = html => { app.innerHTML = `<div class="door"><div class="cover">${coverArt()}<div><h1>Floodmark</h1><p>The city sinks a little every year. Your house intends to own what is left.</p></div></div><div class="desk">${html}</div></div>`; };
 function door() {
-  document.title = 'Floodmark'; const code = new URLSearchParams(location.search).get('room') || '', name = esc(store.get('name') || '');
+  document.title = 'Floodmark'; const code = new URLSearchParams(location.search).get('room') || leftCode, name = esc(store.get('name') || '');
   frame(`<form id="enter"><h2>Take a seat</h2><label class="f" style="margin:14px 0">Your name<input type="text" name="name" maxlength="18" required value="${name}" autocomplete="nickname"></label>
   <label class="f">Room code<input type="text" name="code" maxlength="4" value="${esc(code)}" autocapitalize="characters" autocomplete="off"></label>
   <div class="row" style="margin-top:12px"><button class="btn go" value="join">Join room</button></div>
@@ -84,7 +87,7 @@ const clockText = s => s < 60 ? `${s} seconds` : s % 60 ? `${Math.floor(s / 60)}
 function lobby() {
   document.title = 'Floodmark: room ' + room.code; const host = room.me === room.host, n = room.seats.length, max = room.opts.sixth ? 6 : 5, mine = room.seats[room.me].color;
   const act = document.activeElement, keep = act?.name && act.closest('#opts') ? `#opts [name=${act.name}]` : act?.dataset?.a === 'color' ? `[data-a=color][data-i="${act.dataset.i}"]` : null, y = $('.lobby')?.scrollTop || 0;
-  app.innerHTML = `<div class="lobby"><header class="lhead"><h1>Floodmark</h1><div><span>Room code</span><b class="code">${room.code}</b></div><button class="btn" data-a="invite">Copy invite link</button><button class="btn" data-a="rules">How to play</button></header>
+  app.innerHTML = `<div class="lobby"><header class="lhead"><h1>Floodmark</h1><div><span>Room code</span><b class="code">${room.code}</b></div><button class="btn" data-a="invite">Copy invite link</button><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="leave">Leave room</button></header>
   <div class="lgrid"><section><h2>Players <span class="muted">${n} of ${max}</span></h2>${room.seats.map((s, i) => `<div class="seat">${piece(i)}<b>${esc(s.name)}${i === room.me ? ' (you)' : ''}</b><span class="muted">House ${HOUSES[s.color]}${i === room.host ? ', host' : ''}${s.online ? '' : ', offline'}</span>${host && i !== room.me ? `<button class="btn" data-a="remove" data-i="${i}" aria-label="Remove ${esc(s.name)}">Remove</button>` : ''}</div>`).join('')}${n < max ? '<div class="seat muted">Waiting for more players</div>' : ''}
   <h2 style="margin-top:26px">Your piece</h2><div class="swatches">${HOUSES.map((h, c) => { const by = room.seats.findIndex(s => s.color === c); return `<button class="sw ${c === mine ? 'on' : ''}" data-a="color" data-i="${c}" aria-pressed="${c === mine}" ${by >= 0 && c !== mine ? 'disabled' : ''}>${mark(c, COLOR_NAMES[c])}<b>${h}</b><small>${c === mine ? 'Yours' : by >= 0 ? esc(room.seats[by].name) : COLOR_NAMES[c]}</small></button>`; }).join('')}</div></section>
   <section><form id="opts"><h2>Options</h2>${host ? '' : '<p class="muted">Only the host can change these.</p>'}${optRows(room.opts, !host)}${optRow('serious', 'Serious mode', 'Leaves out the four schemes that run on luck or chaos.', room.opts.serious, !host)}${optRow('pranks', 'Pranks', 'Adds ten schemes that mess with what rivals see, such as geese, fog and spinning pieces. Not with serious mode.', room.opts.pranks, !host || room.opts.serious)}
@@ -279,7 +282,7 @@ function prompt() {
     case 'com': return `<h2>Take a commission${q.left > 1 ? ` (${q.left} to take)` : ''}</h2>${G.comRow.map((id, i) => comCard(id, `data-a="index" data-i="${i}"`)).join('')}`;
     case 'play': return '<h2>Play a scheme</h2><p>Choose one from the bar at the bottom.</p>';
     case 'finish': return `<h2>Complete ${q.only ? 'it now' : 'a commission'}?</h2>${q.bonus ? `<p>Completing it now gains ${icon('renown', q.bonus)} more.</p>` : ''}${(q.only ? [q.only] : canComplete(G, G.me)).map(id => comCard(id, `data-a="card" data-id="${id}"`, true)).join('')}${skip}`;
-    case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off === 'free' ? 'Free of charge.' : `${q.off} gold off.`}</p>` : ''}${site === null ? '<p class="wide">Pick one from the sites on the left.</p>' : ''}<div class="narrow">${siteRow()}</div>${skip}`;
+    case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off === 'free' ? 'Free of charge.' : `${icon('gold', q.off)} off.`}</p>` : ''}${site === null ? '<p class="wide">Pick one from the sites on the left.</p>' : ''}<div class="narrow">${siteRow()}</div>${skip}`;
     case 'steal': case 'giveMark': case 'stealScheme': case 'summon': case 'prank': case 'duel': return `<h2>${{ summon: 'Who gets the summons?', prank: 'Choose your victim', duel: 'Choose an opponent' }[q.type] || 'Choose a rival'}</h2>${q.type === 'summon' ? comCard(q.card) : ''}<div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${nm(i)}</button>`).join('')}</div>`;
     case 'block': return '<h2>Close a location</h2><p>Pick an empty location on the map.</p>';
     case 'retrieve': return '<h2>Take back a crew</h2><p>Pick a location whose socket glows gold. You can place that crew again.</p>';
@@ -308,7 +311,7 @@ function body() {
   if (tab === 'mine') { const pa = PATRONS[me.patron], sc = scorePlayer(G, G.me), av = supplyLeft(G);
     return `${resRow(me)}<p class="muted">In the supply: ${GOODS.map(x => icon(x, av[x])).join(' ')}</p>${G.opts.market ? markNote() : ''}<p class="muted">${me.crew} crew left, ${me.hand.length} scheme${me.hand.length === 1 ? '' : 's'}${me.mate ? ', you have the First Mate' : ''}${G.pilot?.next === G.me ? ', you have engaged the Harbour Pilot' : ''}.</p>`
       + `<h3>Commissions in hand</h3>${ready(me.coms) || '<p class="muted">None. Visit the Commission Hall to take one.</p>'}`
-      + `<h3>Your patron (secret)</h3><div class="cd ksch patron"><b>${esc(pa.name)}</b> <span class="muted">${esc(pa.line)}</span><br>${rich(describePatron(pa))}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div>`
+      + `<h3>Your patron (secret)</h3><div class="cd ksch patron"><b>${esc(pa.name)}</b> <span class="muted">${esc(pa.line)}</span><br>${patronText(pa)}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div>`
       + `<h3>Completed</h3>${me.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
   if (/^p\d+$/.test(tab)) { const i = +tab.slice(1), p = G.players[i];
     return `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${nm(i)}</b><span class="muted">House ${HOUSES[room.seats[i].color]}${room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} scheme${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed${p.mate ? ', has the First Mate' : ''}${G.pilot?.next === i ? ', has engaged the Harbour Pilot' : ''}.</p></div>`
@@ -319,7 +322,7 @@ function body() {
 }
 function results() {
   const o = G.players.map((_, i) => i).sort((a, b) => G.results[b].total - G.results[a].total || G.players[b].res.gold - G.players[a].res.gold);
-  dlg.innerHTML = `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${nm(i)}</b><b>${r.total}</b></div><p>Victory points ${r.renown}, patron ${r.patron}, adventurers ${r.adventurers}, gold ${r.gold}${G.opts.market ? `, markers ${r.markers}` : ''}. ${G.players[i].res.gold} gold left.</p><p class="muted">Served ${esc(pa.name)}: ${rich(describePatron(pa))}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
+  dlg.innerHTML = `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${nm(i)}</b><b>${r.total}</b></div><p>Victory points ${r.renown}, patron ${r.patron}, adventurers ${r.adventurers}, gold ${r.gold}${G.opts.market ? `, markers ${r.markers}` : ''}. ${icon('gold', G.players[i].res.gold)} left.</p><p class="muted">Served ${esc(pa.name)}: ${patronText(pa)}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
   if (!dlg.open) dlg.showModal();
 }
 // In the rules, each word that has a symbol is followed by that symbol in brackets. Headings and names are left alone.
@@ -394,7 +397,7 @@ function render() {
     app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Players"></nav><div class="hudr"></div></div><aside class="left" aria-label="Sites and chat"><section class="lsites"></section>${feedBox()}</aside><div class="edgetrk"></div><div class="zoom"><button class="brass" data-a="zin" aria-label="Zoom in">+</button><button class="brass" data-a="zout" aria-label="Zoom out">-</button><button class="brass fit" data-a="fit">Fit</button></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
   }
   $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span>${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `<span class="st">Extra crew from round ${EXTRA_CREW_ROUND}</span>` : ''}`;
-  $('.hudr').innerHTML = `<span class="clock" aria-label="Time left this turn" hidden></span><button class="brass" data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button><button class="brass" data-a="rules">Rules</button>`; tick();
+  $('.hudr').innerHTML = `<span class="clock" aria-label="Time left this turn" hidden></span><button class="brass" data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button><button class="brass" data-a="rules">Rules</button><button class="brass" data-a="leave">Leave</button>`; tick();
   $('.world').innerHTML = nodes(); $('.edgetrk').innerHTML = edgeTracks();
   $('.lsites').innerHTML = `<h3>Sites to build</h3>${pend()?.type === 'build' && myTurn() ? `<p class="hint">${site === null ? 'Click a site, then an empty building space on the map.' : 'Now click an empty building space on the map.'}</p>` : ''}${siteRow()}`;
   $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt() + prankNote();
@@ -415,6 +418,9 @@ function render() {
 // ---------- input ----------
 const actions = {
   rules, results, close: () => dlg.close(), start: () => send({ t: 'start' }), cover: () => send({ t: 'cover' }), lobby: () => send({ t: 'lobby' }), color: d => send({ t: 'color', color: +d.i }), remove: d => send({ t: 'remove', seat: +d.i }),
+  // Leaving only disconnects this browser: the seat stays, shown offline, and the room code or the invite link takes you back to it.
+  leave: () => { dlg.innerHTML = `<h2>Leave room ${room.code}?</h2><p>Your seat is kept. To come back, enter the room code ${room.code} on the start screen or open the invite link.${G && G.step !== 'over' ? ' Until then you show as offline, and the host can play simple steps for you when it is your turn.' : ''}</p><div class="row" style="margin-top:16px"><button class="btn go" data-a="leaveok">Leave</button><button class="btn" data-a="close">Stay</button></div>`; if (!dlg.open) dlg.showModal(); },
+  leaveok: () => { leftCode = room.code; dlg.close(); room = G = null; ends = null; resultsShown = false; opened = false; askKey = ''; history.replaceState(null, '', '/'); ws.close(); door(); },
   invite: async () => { const u = location.origin + '/?room=' + room.code; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { toast(u); } },
   zin: () => centre(ZOOM.step), zout: () => centre(1 / ZOOM.step), fit: () => fit(true), drawer: () => { drawerOpen = !drawerOpen; store.set('drawer', drawerOpen); cam.fitted = true; render(); }, tab: d => { tab = d.k; if (!drawerOpen) { drawerOpen = true; store.set('drawer', true); cam.fitted = true; } render(); $('.body').scrollTop = 0; if (tab === 'log') { const f = $('.side .feedlist'); f.scrollTop = f.scrollHeight; } },
   spot: d => { const q = pend(); if (q) { if (targetable(d.id)) move(q.type === 'seed' ? { spot: d.id, good: seedGood } : { spot: d.id }); else if (q.type === 'seed' && !seedGood) toast('Choose an adventurer first'); return; } sel = sel === d.id ? null : d.id; render(); },

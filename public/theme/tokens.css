@@ -37,6 +37,15 @@
   --res-gem:#B5124F;     --res-gem-light:#E2578A;   --res-gem-dark:#7A0A34;
   --res-marker:#2F6FD0;  --res-marker-light:#6C9DE6; --res-marker-dark:#1D4A91;
 
+  /* commission trades take the colour of the resource their commissions cost most:
+     works dockhand, salvage smuggler, trade gold, lore navigator (scholar ties it but goes to shadow, whose top two are taken), shadow scholar.
+     swatch = the resource itself, text = a shade of it dark enough to read on parchment */
+  --trade-works:var(--res-orange);   --trade-works-text:var(--res-orange-right);
+  --trade-salvage:var(--res-black);  --trade-salvage-text:var(--res-black);
+  --trade-trade:var(--res-coin);     --trade-trade-text:#7A5E10;
+  --trade-lore:var(--res-purple);    --trade-lore-text:var(--res-purple);
+  --trade-shadow:var(--res-white);   --trade-shadow-text:#5E5A50;
+
   /* fonts */
   --font-display:"Alegreya SC",Georgia,serif; /* bold: location, region, plaque titles, HUD names */
   --font-text:"Alegreya Sans","Trebuchet MS",sans-serif; /* medium and bold: effects, counts, buttons, log */
