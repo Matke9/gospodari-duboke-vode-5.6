@@ -23,8 +23,9 @@ purge(); setInterval(purge, 36e5).unref();
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
 const server = http.createServer(async (req, res) => {
   try {
-    const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+    let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/health') { res.end('ok'); return; }
+    if (path === '/style-preview') path = '/style-preview.html'; // temporary page for the board restyle
     const base = path.startsWith('/shared/') ? ROOT : join(ROOT, 'public'), file = normalize(join(base, path === '/' ? 'index.html' : path));
     const allowed = path.startsWith('/shared/') ? join(ROOT, 'shared') + sep : base + sep;
     if (!file.startsWith(allowed) || !TYPES[extname(file)]) throw 0;

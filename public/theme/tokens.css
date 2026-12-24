@@ -1,0 +1,71 @@
+/* Board restyle: shared design tokens. Starting values; adjust by eye once the map is in place.
+   Rule 9 of "Board restyle" in CLAUDE.md: colours, fonts and sizes live here, not inline in components. */
+@font-face{font-family:"Alegreya SC";src:url(/fonts/alegreya-sc-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-latin-500-normal.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Alegreya Sans";src:url(/fonts/alegreya-sans-latin-700-normal.woff2) format("woff2");font-weight:700;font-display:swap}
+
+:root{
+  /* colours */
+  --c-ink:#1E1710;           /* outlines and text on parchment */
+  --c-parchment:#F3EAD0;     /* plaque face */
+  --c-parchment-dim:#D9CBA3; /* plaque shading, lower edge */
+  --c-slate:#35322D;         /* crew socket background, dark plates */
+  --c-slate-light:#5B564D;   /* bevel highlight on slate */
+  --c-gold:#C9A227;          /* rims, active trim */
+  --c-gold-light:#F0D778;    /* rim highlight */
+  --c-stone:#A9A69E;         /* track tiles */
+  --c-stone-dark:#6F6C66;    /* engraved numerals, tile edges */
+  --c-hud-black:#14110E;     /* HUD bars */
+  --c-crimson:#A3121F;       /* score gem, penalty accents */
+  --c-map-tan:#D8B47C;       /* land */
+  --c-map-sea:#8FAAA6;       /* water */
+  --c-vault-teal:#3F5F66;    /* Drowned Vaults tint */
+  --c-market-ash:#6B6862;    /* Brackwater Market tint */
+
+  /* resource colours, kept from the current game. Each cube has three faces: top (lit), left, right (shade). */
+  --res-orange:#E0701A;  --res-orange-top:#F39A4E;  --res-orange-right:#A84F0E;
+  --res-black:#2B2F33;   --res-black-top:#555B61;   --res-black-right:#121417;
+  --res-purple:#7C3A93;  --res-purple-top:#A666BC;  --res-purple-right:#552567;
+  --res-white:#E9E6DD;   --res-white-top:#FFFFFF;   --res-white-right:#BDB8AA;
+  --res-coin:#F1C84B;    --res-coin-light:#FBE597;  --res-coin-dark:#B98E1E;
+  --res-gem:#B5124F;     --res-gem-light:#E2578A;   --res-gem-dark:#7A0A34;
+  --res-marker:#2F6FD0;  --res-marker-light:#6C9DE6; --res-marker-dark:#1D4A91;
+
+  /* fonts */
+  --font-display:"Alegreya SC",Georgia,serif; /* bold: location, region, plaque titles, HUD names */
+  --font-text:"Alegreya Sans","Trebuchet MS",sans-serif; /* medium and bold: effects, counts, buttons, log */
+  --fw-display:700; --fw-text:500; --fw-text-bold:700;
+
+  /* sizes */
+  --fs-hud:16px; --fs-text:18px; --fs-small:14px; --fs-plaque-title:24px; --fs-region:34px;
+  --icon-s:20px; --icon-m:28px; --icon-l:48px;
+
+  /* depth: every raised object uses the same three layers. Light source is top left. */
+  --depth-outline:2px;                                /* 1: ink outline */
+  --depth-bevel:1px;                                  /* 2: light bevel on top and left edges */
+  --depth-bevel-on-light:rgba(255,255,255,.75);
+  --depth-bevel-on-dark:var(--c-slate-light);
+  --depth-bevel-on-gold:var(--c-gold-light);
+  --depth-shadow:drop-shadow(3px 4px 3px rgba(20,17,14,.45)); /* 3: soft drop shadow, down and right */
+
+  /* corners: chamfered or notched SVG paths only, never border-radius on the board */
+  --corner-cut:10px;       /* chamfer length on plaques */
+  --corner-cut-small:5px;  /* chamfer on small tiles and buttons */
+}
+
+/* Icons: one shared SVG set (public/theme/icons.js). The ink outline uses the token, faces use the resource tokens. */
+.ico{width:var(--icon-s);height:var(--icon-s);flex:none;vertical-align:-4px;overflow:visible;filter:drop-shadow(0 0 1px var(--ico-halo,transparent))}
+/* On slate, HUD black and other dark surfaces, a faint parchment halo keeps dark icons readable. */
+.on-dark{--ico-halo:rgba(243,234,208,.8)}
+.ico .ink{stroke:var(--c-ink);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.ico .ink-fine{stroke:var(--c-ink);stroke-width:1;fill:none;stroke-linecap:round}
+
+/* Raised plate built by plate() in public/theme/icons.js */
+.plate{position:absolute;inset:0;width:100%;height:100%;overflow:visible;filter:var(--depth-shadow);pointer-events:none}
+.plate .face{stroke:none}
+.plate .edge{fill:none;stroke:var(--c-ink);stroke-width:var(--depth-outline);stroke-linejoin:miter}
+.plate .bevel{fill:none;stroke-width:var(--depth-bevel);stroke-linecap:square}
+.plate.parchment .face{fill:var(--c-parchment)}.plate.parchment .bevel{stroke:var(--depth-bevel-on-light)}.plate.parchment .lower{fill:var(--c-parchment-dim)}
+.plate.slate .face{fill:var(--c-slate)}.plate.slate .bevel{stroke:var(--depth-bevel-on-dark)}.plate.slate .lower{fill:#26231F}
+.plate.gold .face{fill:var(--c-gold)}.plate.gold .bevel{stroke:var(--depth-bevel-on-gold)}.plate.gold .lower{fill:#9C7C17}
+.plate.stone .face{fill:var(--c-stone)}.plate.stone .bevel{stroke:rgba(255,255,255,.55)}.plate.stone .lower{fill:var(--c-stone-dark)}

@@ -1,0 +1,64 @@
+# Restyle audit: game screen before the board restyle
+
+Baseline for rule 4 of "Board restyle" in `CLAUDE.md`: nothing listed here may disappear. Use it after each restyle prompt to check that every element and action still exists.
+
+The client is plain JavaScript with HTML template strings, no framework. Every component is a function in `public/app.js`; line numbers below refer to the file at commit `4f114d4`. State is the global `G` (game, from the server), `room` (seats, options) and local UI variables `tab`, `sel`, `site`, `mix`, `give`, `seedGood`, `cam`.
+
+Actions are dispatched from `data-a` attributes through the `actions` table (`public/app.js:286`). `move(m)` sends `{ t: 'move', move: m }`; `send(o)` sends another message type.
+
+## Screen frame
+
+`render()` (`public/app.js:265`) builds the table once (`:269`) as a CSS grid with areas `bar`, `who`, `left`, `map`, `side`, `hand` (`public/style.css`, `.table`). At 1100px wide or less, or 480px high or less, the left column is hidden and its content moves into the side panel (`.narrow` / `.wide` classes).
+
+## Components
+
+| # | Component | Where | State read | Actions triggered |
+|---|-----------|-------|------------|-------------------|
+| 1 | Top bar | `render()` `public/app.js:271`, `.bar` | `G.round`, `G.rounds`, `G.step`, `EXTRA_CREW_ROUND`; turn clock from `ends` via `tick()` `:41` (`.clock`, turns crimson under 10 s) | `rules` (opens the rules dialog) |
+| 2 | Player chips | `render()` `:277`, `.who` | `G.players[i].res.renown`, `G.players[i].crew`, `actor(G)`, `G.me`, `room.seats[i].online`, `room.seats[i].color`; pranks `name`, `spin`, `tiny`, `goose` via `nm()`/`piece()` | `tab` with `k=rivals` (opens the Players tab); active chip scrolled into view |
+| 3 | Sites to build | `.lsites` `:279`; `siteRow()` `:216`; `siteCard()` `:172` | `G.siteRow`, `pend()?.type === 'build'`, `site`, `siteRenown(G, id)`, `SITES` | `site` with `i` (select or deselect a site while building). Narrow layout: also in the On offer tab (`:223`) and in the build prompt (`:197`) |
+| 4 | Log and chat | `feedBox()` `:217`, `feed()` `:218`; two copies: left column, and side panel when `tab === 'log'` at narrow sizes | `G.log` (chat lines, round headers with `p === null`, actions); pranked names | Submit `.chat` form: `send({ t: 'chat', text })` (`:306`). New chat while no feed is visible raises a toast (`:58`) |
+| 5 | Board (map) | `.map` / `.world` `:269`; `chart()` `:121`; `nodes()` `:154`; camera `applyCam()` `:94`, `zoomAt()` `:99`, `fit()` `:100`, `bindMap()` `:106` | `BOARDS`, `G.opts.market`, `G.opts.vaults`, `G.plots`, `cam`; pranks `fog`, `flip`, `wobble`, `grey`, `scrawl` as classes on `.table` (`:274`) | Drag to pan, two-finger pinch, wheel zoom; click after a drag is suppressed (`:117`). World is 2000 x `worldH()` units |
+| 6 | Each location | `nodes()` `:162`, `button.node` | `SPOTS[id]` via `spotInfo(G, id)` (name, `ops`, `group`, `module`, `owner`, `toll`); `G.occ[id]` (pieces), `G.blocked` (closed), `G.stash`, `G.heap`, `G.pile` via `stashTag()` `:138`; `targetable(id)` `:137` (uses `pend()`, `whyNot()`, `seedGood`); `sel`; prank `eels` via `spotName()` | `spot` with `id`: during a pending choice sends `move({ spot })` or `move({ spot, good })`; otherwise toggles `sel`. When selected and legal, the floating `Send crew` / `Send the pilot` button (`:165`, `.sendit`) sends `place` = `move({ spot: sel })` |
+| 6a | Location detail | `spotDetail()` `:212`, in the side panel prompt when `sel` is set | `spotInfo`, `whyNot`, `G.stash[sel]`, `inHarbour(s)`, `G.pilotDue`, owner and toll | `place` (Send crew / Send the pilot, disabled with reason), `unsel` (Back / Close) |
+| 7 | Commission Hall | SVG frame and label in `chart()` `:132`-`:133`; locations `purse`, `stair`, `notice` (`shared/data.js:22`-`:24`); commission offer row `offerRow()` `:140` with `comCard()` `:171` | `G.comRow`, `pend()?.type === 'com'`, `COMMISSIONS` | Offer cards become buttons `index` with `i` -> `move({ index })` while choosing a commission. Locations as row 6 |
+| 8 | Brackwater Market | `chart()` `side('market')` `:126`; locations `lender`, `crates`, `quay` (`shared/data.js:38`-`:40`); only when `G.opts.market` | `G.opts.market`, `BOARDS.market`, `MODULES.market.name` | Locations as row 6 |
+| 9 | Drowned Vaults | `chart()` `side('vaults')` `:126`; locations `bellDive`, `wreck`, `salvors` (`shared/data.js:35`-`:37`); only when `G.opts.vaults` | `G.opts.vaults`, `BOARDS.vaults`, `MODULES.vaults.name` | Locations as row 6 |
+| 10 | Whisper Harbour | Label in `chart()` `:133`; locations `q1`, `q2`, `q3` (North, Middle, South Berth, `shared/data.js:32`-`:34`) | As row 6, plus `harbour: true` | Locations as row 6 |
+| 11 | Building spaces | `nodes()` `:159`-`:160`, `button.node.plot`; `shownPlots()` `:92`, `worldH()` `:93` | `PLOTS` (12 board spaces `t1`-`t4`, `w1`, `w2`, `e1`, `e2`, `s1`-`s4`, plus 24 overflow spaces `o1`-`o24` "Beyond the walls", shown one at a time once the board is full), `G.plots`, `pend()`, `site`, `buildCost()`, player gold | `plot` with `id` -> `move({ index: site, plot })`; toasts "Build here from the Surveyors' Office" and "Choose a site first". A built space renders as a location (row 6) with owner piece |
+| 12 | Round track | `roundTrack()` `:142` | `G.round`, `G.rounds`, `EXTRA_CREW_ROUND`, `piece(G.me)`; tooltip text on the track | None. Past, current and future rounds styled; ruby on future rounds; "+1 crew" under the extra-crew round |
+| 13 | Marker track | `penaltyTrack()` `:148`; only when `G.opts.market` | `markTotal(G)`, `markRate()`, `TRACK` (25), `EMPTY_TRACK` (10); label "Markers left/25"; tooltip | None. Nine spaces (-1 to -9 renown) with 1 + 8 x 3 marker icons, taken ones faded; current rate highlighted; final "-10 each, at once, when empty" space |
+| 14 | Right panel | `.side` `:269`: prompt `.now` (`prompt()` `:180`, `spotDetail()` `:212`, `prankNote()` `:261`), tabs `.tabs` `:275`, tab body `.body` `body()` `:220` | `actor(G)`, `G.pending` (`pend()`), `G.pilotDue`, `G.recalling`, `G.winners`, `room.host`, `room.seats[a].online`, `mix`, `give`, `site`, `seedGood`, `supplyLeft()`, `canComplete()`; `.now.me` style on your turn | See below |
+| 15 | Zoom buttons | `.zoom` `:269` | `cam` | `zin` (x1.35), `zout` (/1.35), `fit` |
+| 16 | Schemes row | `.hand` `:280`, `schemeCard()` `:173` | `G.players[G.me].hand`, `pend()?.type` in `play` / `discard` (`.hand.pick` highlight and heading) | `scheme` with `id`: discard -> `move({ card })`; play on wide screens -> `move({ card })`; otherwise opens a dialog with `card` (Play scheme) and `close` |
+
+### Right panel, prompt actions (`prompt()`)
+
+1. Game over: heading with winners; `results` (See the scores); host only: `start` (Play again), `lobby` (Back to lobby).
+2. Another player's turn: "Name is ..." from `WAIT`; offline notice; host only: `cover` (Play one step for them) -> `send({ t: 'cover' })`.
+3. Your turn, no choice pending: Place a crew / Reassign a crew / Place the Harbour Pilot text, or `spotDetail()`.
+4. Pending choices: `any` and `payAny` (stepper `mix` +/-, `ok`); `swap` (Give and Receive steppers, `ok`); `com` (commission cards, `index`); `play` and `discard` (point to the schemes row); `finish` (cards, `card`, optional `skip`); `build` (site list in narrow layout, `site`, `skip`); `steal`, `giveMark`, `stealScheme`, `summon`, `prank`, `duel` (player buttons, `target`); `block`, `retrieve`, `reassign`, `copy`, `plant`, `stash`, `claim` (pick a location on the map, optional `skip`); `choose` (`option`); `dropCom` (`card`); `seed` (good buttons `seed`, then a location).
+5. `prankNote()`: "Pranked by ..." line explaining any visual prank on you.
+
+### Right panel, tabs (`:275`)
+
+The panel has three tabs at full width, and a fourth at narrow sizes:
+
+1. `mine` "My house": resources row, supply left, marker note (market only), commissions in hand (completable ones highlighted), secret patron with current score, completed commissions.
+2. `offers` "On offer": commissions on offer; at narrow sizes also sites to build.
+3. `rivals` "Players": per player piece, name, house, online state, resources, crew left, scheme count, completed count, First Mate, Harbour Pilot, commissions in progress and completed.
+4. `log` "Chat": only at 1100px wide or less (`.narrow`); shows the log and chat feed in the side panel.
+
+All tabs trigger `tab` with `k`.
+
+## Other elements on the game screen
+
+1. Toast `#toast` (`toast()` `:46`): errors, reconnect notices, chat when the feed is hidden, build hints, invite link.
+2. Dialog `#dlg`: results (`results()` `:227`, `close`), rules (`rules()` `:240`, includes the icon legend), scheme detail (`:295`).
+3. Document title: "Your turn: " prefix (`:276`).
+4. Prank classes on `.table` and on pieces (`spin`, `tiny`, `goose`, `grey`, `flip`, `fog`, `eels`, `wobble`, `scrawl`, `name`). Pranks only change what is drawn.
+5. Commission cards and sites rendered in the tab body and the board inherit `.cd` only (rule 7).
+
+## Out of scope of the restyle
+
+Entry screen (`door()` `:70`) and lobby (`lobby()` `:78`) are not part of the game screen.
