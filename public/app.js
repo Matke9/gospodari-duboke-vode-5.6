@@ -1,14 +1,12 @@
 import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
-import { WORLD, ART, INSET_ART, BOX, LOC, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, VIEW_TAB, COM_GAP, ZOOM } from '/theme/layout.js';
-import { plate, hexTile, icon as ticon } from '/theme/icons.js';
+import { WORLD, ART, INSET_ART, BOX, LOC, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, SEND_GAP, COM_GAP, ZOOM } from '/theme/layout.js';
+import { plate, hexTile, icon as themeIcon } from '/theme/icons.js';
 import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT, supplyLeft, supplyCap } from '/shared/engine.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('floodmark.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('floodmark.' + k, JSON.stringify(v)); } catch { /* storage may be blocked */ } } };
-let unread = 0, seenLog = 0, flashT = {}; // log lines since the log drawer was last open; timer for the line shown under the ribbon
-let oppView = null; // which rival the right-hand column shows; null: the rival playing now, else the next one
-let ws, room = null, G = null, tab = 'coms', sel = null, mix = {}, give = {}, site = null, seedGood = null, askKey = '', opened = false, resultsShown = false, drawerOpen = false && true;
+let ws, room = null, G = null, tab = 'mine', sel = null, mix = {}, give = {}, site = null, seedGood = null, askKey = '', opened = false, resultsShown = false, drawerOpen = store.get('drawer') ?? true;
 
 // ---------- icons: adventurers are cubes drawn as a hexagon with three edges meeting in the middle ----------
 const cube = (fill, edge) => `<path d="M10 1.500l7.400 4.250v8.500L10 18.500l-7.400-4.250v-8.500z" fill="${fill}" stroke="#14262e" stroke-linejoin="round"/><path d="M10 10L2.600 5.750M10 10l7.400-4.250M10 10v8.500" stroke="${edge}" stroke-linecap="round"/>`;
@@ -24,10 +22,14 @@ const SHAPES = {
   any: '<rect x="3" y="3" width="14" height="14" fill="#fff" stroke="#14262e" stroke-dasharray="3 2"/><path d="M10 6v8M6 10h8" stroke="#14262e"/>',
   marker: '<path d="M5.500 16.500C2.500 14.500 1.500 11 2.500 7.500 3.500 3.500 7 1.500 10.500 1.500 14.500 1.500 17 4.500 17 8l1.500 3-1.500.500v1.500l-1 .500V16h-4.500l-.500-1.500-1 .500-.500 1.500z" fill="#2f6fd0" stroke="#14262e" stroke-linejoin="round"/><circle cx="12.800" cy="8" r="1.900" fill="#14262e"/><path d="M15.700 10.200l.900 1.100h-1.300z" fill="#14262e"/><path d="M11.500 14v2M13.500 14v2M11 14h5" stroke="#14262e" stroke-width=".8"/>',
 };
-const LABEL = { any: 'adventurers of your choice', dockhand: 'dockhands', smuggler: 'smugglers', navigator: 'navigators', scholar: 'scholars', gold: 'gold', renown: 'renown', marker: 'markers', com: 'commissions', scheme: 'schemes' };
+const LABEL = { any: 'adventurers of your choice', dockhand: 'dockhands', smuggler: 'smugglers', navigator: 'navigators', scholar: 'scholars', gold: 'gold', renown: 'victory points', marker: 'markers', com: 'commissions', scheme: 'schemes' };
 const NAME = k => k[0].toUpperCase() + k.slice(1) + 's';
 const icon = (k, n = '') => `<span class="i">${n}<svg viewBox="0 0 20 20" role="img" aria-label="${LABEL[k] || k}"><title>${LABEL[k] || k}</title>${SHAPES[k]}</svg></span>`;
-const rich = t => esc(t).replace(/\{(?:(\d+) )?(\w+)\}/g, (m, n, k) => SHAPES[k] ? icon(k, n) : m);
+// Board and HUD icons use the same symbols as the text: theme names map onto SHAPES. Only "refresh" has no SHAPES counterpart.
+const T2S = { orange: 'dockhand', black: 'smuggler', purple: 'navigator', white: 'scholar', coin: 'gold', gem: 'renown', marker: 'marker', commission: 'com', scheme: 'scheme', any: 'any' };
+const ticon = (name, o = {}) => { const k = T2S[name]; if (!k) return themeIcon(name, o); const l = esc(o.title || LABEL[k] || k); return `<svg class="ico ico-${name} ${o.cls || ''}" viewBox="0 0 20 20" role="img" aria-label="${l}"><title>${l}</title>${SHAPES[k]}</svg>`; };
+const vp = t => t.replace(/\{[^}]*\}|\b([Rr])enown\b/g, (m, r) => r ? (r === 'R' ? 'Victory points' : 'victory points') : m); // display name only; data keeps renown
+const rich = t => vp(esc(t)).replace(/\{(?:(\d+) )?(\w+)\}/g, (m, n, k) => SHAPES[k] ? icon(k, n) : m);
 const COLORS = ['#c8371b', '#1c66b8', '#2c7d3d', '#e8b11a', '#7c3a93', '#20292e', '#e0701a', '#d65a9a'];
 const PIECES = ['<circle cx="12" cy="12" r="10"/>', '<rect x="2.500" y="2.500" width="19" height="19"/>', '<path d="M12 1l11 21H1z"/>', '<path d="M12 1l11 11-11 11L1 12z"/>', '<path d="M7 2h10l6 10-6 10H7L1 12z"/>', '<path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7z"/>', '<path d="M12 1l3.200 7.300 7.800.8-5.900 5.300 1.700 7.800-6.800-4-6.800 4 1.700-7.800L1 9.100l7.800-.8z"/>', '<path d="M12 22C4 16 1 12 1 7.500 1 4 3.500 2 6.500 2 9 2 11 3.500 12 5.500 13 3.500 15 2 17.500 2 20.500 2 23 4 23 7.500 23 12 20 16 12 22z"/>'];
 // Pranks only change what is drawn, never what is legal.
@@ -96,12 +98,11 @@ const cam = { x: 0, y: 0, k: 1, fitted: true };
 const shownPlots = () => { const free = Object.keys(PLOTS).filter(i => !G.plots[i]), full = !free.some(i => !PLOTS[i].extra); return Object.keys(PLOTS).filter(i => !PLOTS[i].extra || G.plots[i] || (full && i === free[0])); };
 const worldH = () => Math.max(WORLD.h, ...shownPlots().map(i => LOC[i][1] + LOC[i][3] + 20));
 const at = ([x, y, w, h]) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
-// The part of the window the board may use: below the top HUD, above the schemes row, beside or above an open drawer.
-// Drawers slide over the board and do not resize it; the player columns and a prompt card that asks something do.
+// The part of the window the board may use: between the left column and the open panel, below the top bar, above the schemes row.
 function area() {
-  const m = $('.map'), pad = 8, top = $('.hudtop').getBoundingClientRect().bottom; let r = m.clientWidth, b = Math.min(m.clientHeight, $('.hand').getBoundingClientRect().top);
-  let l = pad; const L = $('.pcolL .pcol'), Rc = $('.table.reserve') ? $('.promptcard') : $('.pcolR .pcol') && $('.pcolR'); if (L) l = L.getBoundingClientRect().right + pad; if (Rc) { const cs = getComputedStyle($('.table')), w = Rc.matches('.promptcard') ? Rc.offsetWidth : parseFloat(cs.getPropertyValue('--pcol-w')); r = Math.min(r, m.clientWidth - w - parseFloat(cs.getPropertyValue('--hud-gap'))); } // the rival column keeps its room even while a location's details cover it
-  return { l, t: top + pad, w: Math.max(50, r - l - pad), h: Math.max(50, b - top - 2 * pad) };
+  const m = $('.map'), pad = 8, top = $('.hudtop').getBoundingClientRect().bottom, L = $('.left'), R = $('.table.open .side');
+  const l = L && L.offsetParent ? L.getBoundingClientRect().right + pad : pad, r = R ? R.getBoundingClientRect().left - pad : m.clientWidth - pad, b = Math.min(m.clientHeight, $('.hand').getBoundingClientRect().top);
+  return { l, t: top + pad, w: Math.max(50, r - l), h: Math.max(50, b - top - 2 * pad) };
 }
 const fitK = (A = area()) => Math.min(A.w / WORLD.w, A.h / worldH());
 // Zoom never goes below the fitted view, and the board never leaves its area: centred while it is smaller, edge to edge once larger.
@@ -170,9 +171,9 @@ function roundTrack() {
   for (let r = 1; r <= G.rounds; r++) {
     const cls = r < G.round ? 'past' : r === G.round ? 'cur' : '', me = G.me ?? 0;
     t += `<span class="rd ${cls}" aria-label="Round ${r}${r < G.round ? ', played' : r === G.round ? ', now' : ''}">${plate(w, h, { kind: 'stone', cut: [7, 3, 9, 4], lower: .2 })}<b>${r}</b>${r > G.round ? ticon('gem') : ''}${r === G.round ? '<span class="rmark" aria-hidden="true"></span>' : ''}`
-      + `${r === EXTRA_CREW_ROUND ? `<span class="plus" title="One more crew from round ${r}">+1 ${ticon('pawn', { title: 'crew', color: COLORS[room.seats[me]?.color ?? 0] })}</span>` : ''}</span>`;
+      + `${r === EXTRA_CREW_ROUND ? `<span class="plus" title="One more crew from round ${r}">+1 ${piece(me)}</span>` : ''}</span>`;
   }
-  return `<div class="trk rounds" style="${at(BOX.roundTrack)};--gap:${ROUND_TRACK.gap}px" title="A ruby: each site on offer gains 1 renown when that round starts"><span class="lbl">Rounds</span>${t}</div>`;
+  return `<div class="trk rounds" style="${at(BOX.roundTrack)};--gap:${ROUND_TRACK.gap}px" title="A ruby: each site on offer gains 1 victory point when that round starts"><span class="lbl">Rounds</span>${t}</div>`;
 }
 // Marker track (Brackwater Market): hex tiles -1 to -10; each holds its markers (1 on the first, then 3 each, none on the last),
 // an empty recess where one was taken. The current cost glows red; emptied tiles turn pale.
@@ -183,10 +184,10 @@ function penaltyTrack() {
   MARKER_TILES.forEach(([x, y, w, hh], i) => {
     const sp = i + 1, n = sp === 1 ? 1 : sp === 10 ? 0 : 3, val = sp === 10 ? EMPTY_TRACK : sp; let sk = '', left = 0;
     for (let k = 0; k < n; k++) { const gone = j++ < t; if (!gone) left++; sk += gone ? '<span class="rec" title="Taken"></span>' : ticon('marker'); }
-    const tip = sp === 10 ? `-${EMPTY_TRACK} renown for each marker held, at once, when the track is empty` : `-${sp} renown for each marker held at the end, once this space is emptied (${left} of ${n} left)`;
+    const tip = sp === 10 ? `-${EMPTY_TRACK} victory points for each marker held, at once, when the track is empty` : `-${sp} victory points for each marker held at the end, once this space is emptied (${left} of ${n} left)`;
     h += `<span class="hex ${cur(sp) ? 'cur' : ''} ${n && !left ? 'pale' : ''}" style="${at([x - bx, y - by, w, hh])}" title="${tip}">${hexTile(w, hh)}<b>-${val}${ticon('gem', { title: 'renown' })}</b>${n ? `<span class="sk n${n}">${sk}</span>` : ''}</span>`;
   });
-  return `<div class="trk pen" style="${at(BOX.markerTrack)}" title="Each marker held at the end costs the renown of the farthest emptied space">${h}<span class="cnt" style="height:${MARKER_TRACK.label}px" title="Markers left on the track">${TRACK - Math.min(t, TRACK)}/${TRACK}</span></div>`;
+  return `<div class="trk pen" style="${at(BOX.markerTrack)}" title="Each marker held at the end costs the victory points of the farthest emptied space">${h}<span class="cnt" style="height:${MARKER_TRACK.label}px" title="Markers left on the track">${TRACK - Math.min(t, TRACK)}/${TRACK}</span></div>`;
 }
 // Compact copies at the window edge, shown while a track is out of view.
 function edgeTracks() {
@@ -222,7 +223,6 @@ const LOC_SOCKET = .74, LOC_TITLE = .52, LOC_TITLE_BARE = .36; // bare: a space 
 function locPlaque(id, s, box, st) {
   const [, , w, hh] = box, sw = st.berth ? w : Math.round(hh * LOC_SOCKET), th = Math.round(hh * (st.bare ? LOC_TITLE_BARE : LOC_TITLE)), rx = sw - 8, name = spotName(id, s), full = describe(s.ops);
   const who = st.occ.map(i => G.players[i].name), seat = st.occ.length ? room.seats[st.occ[0]] : null;
-  const pawn = ticon('pawn', { title: seat ? seat.name : 'Empty', color: seat ? COLORS[seat.color] : null, cls: seat ? 'pawn' : 'pawn empty' });
   const label = `${name.replace(/&#\d+;/g, "'")}. ${st.shut ? 'Closed this round. ' : ''}${plain(full)}${who.length ? ` Occupied by ${who.join(' and ')}.` : ''}${s.owner !== undefined ? ` Owner: ${G.players[s.owner].name}.` : ''}`;
   const num = st.berth ? `<span class="num">${['I', 'II', 'III'][+id.slice(1) - 1]}</span>` : '';
   const site = s.owner !== undefined, kind = site ? 'stone' : 'parchment', oseat = site ? room.seats[s.owner] : null;
@@ -230,7 +230,7 @@ function locPlaque(id, s, box, st) {
   return `<button class="node loc ${site ? 'site' : ''} ${st.bare ? 'bare' : ''} ${st.berth ? 'berth' : ''} ${st.small} ${s.module ? 'mod' : ''} ${st.shut ? 'shut' : ''} ${st.can ? 'can' : st.no ? 'no' : ''} ${st.sel ? 'sel' : ''} ${st.occ.length ? 'full' : ''}" style="${at(box)};--sw:${sw}px;--th:${th}px;--rx:${rx}px" data-a="spot" data-id="${id}" aria-label="${esc(label)}">`
     + (st.berth ? '' : `<span class="ttlbar">${bars[0]}<span class="n">${name}</span></span>`
     + `<span class="strip">${bars[1]}<span class="rws">${st.shut ? '<span class="rw"><span class="rt">Closed this round</span></span>' : rewardStrip(s.ops)}</span></span>`)
-    + `<span class="sock">${plate(sw, hh, { kind: 'gold', cut: 8 })}${plate(sw - 12, hh - 12, { kind: 'slate', cut: 5 })}${pawn}${seat ? `<span class="shape">${piece(st.occ[0])}</span>` : ''}${st.occ.slice(1).map(i => `<span class="more">${piece(i)}</span>`).join('')}${num}</span>`
+    + `<span class="sock">${plate(sw, hh, { kind: 'gold', cut: 8 })}${plate(sw - 12, hh - 12, { kind: 'slate', cut: 5 })}${seat ? `<span class="pawn">${piece(st.occ[0])}</span>` : themeIcon('pawn', { title: 'Empty', cls: 'pawn empty' })}${st.occ.slice(1).map(i => `<span class="more">${piece(i)}</span>`).join('')}${num}</span>`
     + (site ? `<span class="ownstrip" style="--oc:${COLORS[oseat.color]}" title="Owner: ${esc(G.players[s.owner].name)}">${piece(s.owner)}</span>` : '')
     + `<span class="tags">${stashTag(id)}</span>`
     + `<span class="tip" role="tooltip"><b>${name}</b> ${rich(full)}</span></button>`;
@@ -248,15 +248,15 @@ function nodes() {
   }
   h = offerRow() + plaques() + h + roundTrack() + penaltyTrack();
   $('.world').style.width = WORLD.w + 'px'; $('.world').style.height = worldH() + 'px';
-  if (LOC.survey) { const [x, y, w, hh] = LOC.survey; h += `<button class="viewtab" style="${at([x + w - VIEW_TAB.w - VIEW_TAB.inset, y + hh - 2, VIEW_TAB.w, VIEW_TAB.h])}" data-a="dr" data-k="sites" title="Look at the sites on offer">View sites</button>`; } // looking never places a crew
+  if (sel && placing() && !whyNot(G, G.me, sel) && LOC[sel]) { const [x, y, , hh] = LOC[sel]; h += `<button class="btn go sendit" style="left:${x}px;top:${y + hh + SEND_GAP}px" data-a="place">${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`; } // as before the restyle: the send button sits under the chosen location
   return h;
 }
 
 // ---------- cards ----------
-const comCard = (id, attr = '', can = false) => { const c = COMMISSIONS[id], el = attr ? 'button' : 'div'; return `<${el} class="cd ${can ? 'can' : ''}" ${attr}><span class="h"><b>${esc(c.name)}</b>${icon('renown', c.renown)}</span><span class="tr ${c.trade || 'due'}">${c.summons ? 'Summons, complete this first' : TRADES[c.trade]}</span> <span>${rich(list(c.cost))}</span>${c.reward.length || c.perk ? `<br><small>${rich(describe(c.reward) + describePerk(c.perk))}</small>` : ''}</${el}>`; };
-const siteCard = (id, attr = '', on = false) => { const s = SITES[id], el = attr ? 'button' : 'div', r = siteRenown(G, id); return `<${el} class="cd ${on ? 'can' : ''}" ${attr}><span class="h"><b>${esc(s.name)}</b>${icon('gold', s.cost)}</span><span>${rich(describe(s.ops))}${s.pile ? ` Piles up ${rich(list(s.pile))} when built and every round.` : ''}</span><br><small>Owner's share when a rival visits: ${rich(describeToll(s.toll))}. ${r ? `Builder gains ${icon('renown', r)}.` : 'Gains 1 renown at the start of each round it stays unbuilt.'}</small></${el}>`; };
+const comCard = (id, attr = '', can = false) => { const c = COMMISSIONS[id], el = attr ? 'button' : 'div'; return `<${el} class="cd kcom ${can ? 'can' : ''}" ${attr}><span class="h"><b>${esc(c.name)}</b>${icon('renown', c.renown)}</span><span class="tr ${c.trade || 'due'}">${c.summons ? 'Summons, complete this first' : TRADES[c.trade]}</span> <span>${rich(list(c.cost))}</span>${c.reward.length || c.perk ? `<br><small>${rich(describe(c.reward) + describePerk(c.perk))}</small>` : ''}</${el}>`; };
+const siteCard = (id, attr = '', on = false) => { const s = SITES[id], el = attr ? 'button' : 'div', r = siteRenown(G, id); return `<${el} class="cd ksite ${on ? 'can' : ''}" ${attr}><span class="h"><b>${esc(s.name)}</b>${icon('gold', s.cost)}</span><span>${rich(describe(s.ops))}${s.pile ? ` Piles up ${rich(list(s.pile))} when built and every round.` : ''}</span><br><small>Owner's share when a rival visits: ${rich(describeToll(s.toll))}. ${r ? `Builder gains ${icon('renown', r)}.` : 'Gains 1 victory point at the start of each round it stays unbuilt.'}</small></${el}>`; };
 const schemeCard = (id, attr = '') => { const s = SCHEMES[id], el = attr ? 'button' : 'div'; return `<${el} class="cd" ${attr}><b>${esc(s.name)}</b><br><span>${rich(describe(s.ops))}</span></${el}>`; };
-const resRow = p => `<div class="res">${[...GOODS, 'gold', 'renown'].map(k => icon(k, p.res[k])).join('')}${G.opts.market ? icon('marker', p.markers) : ''}</div>`;
+const resRow = (p, i = G.players.indexOf(p)) => `<div class="res" data-p="${i}">${[...GOODS, 'gold', 'renown'].map(k => `<span data-k="${k}">${icon(k, `<b>${p.res[k]}</b>`)}</span>`).join('')}${G.opts.market ? `<span data-k="markers">${icon('marker', `<b>${p.markers}</b>`)}</span>` : ''}</div>`;
 const stepper = (kind, o, max, left, only = GOODS) => only.map(k => `<div class="step"><span>${icon(k)} ${NAME(k)}</span><button class="btn" data-a="mix" data-k="${k}" data-w="${kind}" data-d="-1" aria-label="Fewer ${LABEL[k]}" ${o[k] ? '' : 'disabled'}>-</button><output>${o[k] || 0}</output><button class="btn" data-a="mix" data-k="${k}" data-w="${kind}" data-d="1" aria-label="More ${LABEL[k]}" ${left > 0 && (o[k] || 0) < (max?.[k] ?? 99) ? '' : 'disabled'}>+</button></div>`).join('');
 const total = o => Object.values(o).reduce((a, b) => a + b, 0);
 const WAIT = { any: 'choosing adventurers', payAny: 'choosing adventurers to pay', com: 'choosing a commission', play: 'choosing a scheme', build: 'choosing a site', steal: 'choosing a rival', giveMark: 'choosing a rival', stealScheme: 'choosing a rival', summon: 'choosing who to summon', prank: 'planning something', duel: 'choosing an opponent', retrieve: 'taking back a crew', reassign: 'calling back crews', plant: 'leaving a marker', choose: 'choosing', discard: 'discarding schemes', dropCom: 'discarding a commission', seed: 'placing adventurers', block: 'choosing a location', copy: 'choosing a location', stash: 'choosing where to leave something', claim: 'choosing what to take', finish: 'reviewing commissions', swap: 'swapping adventurers' };
@@ -279,7 +279,7 @@ function prompt() {
     case 'com': return `<h2>Take a commission${q.left > 1 ? ` (${q.left} to take)` : ''}</h2>${G.comRow.map((id, i) => comCard(id, `data-a="index" data-i="${i}"`)).join('')}`;
     case 'play': return '<h2>Play a scheme</h2><p>Choose one from the bar at the bottom.</p>';
     case 'finish': return `<h2>Complete ${q.only ? 'it now' : 'a commission'}?</h2>${q.bonus ? `<p>Completing it now gains ${icon('renown', q.bonus)} more.</p>` : ''}${(q.only ? [q.only] : canComplete(G, G.me)).map(id => comCard(id, `data-a="card" data-id="${id}"`, true)).join('')}${skip}`;
-    case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off === 'free' ? 'Free of charge.' : `${q.off} gold off.`}</p>` : ''}<div class="row"><button class="btn ${site === null ? 'go' : ''}" data-a="dr" data-k="sites">${site === null ? 'Show the sites' : 'Change site'}</button></div>${skip}`;
+    case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off === 'free' ? 'Free of charge.' : `${q.off} gold off.`}</p>` : ''}${site === null ? '<p class="wide">Pick one from the sites on the left.</p>' : ''}<div class="narrow">${siteRow()}</div>${skip}`;
     case 'steal': case 'giveMark': case 'stealScheme': case 'summon': case 'prank': case 'duel': return `<h2>${{ summon: 'Who gets the summons?', prank: 'Choose your victim', duel: 'Choose an opponent' }[q.type] || 'Choose a rival'}</h2>${q.type === 'summon' ? comCard(q.card) : ''}<div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${nm(i)}</button>`).join('')}</div>`;
     case 'block': return '<h2>Close a location</h2><p>Pick an empty location on the map.</p>';
     case 'retrieve': return '<h2>Take back a crew</h2><p>Pick a location whose socket glows gold. You can place that crew again.</p>';
@@ -304,42 +304,47 @@ const feed = () => G.log.map(l => l.chat ? `<p class="say"><b>${nm(l.p)}:</b> ${
 const markNote = () => { const t = markTotal(G), left = trackLeft(G); return `<p class="muted">Markers off the track: ${t} of ${TRACK}. Each one held costs ${icon('renown', markRate(t) || 1)} at the end${t ? '' : ' (the first)'}, rising by 1 for every 3 more, up to 9. ${left ? `${left} left on the track.` : `The track is empty: every marker you should take costs ${icon('renown', EMPTY_TRACK)} at once.`}</p>`; };
 function body() {
   const me = G.players[G.me];
-  if (tab === 'coms') { const pa = PATRONS[me.patron], sc = scorePlayer(G, G.me), ok = canComplete(G, G.me);
-    return `<h3>Your patron (secret)</h3><div class="cd"><b>${esc(pa.name)}</b> <span class="muted">${esc(pa.line)}</span><br>${rich(describePatron(pa))}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div>`
-      + `<h3>Commissions in hand</h3>${me.coms.map(id => `<div class="cdwrap ${ok.includes(id) ? 'ready' : ''}">${ok.includes(id) ? '<span class="badge" title="You can complete this now">Ready</span>' : ''}${comCard(id, '', ok.includes(id))}</div>`).join('') || '<p class="muted">None. Visit the Commission Hall to take one.</p>'}`
+  const ready = ids => { const ok = canComplete(G, G.me); return ids.map(id => `<div class="cdwrap ${ok.includes(id) ? 'ready' : ''}">${ok.includes(id) ? '<span class="badge" title="You can complete this now">Ready</span>' : ''}${comCard(id, '', ok.includes(id))}</div>`).join(''); };
+  if (tab === 'mine') { const pa = PATRONS[me.patron], sc = scorePlayer(G, G.me), av = supplyLeft(G);
+    return `${resRow(me)}<p class="muted">In the supply: ${GOODS.map(x => icon(x, av[x])).join(' ')}</p>${G.opts.market ? markNote() : ''}<p class="muted">${me.crew} crew left, ${me.hand.length} scheme${me.hand.length === 1 ? '' : 's'}${me.mate ? ', you have the First Mate' : ''}${G.pilot?.next === G.me ? ', you have engaged the Harbour Pilot' : ''}.</p>`
+      + `<h3>Commissions in hand</h3>${ready(me.coms) || '<p class="muted">None. Visit the Commission Hall to take one.</p>'}`
+      + `<h3>Your patron (secret)</h3><div class="cd ksch patron"><b>${esc(pa.name)}</b> <span class="muted">${esc(pa.line)}</span><br>${rich(describePatron(pa))}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div>`
       + `<h3>Completed</h3>${me.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
-  if (tab === 'sites') return `${pend()?.type === 'build' ? '<p>Click a site, then an empty building space on the map.</p>' : '<p class="muted">Looking only: build from the Surveyors\' Office.</p>'}${siteRow()}`;
-  if (tab === 'offers') { const av = supplyLeft(G); return `<h3>Supply</h3><p>${GOODS.map(x => icon(x, av[x])).join(' ')}</p>${G.opts.market ? markNote() : ''}<h3>Players</h3>${G.players.map((p, i) => `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${nm(i)}</b><span class="muted">House ${HOUSES[room.seats[i].color]}${room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} scheme${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed${p.mate ? ', has the First Mate' : ''}${G.pilot?.next === i ? ', has engaged the Harbour Pilot' : ''}</p>${p.coms.length ? `<small>Working on: ${p.coms.map(id => esc(COMMISSIONS[id].name)).join(', ')}</small>` : ''}${p.done.length ? `<br><small>Completed: ${p.done.map(id => `<span class="tr ${COMMISSIONS[id].trade}">${esc(COMMISSIONS[id].name)}</span>`).join(' ')}</small>` : ''}</div>`).join('')}<h3>Commissions on offer</h3>${G.comRow.map(id => comCard(id)).join('')}`; }
+  if (/^p\d+$/.test(tab)) { const i = +tab.slice(1), p = G.players[i];
+    return `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${nm(i)}</b><span class="muted">House ${HOUSES[room.seats[i].color]}${room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} scheme${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed${p.mate ? ', has the First Mate' : ''}${G.pilot?.next === i ? ', has engaged the Harbour Pilot' : ''}.</p></div>`
+      + `<h3>Commissions in hand</h3>${p.coms.map(id => comCard(id)).join('') || '<p class="muted">None.</p>'}<h3>Completed</h3>${p.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
+  if (tab === 'offers') return `<h3>Commissions on offer</h3>${G.comRow.map(id => comCard(id)).join('')}`;
+  if (tab === 'sites') return `<h3>Sites to build</h3>${siteRow()}`;
   return '';
 }
 function results() {
   const o = G.players.map((_, i) => i).sort((a, b) => G.results[b].total - G.results[a].total || G.players[b].res.gold - G.players[a].res.gold);
-  dlg.innerHTML = `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${nm(i)}</b><b>${r.total}</b></div><p>Renown ${r.renown}, patron ${r.patron}, adventurers ${r.adventurers}, gold ${r.gold}${G.opts.market ? `, markers ${r.markers}` : ''}. ${G.players[i].res.gold} gold left.</p><p class="muted">Served ${esc(pa.name)}: ${rich(describePatron(pa))}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
+  dlg.innerHTML = `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${nm(i)}</b><b>${r.total}</b></div><p>Victory points ${r.renown}, patron ${r.patron}, adventurers ${r.adventurers}, gold ${r.gold}${G.opts.market ? `, markers ${r.markers}` : ''}. ${G.players[i].res.gold} gold left.</p><p class="muted">Served ${esc(pa.name)}: ${rich(describePatron(pa))}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
   if (!dlg.open) dlg.showModal();
 }
 // In the rules, each word that has a symbol is followed by that symbol in brackets. Headings and names are left alone.
-const WORD = /\b(adventurers? of your choice|dockhands?|smugglers?|navigators?|scholars?|gold|renown|markers?|commissions?(?! Hall)|schemes?)\b/gi;
-const wordKey = w => { w = w.toLowerCase(); return w.includes('choice') ? 'any' : w.startsWith('commission') ? 'com' : w.replace(/s$/, ''); };
+const WORD = /\b(adventurers? of your choice|dockhands?|smugglers?|navigators?|scholars?|gold|victory points?|markers?|commissions?(?! Hall)|schemes?)\b/gi;
+const wordKey = w => { w = w.toLowerCase(); return w.includes('choice') ? 'any' : w.startsWith('commission') ? 'com' : w.startsWith('victory') ? 'renown' : w.replace(/s$/, ''); };
 function tagWords(root) {
   const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => n.parentElement.closest('h2, h3, .i, .row') ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT }), found = [];
   while (walk.nextNode()) found.push(walk.currentNode);
   for (const n of found) { const h = esc(n.data).replace(WORD, w => `${w} <span style="white-space:nowrap">(${icon(wordKey(w))})</span>`); if (h === esc(n.data)) continue; const t = document.createElement('template'); t.innerHTML = h; n.replaceWith(t.content); }
 }
 function rules() {
-  dlg.innerHTML = `<h2>How to play</h2><p>Score the most renown over eight rounds.</p>
+  dlg.innerHTML = `<h2>How to play</h2><p>Score the most victory points over eight rounds.</p>
   <h3>Your turn</h3><p>Send one crew to an empty location and take what it offers. Every location holds one crew, whatever the player count. You may then complete one commission by paying its cost. Play passes round the table until every crew is placed.</p>
   <h3>Crews</h3><p>With 2, 3, 4, 5 or 6 players each house has ${[2, 3, 4, 5, 6].map(n => CREW[n]).join(', ')} crews. Everyone gets one more from round ${EXTRA_CREW_ROUND}. The long game (expansion) gives one more for the whole game below six players; six players always have two. If none of your crews has a legal location, you pass and may place later if one opens; once nobody can place, the remaining crews sit the round out.</p>
   <h3>Adventurers and gold</h3><p>The basic locations give 2 dockhands, 2 smugglers, 1 navigator, 1 scholar or 4 gold. Adventurers of your choice come mostly from sites and schemes.</p>
   <h3>Commission Hall</h3><p>${ROWS.com} commissions are on offer. The hall has three locations: take one and gain ${icon('gold', 2)}; take one and draw a scheme; or replace all ${ROWS.com} on offer first and then take one.</p>
-  <h3>Building</h3><p>The Surveyors' Office lets you buy one of the ${ROWS.site} sites on offer and put it on an empty building space around the edge of the city. Each site on offer gains ${icon('renown', 1)} at the start of every round it stays unbuilt; whoever builds it takes that renown. It starts with the first round. Six sites pile up goods or renown when built and at the start of every round; their visitor takes the whole pile. You gain the owner's share whenever a rival uses your site. Nobody may own more than ${MAX_SITES} sites. Once the twelve building spaces are full, new sites go beyond the walls, below the city.</p>
+  <h3>Building</h3><p>The Surveyors' Office lets you buy one of the ${ROWS.site} sites on offer and put it on an empty building space around the edge of the city. Each site on offer gains ${icon('renown', 1)} at the start of every round it stays unbuilt; whoever builds it takes those victory points. It starts with the first round. Six sites pile up goods or victory points when built and at the start of every round; their visitor takes the whole pile. You gain the owner's share whenever a rival uses your site. Nobody may own more than ${MAX_SITES} sites. Once the twelve building spaces are full, new sites go beyond the walls, below the city.</p>
   <h3>Harbour Pilot and First Mate</h3><p>The Pilotage Office, a site, engages the Harbour Pilot. Next round its holder places the pilot before anyone else and takes what that location offers; then the round starts as usual. Sent to a harbour berth, it plays a scheme but is not reassigned. Engaging the pilot while it is out calls it off its location; while it waits for next round, nobody else can engage it. The commission "Promote the Bosun" gives the First Mate: one more crew, at once and for the rest of the game.</p>
   <h3>Schemes and the harbour</h3><p>Schemes are secret cards. The Bell Tower makes you first player and draws one. The three harbour berths each play one, without drawing. They fill in order: North, then Middle, then South. Once every crew is placed, harbour crews are reassigned in the order they arrived; the harbour is closed then. Every scheme changes the game. A summons is a commission a rival forces on you, which you must complete before any other.</p>
   <h3>Patron</h3><p>Your secret patron pays ${icon('renown', PATRON_PER_COM)} for each commission of two trades, or one patron pays ${icon('renown', PATRON_PER_SITE)} for each site you own. ${MODULES.market.name} adds six patrons who reward dealings with markers and the market; ${MODULES.vaults.name} adds three who reward its commissions, its sites, and what you leave on locations.</p>
-  <h3>Supply</h3><p>There are ${supplyCap({ opts: {} })} adventurers of each kind, ${supplyCap({ opts: { market: true } })} when a module is in play. Those held by players, left on locations or piled on sites are not in the supply. When a kind runs out, nobody gains any more of it until some come back. Gold and renown never run out.</p>
-  <h3>Final scoring</h3><p>Renown, plus your patron, plus 1 for every adventurer and 1 for every 2 gold left over. Ties go to whoever has the most gold.</p>
+  <h3>Supply</h3><p>There are ${supplyCap({ opts: {} })} adventurers of each kind, ${supplyCap({ opts: { market: true } })} when a module is in play. Those held by players, left on locations or piled on sites are not in the supply. When a kind runs out, nobody gains any more of it until some come back. Gold and victory points never run out.</p>
+  <h3>Final scoring</h3><p>Victory points, plus your patron, plus 1 for every adventurer and 1 for every 2 gold left over. Ties go to whoever has the most gold.</p>
   <h3>${MODULES.vaults.name}</h3><p>A separate board with three locations: take a commission and play a scheme; take 1 adventurer of your choice or a dockhand and a smuggler; draw 2 schemes. Its sites and cards put adventurers or gold on a location, occupied or not; the next crew sent there takes it first. Its commissions are larger.</p>
   <h3>Both modules</h3><p>Playing with both always uses the long game, and ${BOTH_OUT.schemes} base schemes, ${BOTH_OUT.coms} base commissions and ${BOTH_OUT.sites} base sites are left out at random.</p>
-  <h3>${MODULES.market.name}</h3><p>A separate board of rich deals that hand you markers. The track holds ${TRACK}. At the end each marker you hold costs the renown shown by the track: 1 while up to 3 are off it, 2 with 4 to 6, 3 with 7 to 9, and so on up to 9. Markers held, sent out of the game and waiting on a Tally House all count. Returning a marker to the track lowers the cost for everyone; sending one out of the game does not. When the track is empty, each marker you should take costs ${icon('renown', EMPTY_TRACK)} at once instead. A Tally House gains a marker from the track when built and at the start of each round; its visitor takes them all and, for each, may call one of their crews placed this round back to their pool.</p>
+  <h3>${MODULES.market.name}</h3><p>A separate board of rich deals that hand you markers. The track holds ${TRACK}. At the end each marker you hold costs the victory points shown by the track: 1 while up to 3 are off it, 2 with 4 to 6, 3 with 7 to 9, and so on up to 9. Markers held, sent out of the game and waiting on a Tally House all count. Returning a marker to the track lowers the cost for everyone; sending one out of the game does not. When the track is empty, each marker you should take costs ${icon('renown', EMPTY_TRACK)} at once instead. A Tally House gains a marker from the track when built and at the start of each round; its visitor takes them all and, for each, may call one of their crews placed this round back to their pool.</p>
   <h3>Room options</h3><p>Serious mode leaves out the schemes that run on luck or chaos. Pranks add schemes that change how the game looks to a rival, never the rules. With a turn timer, a turn that runs out is finished automatically with simple legal choices.</p>
   <h3>Icons</h3><p class="row">${Object.keys(SHAPES).map(k => `<span>${icon(k)} ${LABEL[k] || k}</span>`).join('')}</p><div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
   tagWords(dlg);
@@ -349,27 +354,6 @@ function rules() {
 function prankNote() { // always say why the screen looks wrong
   const mine = (G.pranks || []).filter(x => x.on === G.me); if (!mine.length || G.step === 'over') return '';
   return `<p class="prank">${mine.map(x => `Pranked by ${nm(x.by)}: ${{ spin: 'your pieces spin', goose: 'your pieces are geese', tiny: 'your pieces are tiny', name: `you are now ${nm(G.me)}`, grey: 'you see no colour', flip: 'locations are upside down', eels: 'every location is eels', fog: 'there is fog on your map', wobble: 'your map will not hold still', scrawl: 'everything is badly handwritten' }[x.type]}${x.left ? ` (${x.left} turn${x.left > 1 ? 's' : ''} left)` : ''}`).join('<br>')}</p>`;
-}
-const DRAWERS = { coms: 'Commissions and patron', sites: 'Sites to build', offers: 'Supply, players and offers', log: 'Log and chat' };
-// ---------- HUD frame: a column for your house on the left, one for a rival on the right ----------
-const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8z" fill="currentColor" stroke="#1E1710" stroke-width="1.1"/><circle cx="12" cy="12" r="3.6" fill="#2a241c" stroke="#1E1710"/></svg>';
-const oppShown = () => { const n = G.players.length; if (n < 2) return null; if (oppView !== null && oppView !== G.me && oppView < n) return oppView; const a = actor(G); return a !== null && a !== G.me ? a : (G.me + 1) % n; };
-const RES_COL = [['gold', 'coin'], ['scholar', 'white'], ['dockhand', 'orange'], ['smuggler', 'black'], ['navigator', 'purple']];
-function pcol(i, mine) {
-  const p = G.players[i], seat = room.seats[i], on = actor(G) === i, hand = mine ? p.hand.length : p.handCount;
-  const res = [...RES_COL.map(([k, ic]) => [LABEL[k], ticon(ic), p.res[k], k]), ...(G.opts.market ? [['markers', ticon('marker'), p.markers, 'markers']] : [])];
-  return `<section class="pcol ${mine ? 'mine' : 'opp'} ${on ? 'on' : ''}" aria-label="${mine ? 'Your house' : `${esc(p.name)}, public information`}" style="--hc:${COLORS[seat.color]}" data-p="${i}">`
-    + `<span class="portrait" title="House ${HOUSES[seat.color]}">${piece(i)}</span>`
-    + `<span class="nameplate"><b>${nm(i)}</b><small ${mine ? `title="${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `Extra crew from round ${EXTRA_CREW_ROUND}` : ''}"` : ''}>${mine ? `Round ${G.round}/${G.rounds}` : on ? 'Playing now' : seat.online ? 'Waiting' : 'Offline'}</small></span>`
-    + `<span class="score" title="Renown" data-k="renown"><b>${p.res.renown}</b></span>`
-    + `<span class="banner">${res.map(([l, ic, n, k]) => `<span title="${l}" data-k="${k}">${ic}<b>${n}</b></span>`).join('')}</span>`
-    + `<${mine ? 'button data-a="dr" data-k="coms" aria-label="Commissions and patron"' : 'span'} class="stacks"><span class="stk" title="Commissions in hand">${ticon('commission')}<b>${p.coms.length}</b>${mine && canComplete(G, G.me).length ? '<i class="rdy" title="One can be completed now">!</i>' : ''}</span><span class="stk" title="Schemes in hand">${ticon('scheme')}<b>${hand}</b></span><span class="stk done" title="Commissions completed">${ticon('commission')}<b>${p.done.length}</b></span></${mine ? 'button' : 'span'}>`
-    + `<span class="medal" title="Crew left this round">${ticon('pawn', { title: 'crew', color: COLORS[seat.color] })}<b>${p.crew}</b></span></section>`;
-}
-// Main action in the bottom-right corner: green when it can be used; the red cancel button only where "Back" exists.
-function mainActs() {
-  const ok = !!(sel && placing() && !whyNot(G, G.me, sel)), back = !!sel && !!spotInfo(G, sel);
-  return `${back ? '<button class="act cancel" data-a="unsel">Back</button>' : ''}<button class="act main ${ok ? 'ready' : ''}" data-a="place" ${ok ? '' : 'disabled'}>${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`;
 }
 // ---------- motion: shows what changed after the state has already changed; never waits, never blocks a click ----------
 let before = null;
@@ -393,43 +377,34 @@ function motion() {
   const was = before; before = now; if (!was || was.me !== now.me || calm()) return;
   let from = null;
   for (const [id, n] of Object.entries(now.occ)) if (n > (was.occ[id] || 0)) { const loc = $(`.loc[data-id="${id}"]`); loc?.querySelector('.pawn')?.classList.add('drop'); from = loc || from; }
-  for (const col of document.querySelectorAll('.pcol[data-p]')) {
+  for (const col of document.querySelectorAll('[data-p]')) {
     const i = +col.dataset.p, a = was.res[i], b = now.res[i]; if (!a || !b) continue;
     for (const cell of col.querySelectorAll('[data-k]')) {
       const k = cell.dataset.k; if (!(b[k] > a[k])) continue; countUp(cell.querySelector('b'), a[k], b[k]); cell.classList.add('gain');
       const src = k === 'markers' ? document.querySelectorAll('.trk.pen .hex')[tileOf(was.taken + 1)] : from;
-      fly(src, cell, cell.querySelector('.ico') || $('.ico-gem'));
+      if (cell.offsetParent) fly(src, cell, cell.querySelector('svg'));
     }
   }
   if (now.round === was.round + 1) { const m = $('.rd.cur .rmark'), tile = m?.closest('.rd'), prev = tile?.previousElementSibling; if (prev) m.animate([{ transform: `translateX(${prev.offsetLeft - tile.offsetLeft}px)` }, { transform: 'none' }], { duration: ms('--t-slide'), easing: 'cubic-bezier(.3,0,.2,1)' }); }
 }
 function render() {
   if (!G) { lobby(); return; }
-  const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; seedGood = null; if (G.pending?.type === 'build' && myTurn()) { drawerOpen = true; tab = 'sites'; } } // choosing a site opens the sites drawer
+  const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; seedGood = null; if (G.pending && myTurn() && !drawerOpen) { drawerOpen = true; store.set('drawer', true); } } // a new choice for you opens the panel that asks it
   if (!$('.table')) {
-    app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Rivals"></nav><div class="hudr"></div><p class="ribbon" aria-live="polite"></p><p class="flash" aria-hidden="true"></p></div><div class="pcolL"></div><div class="pcolR"></div><div class="edgetrk"></div><div class="corner"><div class="zoom"><button class="brass" data-a="zin" aria-label="Zoom in">+</button><button class="brass" data-a="zout" aria-label="Zoom out">-</button><button class="brass fit" data-a="fit">Fit</button></div><div class="acts"></div></div><aside class="side" id="panel" aria-label="Drawer"><div class="dhead"><h2></h2><button class="dclose" data-a="dclose" aria-label="Close drawer">×</button></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><section class="promptcard" aria-live="polite"><div class="now"></div></section><button class="logbtn brass" data-a="dr" data-k="log" aria-label="Log and chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="#F3EAD0" stroke="#1E1710" stroke-width="1.4"/><path d="M8 8h8M8 11.5h8M8 15h5" stroke="#1E1710" stroke-width="1.4"/></svg><span class="badge" hidden></span></button><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
+    app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Players"></nav><div class="hudr"></div></div><aside class="left" aria-label="Sites and chat"><section class="lsites"></section>${feedBox()}</aside><div class="edgetrk"></div><div class="zoom"><button class="brass" data-a="zin" aria-label="Zoom in">+</button><button class="brass" data-a="zout" aria-label="Zoom out">-</button><button class="brass fit" data-a="fit">Fit</button></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
   }
-  $('.bar').innerHTML = `<h1>Floodmark</h1><button class="brass gear" data-a="rules" aria-label="Rules" title="Rules">${GEAR}</button>`;
-  $('.hudr').innerHTML = `<span class="clock" aria-label="Time left this turn" hidden></span><button class="brass" data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button>`; tick();
-  $('.pcolL').innerHTML = pcol(G.me, true); const opp = oppShown(); $('.pcolR').innerHTML = opp === null ? '' : pcol(opp, false);
-  $('.acts').innerHTML = mainActs();
+  $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span>${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `<span class="st">Extra crew from round ${EXTRA_CREW_ROUND}</span>` : ''}`;
+  $('.hudr').innerHTML = `<span class="clock" aria-label="Time left this turn" hidden></span><button class="brass" data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button><button class="brass" data-a="rules">Rules</button>`; tick();
   $('.world').innerHTML = nodes(); $('.edgetrk').innerHTML = edgeTracks();
+  $('.lsites').innerHTML = `<h3>Sites to build</h3>${pend()?.type === 'build' && myTurn() ? `<p class="hint">${site === null ? 'Click a site, then an empty building space on the map.' : 'Now click an empty building space on the map.'}</p>` : ''}${siteRow()}`;
   $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt() + prankNote();
-  // The prompt card takes the right-hand column while it asks something (buttons, cards, a location's details); otherwise the ribbon says it.
-  const asks = !!$('.now button, .now .cd, .now .stp') || !!sel || !!$('.now .prank');
-  $('.table').className = ['table', drawerOpen ? 'open' : '', asks ? 'prompting' : '', asks && !(sel && !pend()) ? 'reserve' : '', // a location's details float over the board; a choice to make takes room from it
-    ['play', 'discard'].includes(pend()?.type) ? 'handup' : '', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].filter(t => pranked(G.me, t))].join(' ');
-  if (!DRAWERS[tab]) tab = 'coms';
-  $('.dhead h2').textContent = DRAWERS[tab];
-  $('.tabs').innerHTML = Object.entries(DRAWERS).map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" data-a="tab" data-k="${k}">${n}</button>`).join('');
+  $('.table').className = ['table', drawerOpen ? 'open' : '', ['play', 'discard'].includes(pend()?.type) ? 'handup' : '', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].filter(t => pranked(G.me, t))].join(' ');
+  // Right panel tabs: your house, one per other player, the offer, and at narrow sizes the sites and the chat from the left column.
+  const tabs = [['mine', 'My house'], ...G.players.map((p, i) => i === G.me ? null : ['p' + i, `${piece(i)} ${nm(i)}`]).filter(Boolean), ['offers', 'On offer'], ['sites', 'Sites', 'narrow'], ['log', 'Chat', 'narrow']];
+  if (!tabs.some(([k]) => k === tab)) tab = 'mine';
+  $('.tabs').innerHTML = tabs.map(([k, n, c]) => `<button role="tab" class="${c || ''}" aria-selected="${tab === k}" data-a="tab" data-k="${k}">${n}</button>`).join('');
   $('.body').innerHTML = body(); $('.side').classList.toggle('chatting', tab === 'log'); document.title = `${myTurn() ? 'Your turn: ' : ''}${G.players[G.me].name}, Floodmark`;
-  $('.who').innerHTML = G.players.map((p, i) => { if (i === G.me) return ''; const on = actor(G) === i; return `<button class="chip ${on ? 'on' : ''} ${oppShown() === i ? 'shown' : ''}" data-a="opp" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="Show ${esc(p.name)} in the right-hand column">${piece(i)}<span><b>${nm(i)}</b><small>${on ? 'Playing now' : room.seats[i].online ? 'Waiting' : 'Offline'}</small></span><span class="nums">${ticon('gem')}<b>${p.res.renown}</b><small>${p.crew} crew</small></span>${G.first === i ? `<span class="first" title="First player this round">1st</span>` : ''}</button>`; }).join('');
-  const h2 = $('.now h2')?.textContent || '', line = asks ? '' : [...$('.now').querySelectorAll('p')].map(e => e.textContent).join(' ');
-  $('.ribbon').innerHTML = `<b>${esc(h2)}</b>${G.first === G.me ? ' <span class="first" title="You are first player this round">1st</span>' : ''}${line ? `<small>${esc(line)}</small>` : ''}`;
-  // Log: unread count on the left-edge button; each new line shows briefly under the ribbon.
-  const lines = G.log.length; if (drawerOpen && tab === 'log') seenLog = lines; else if (lines < seenLog) seenLog = lines; unread = lines - seenLog;
-  const bd = $('.logbtn .badge'); bd.hidden = !unread; bd.textContent = unread > 99 ? '99+' : unread;
-  if (lines && lines !== flashT.n) { const fresh = flashT.n !== undefined, fl = $('.flash'); clearTimeout(flashT.t); flashT = { n: lines }; if (fresh) { const l = G.log.at(-1); fl.innerHTML = l.chat ? `<b>${nm(l.p)}:</b> ${esc(l.chat)}` : l.p === null ? rich(l.text) : `<b>${nm(l.p)}</b> ${rich(l.text)}`; fl.classList.add('on'); flashT.t = setTimeout(() => fl.classList.remove('on'), 4500); } }
+  $('.who').innerHTML = G.players.map((p, i) => { const on = actor(G) === i; return `<button class="chip ${on ? 'on' : ''}" data-a="tab" data-k="${i === G.me ? 'mine' : 'p' + i}" data-p="${i}" ${on ? 'aria-current="true"' : ''}>${piece(i)}<span><b>${nm(i)}${i === G.me ? ' (you)' : ''}</b><small>${on ? 'Playing now' : room.seats[i].online ? 'Waiting' : 'Offline'}</small></span><span class="nums" title="Victory points"><span data-k="renown">${ticon('gem')}<b>${p.res.renown}</b></span><small>${p.crew} crew</small></span>${G.first === i ? `<span class="first" title="First player this round">1st</span>` : ''}</button>`; }).join('');
   const who = $('.who'), lit = who.querySelector('.on'); if (lit) who.scrollLeft = lit.offsetLeft - who.offsetLeft - (who.clientWidth - lit.offsetWidth) / 2;
   $('.hand').classList.toggle('pick', ['play', 'discard'].includes(pend()?.type)); $('.hand').innerHTML = `<h3>${pend()?.type === 'play' ? 'Play one of these' : pend()?.type === 'discard' ? 'Discard one' : 'Your schemes'}</h3>${G.players[G.me].hand.map(id => schemeCard(id, `data-a="scheme" data-id="${id}"`)).join('') || '<p class="muted">None. The Bell Tower and the Back Stair let you draw one.</p>'}`;
   if (!opened) { opened = true; cam.fitted = true; } frameStage(); motion();
@@ -441,8 +416,7 @@ function render() {
 const actions = {
   rules, results, close: () => dlg.close(), start: () => send({ t: 'start' }), cover: () => send({ t: 'cover' }), lobby: () => send({ t: 'lobby' }), color: d => send({ t: 'color', color: +d.i }), remove: d => send({ t: 'remove', seat: +d.i }),
   invite: async () => { const u = location.origin + '/?room=' + room.code; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { toast(u); } },
-  zin: () => centre(ZOOM.step), zout: () => centre(1 / ZOOM.step), fit: () => fit(true), drawer: () => { drawerOpen = !drawerOpen; render(); }, tab: d => { tab = d.k; render(); $('.body').scrollTop = 0; },
-  dr: d => { if (drawerOpen && tab === d.k) drawerOpen = false; else { drawerOpen = true; tab = d.k; } render(); $('.body').scrollTop = 0; if (tab === 'log') { const f = $('.feedlist'); f.scrollTop = f.scrollHeight; } }, dclose: () => { drawerOpen = false; render(); },
+  zin: () => centre(ZOOM.step), zout: () => centre(1 / ZOOM.step), fit: () => fit(true), drawer: () => { drawerOpen = !drawerOpen; store.set('drawer', drawerOpen); cam.fitted = true; render(); }, tab: d => { tab = d.k; if (!drawerOpen) { drawerOpen = true; store.set('drawer', true); cam.fitted = true; } render(); $('.body').scrollTop = 0; if (tab === 'log') { const f = $('.side .feedlist'); f.scrollTop = f.scrollHeight; } },
   spot: d => { const q = pend(); if (q) { if (targetable(d.id)) move(q.type === 'seed' ? { spot: d.id, good: seedGood } : { spot: d.id }); else if (q.type === 'seed' && !seedGood) toast('Choose an adventurer first'); return; } sel = sel === d.id ? null : d.id; render(); },
   scheme: d => {
     if (pend()?.type === 'discard') { move({ card: d.id }); return; }
@@ -450,7 +424,6 @@ const actions = {
     if (play && matchMedia('(min-width:1101px) and (min-height:701px)').matches) { move({ card: d.id }); return; } // full text is already visible
     dlg.innerHTML = `<h2>${play ? 'Play this scheme?' : 'Your scheme'}</h2>${schemeCard(d.id)}<div class="row" style="margin-top:14px">${play ? `<button class="btn go" data-a="card" data-id="${d.id}">Play scheme</button>` : ''}<button class="btn" data-a="close">Close</button></div>${play ? '' : '<p class="muted" style="margin-top:10px">Send a crew to a Whisper Harbour berth to play a scheme.</p>'}`; dlg.showModal();
   },
-  opp: d => { oppView = +d.i; drawerOpen = true; tab = 'offers'; render(); },
   place: () => move({ spot: sel }), unsel: () => { sel = null; render(); }, skip: () => move({ skip: true }),
   site: d => { site = site === +d.i ? null : +d.i; render(); },
   plot: d => { if (pend()?.type !== 'build') { toast("Build here from the Surveyors' Office"); return; } if (site === null) { toast('Choose a site first'); return; } move({ index: site, plot: d.id }); },
@@ -460,9 +433,6 @@ const actions = {
   ok: () => move(pend().type === 'swap' ? { give, goods: mix } : { goods: mix }),
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { e.preventDefault(); actions[b.dataset.a](b.dataset); } });
-// Drawers close on Escape or a click outside them (not on a button that opens one).
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawerOpen && !dlg.open) { drawerOpen = false; render(); } });
-document.addEventListener('pointerdown', e => { if (drawerOpen && G && !e.target.closest('.side,[data-a="dr"],[data-a="drawer"],[data-a="opp"],[data-a="tab"],dialog')) { drawerOpen = false; render(); } });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.matches('.chat')) { const t = f.elements.text; if (t.value.trim()) { send({ t: 'chat', text: t.value }); if (ws?.readyState === 1) t.value = ''; } return; }
   const name = f.elements.name.value; store.set('name', name); if (e.submitter?.value !== 'create') { const code = f.elements.code.value.trim().toUpperCase(), token = store.get('seat.' + code); if (!code) { toast('Enter a room code, or create a new room'); return; } send(token ? { t: 'resume', code, token } : { t: 'join', code, name }); } else send({ t: 'create', name }); });
 document.addEventListener('change', e => { const f = e.target.closest('#opts'); if (f) send({ t: 'options', opts: readOpts(f) }); });

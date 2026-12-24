@@ -127,3 +127,11 @@ Nothing found unreachable.
 ### Final check
 1. The temporary /style-preview page, its files and its server alias are removed. Unused rules removed: the market and vault plate kinds, the old schemes-row, chip and side-panel colours, and the `.inset .ttl` selector. The lobby keeps its original look.
 2. Commission card body text and long scheme names may be shortened on the board at small sizes; the full text is in the drawers and on the raised card.
+
+### UX revision (after review)
+1. One symbol set everywhere: board, HUD and text all use the game's own symbols (cubes, the square coin, the Q commission card, the I scheme card, the skull marker). The theme's separate pawn, coin and gem icons are no longer used for resources.
+2. "Renown" is shown as "Victory points" (display only; state, messages and data keep `renown`).
+3. Panel layout restored: sites to build and the log/chat on the left; the right panel holds the current prompt and its buttons, then tabs for your house, one per other player (their commissions in hand and completed), and the offer. Under 1500px wide the left column folds into "Sites" and "Chat" tabs in the right panel.
+4. Send crew sits under the chosen location again, as well as in the prompt. Rules is a labelled button in the top bar.
+5. Removed with the layout change: the player columns, the drawer title band, the log edge button and its flash line, the status ribbon, the View sites tab and the corner action buttons. Their content is in the panels above.
+6. Cards (commissions, schemes, sites) share a wood-and-gold rim with a coloured band for the kind: red commissions, gold schemes, stone sites.
