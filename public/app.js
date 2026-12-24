@@ -1,13 +1,14 @@
 import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
-import { WORLD, ART, INSET_ART, BOX, LOC, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, COM_GAP, ZOOM } from '/theme/layout.js';
+import { WORLD, ART, INSET_ART, BOX, LOC, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, VIEW_TAB, COM_GAP, ZOOM } from '/theme/layout.js';
 import { plate, hexTile, icon as ticon } from '/theme/icons.js';
 import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT, supplyLeft, supplyCap } from '/shared/engine.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('floodmark.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('floodmark.' + k, JSON.stringify(v)); } catch { /* storage may be blocked */ } } };
+let unread = 0, seenLog = 0, flashT = {}; // log lines since the log drawer was last open; timer for the line shown under the ribbon
 let oppView = null; // which rival the right-hand column shows; null: the rival playing now, else the next one
-let ws, room = null, G = null, tab = 'mine', sel = null, mix = {}, give = {}, site = null, seedGood = null, askKey = '', opened = false, resultsShown = false, drawerOpen = store.get('drawer') ?? true;
+let ws, room = null, G = null, tab = 'coms', sel = null, mix = {}, give = {}, site = null, seedGood = null, askKey = '', opened = false, resultsShown = false, drawerOpen = false && true;
 
 // ---------- icons: adventurers are cubes drawn as a hexagon with three edges meeting in the middle ----------
 const cube = (fill, edge) => `<path d="M10 1.500l7.400 4.250v8.500L10 18.500l-7.400-4.250v-8.500z" fill="${fill}" stroke="#14262e" stroke-linejoin="round"/><path d="M10 10L2.600 5.750M10 10l7.400-4.250M10 10v8.500" stroke="${edge}" stroke-linecap="round"/>`;
@@ -96,10 +97,10 @@ const shownPlots = () => { const free = Object.keys(PLOTS).filter(i => !G.plots[
 const worldH = () => Math.max(WORLD.h, ...shownPlots().map(i => LOC[i][1] + LOC[i][3] + 20));
 const at = ([x, y, w, h]) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
 // The part of the window the board may use: below the top HUD, above the schemes row, beside or above an open drawer.
+// Drawers slide over the board and do not resize it; the player columns and a prompt card that asks something do.
 function area() {
   const m = $('.map'), pad = 8, top = $('.hudtop').getBoundingClientRect().bottom; let r = m.clientWidth, b = Math.min(m.clientHeight, $('.hand').getBoundingClientRect().top);
-  if (drawerOpen) { const d = $('.side').getBoundingClientRect(); if (d.left > m.clientWidth / 2) r = d.left; else b = Math.min(b, d.top); }
-  let l = pad; const L = $('.pcolL .pcol'), Rc = $('.pcolR .pcol'); if (L) l = L.getBoundingClientRect().right + pad; if (Rc) { const x = Rc.getBoundingClientRect().left; if (x > m.clientWidth / 2) r = Math.min(r, x); }
+  let l = pad; const L = $('.pcolL .pcol'), Rc = $('.table.reserve') ? $('.promptcard') : $('.pcolR .pcol') && $('.pcolR'); if (L) l = L.getBoundingClientRect().right + pad; if (Rc) { const cs = getComputedStyle($('.table')), w = Rc.matches('.promptcard') ? Rc.offsetWidth : parseFloat(cs.getPropertyValue('--pcol-w')); r = Math.min(r, m.clientWidth - w - parseFloat(cs.getPropertyValue('--hud-gap'))); } // the rival column keeps its room even while a location's details cover it
   return { l, t: top + pad, w: Math.max(50, r - l - pad), h: Math.max(50, b - top - 2 * pad) };
 }
 const fitK = (A = area()) => Math.min(A.w / WORLD.w, A.h / worldH());
@@ -246,6 +247,7 @@ function nodes() {
   }
   h = offerRow() + plaques() + h + roundTrack() + penaltyTrack();
   $('.world').style.width = WORLD.w + 'px'; $('.world').style.height = worldH() + 'px';
+  if (LOC.survey) { const [x, y, w, hh] = LOC.survey; h += `<button class="viewtab" style="${at([x + w - VIEW_TAB.w - VIEW_TAB.inset, y + hh - 2, VIEW_TAB.w, VIEW_TAB.h])}" data-a="dr" data-k="sites" title="Look at the sites on offer">View sites</button>`; } // looking never places a crew
   return h;
 }
 
@@ -276,7 +278,7 @@ function prompt() {
     case 'com': return `<h2>Take a commission${q.left > 1 ? ` (${q.left} to take)` : ''}</h2>${G.comRow.map((id, i) => comCard(id, `data-a="index" data-i="${i}"`)).join('')}`;
     case 'play': return '<h2>Play a scheme</h2><p>Choose one from the bar at the bottom.</p>';
     case 'finish': return `<h2>Complete ${q.only ? 'it now' : 'a commission'}?</h2>${q.bonus ? `<p>Completing it now gains ${icon('renown', q.bonus)} more.</p>` : ''}${(q.only ? [q.only] : canComplete(G, G.me)).map(id => comCard(id, `data-a="card" data-id="${id}"`, true)).join('')}${skip}`;
-    case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off === 'free' ? 'Free of charge.' : `${q.off} gold off.`}</p>` : ''}${site === null ? '<p class="wide">Pick one from the left sidebar.</p>' : ''}<div class="narrow">${siteRow()}</div>${skip}`;
+    case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off === 'free' ? 'Free of charge.' : `${q.off} gold off.`}</p>` : ''}<div class="row"><button class="btn ${site === null ? 'go' : ''}" data-a="dr" data-k="sites">${site === null ? 'Show the sites' : 'Change site'}</button></div>${skip}`;
     case 'steal': case 'giveMark': case 'stealScheme': case 'summon': case 'prank': case 'duel': return `<h2>${{ summon: 'Who gets the summons?', prank: 'Choose your victim', duel: 'Choose an opponent' }[q.type] || 'Choose a rival'}</h2>${q.type === 'summon' ? comCard(q.card) : ''}<div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${nm(i)}</button>`).join('')}</div>`;
     case 'block': return '<h2>Close a location</h2><p>Pick an empty location on the map.</p>';
     case 'retrieve': return '<h2>Take back a crew</h2><p>Pick a location whose socket glows gold. You can place that crew again.</p>';
@@ -301,9 +303,12 @@ const feed = () => G.log.map(l => l.chat ? `<p class="say"><b>${nm(l.p)}:</b> ${
 const markNote = () => { const t = markTotal(G), left = trackLeft(G); return `<p class="muted">Markers off the track: ${t} of ${TRACK}. Each one held costs ${icon('renown', markRate(t) || 1)} at the end${t ? '' : ' (the first)'}, rising by 1 for every 3 more, up to 9. ${left ? `${left} left on the track.` : `The track is empty: every marker you should take costs ${icon('renown', EMPTY_TRACK)} at once.`}</p>`; };
 function body() {
   const me = G.players[G.me];
-  if (tab === 'mine') { const pa = PATRONS[me.patron], sc = scorePlayer(G, G.me); const ok = canComplete(G, G.me), av = supplyLeft(G); return `${resRow(me)}<p class="muted">In the supply: ${GOODS.map(x => icon(x, av[x])).join(' ')}</p>${G.opts.market ? markNote() : ''}<h3>Commissions in hand</h3>${me.coms.map(id => comCard(id, '', ok.includes(id))).join('') || '<p class="muted">None. Visit the Commission Hall to take one.</p>'}<h3>Your patron (secret)</h3><div class="cd"><b>${esc(pa.name)}</b> <span class="muted">${esc(pa.line)}</span><br>${rich(describePatron(pa))}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div><h3>Completed</h3>${me.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
-  if (tab === 'offers') return `<h3>Commissions on offer</h3>${G.comRow.map(id => comCard(id)).join('')}<div class="narrow"><h3>Sites to build</h3>${G.siteRow.map(id => siteCard(id)).join('')}</div>`;
-  if (tab === 'rivals') return G.players.map((p, i) => `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${nm(i)}</b><span class="muted">House ${HOUSES[room.seats[i].color]}${room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} scheme${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed${p.mate ? ', has the First Mate' : ''}${G.pilot?.next === i ? ', has engaged the Harbour Pilot' : ''}</p>${p.coms.length ? `<small>Working on: ${p.coms.map(id => esc(COMMISSIONS[id].name)).join(', ')}</small>` : ''}${p.done.length ? `<br><small>Completed: ${p.done.map(id => `<span class="tr ${COMMISSIONS[id].trade}">${esc(COMMISSIONS[id].name)}</span>`).join(' ')}</small>` : ''}</div>`).join('');
+  if (tab === 'coms') { const pa = PATRONS[me.patron], sc = scorePlayer(G, G.me), ok = canComplete(G, G.me);
+    return `<h3>Your patron (secret)</h3><div class="cd"><b>${esc(pa.name)}</b> <span class="muted">${esc(pa.line)}</span><br>${rich(describePatron(pa))}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div>`
+      + `<h3>Commissions in hand</h3>${me.coms.map(id => `<div class="cdwrap ${ok.includes(id) ? 'ready' : ''}">${ok.includes(id) ? '<span class="badge" title="You can complete this now">Ready</span>' : ''}${comCard(id, '', ok.includes(id))}</div>`).join('') || '<p class="muted">None. Visit the Commission Hall to take one.</p>'}`
+      + `<h3>Completed</h3>${me.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
+  if (tab === 'sites') return `${pend()?.type === 'build' ? '<p>Click a site, then an empty building space on the map.</p>' : '<p class="muted">Looking only: build from the Surveyors\' Office.</p>'}${siteRow()}`;
+  if (tab === 'offers') { const av = supplyLeft(G); return `<h3>Supply</h3><p>${GOODS.map(x => icon(x, av[x])).join(' ')}</p>${G.opts.market ? markNote() : ''}<h3>Players</h3>${G.players.map((p, i) => `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${nm(i)}</b><span class="muted">House ${HOUSES[room.seats[i].color]}${room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} scheme${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed${p.mate ? ', has the First Mate' : ''}${G.pilot?.next === i ? ', has engaged the Harbour Pilot' : ''}</p>${p.coms.length ? `<small>Working on: ${p.coms.map(id => esc(COMMISSIONS[id].name)).join(', ')}</small>` : ''}${p.done.length ? `<br><small>Completed: ${p.done.map(id => `<span class="tr ${COMMISSIONS[id].trade}">${esc(COMMISSIONS[id].name)}</span>`).join(' ')}</small>` : ''}</div>`).join('')}<h3>Commissions on offer</h3>${G.comRow.map(id => comCard(id)).join('')}`; }
   return '';
 }
 function results() {
@@ -344,6 +349,7 @@ function prankNote() { // always say why the screen looks wrong
   const mine = (G.pranks || []).filter(x => x.on === G.me); if (!mine.length || G.step === 'over') return '';
   return `<p class="prank">${mine.map(x => `Pranked by ${nm(x.by)}: ${{ spin: 'your pieces spin', goose: 'your pieces are geese', tiny: 'your pieces are tiny', name: `you are now ${nm(G.me)}`, grey: 'you see no colour', flip: 'locations are upside down', eels: 'every location is eels', fog: 'there is fog on your map', wobble: 'your map will not hold still', scrawl: 'everything is badly handwritten' }[x.type]}${x.left ? ` (${x.left} turn${x.left > 1 ? 's' : ''} left)` : ''}`).join('<br>')}</p>`;
 }
+const DRAWERS = { coms: 'Commissions and patron', sites: 'Sites to build', offers: 'Supply, players and offers', log: 'Log and chat' };
 // ---------- HUD frame: a column for your house on the left, one for a rival on the right ----------
 const GEAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 2h3.4l.5 2.6 1.8.8 2.2-1.5 2.4 2.4-1.5 2.2.8 1.8 2.6.5v3.4l-2.6.5-.8 1.8 1.5 2.2-2.4 2.4-2.2-1.5-1.8.8-.5 2.6h-3.4l-.5-2.6-1.8-.8-2.2 1.5-2.4-2.4 1.5-2.2-.8-1.8L2 13.7v-3.4l2.6-.5.8-1.8-1.5-2.2 2.4-2.4 2.2 1.5 1.8-.8z" fill="currentColor" stroke="#1E1710" stroke-width="1.1"/><circle cx="12" cy="12" r="3.6" fill="#2a241c" stroke="#1E1710"/></svg>';
 const oppShown = () => { const n = G.players.length; if (n < 2) return null; if (oppView !== null && oppView !== G.me && oppView < n) return oppView; const a = actor(G); return a !== null && a !== G.me ? a : (G.me + 1) % n; };
@@ -356,7 +362,7 @@ function pcol(i, mine) {
     + `<span class="nameplate"><b>${nm(i)}</b><small ${mine ? `title="${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `Extra crew from round ${EXTRA_CREW_ROUND}` : ''}"` : ''}>${mine ? `Round ${G.round}/${G.rounds}` : on ? 'Playing now' : seat.online ? 'Waiting' : 'Offline'}</small></span>`
     + `<span class="score" title="Renown"><b>${p.res.renown}</b></span>`
     + `<span class="banner">${res.map(([l, ic, n]) => `<span title="${l}">${ic}<b>${n}</b></span>`).join('')}</span>`
-    + `<span class="stacks"><span class="stk" title="Commissions in hand">${ticon('commission')}<b>${p.coms.length}</b></span><span class="stk" title="Schemes in hand">${ticon('scheme')}<b>${hand}</b></span><span class="stk done" title="Commissions completed">${ticon('commission')}<b>${p.done.length}</b></span></span>`
+    + `<${mine ? 'button data-a="dr" data-k="coms" aria-label="Commissions and patron"' : 'span'} class="stacks"><span class="stk" title="Commissions in hand">${ticon('commission')}<b>${p.coms.length}</b>${mine && canComplete(G, G.me).length ? '<i class="rdy" title="One can be completed now">!</i>' : ''}</span><span class="stk" title="Schemes in hand">${ticon('scheme')}<b>${hand}</b></span><span class="stk done" title="Commissions completed">${ticon('commission')}<b>${p.done.length}</b></span></${mine ? 'button' : 'span'}>`
     + `<span class="medal" title="Crew left this round">${ticon('pawn', { title: 'crew', color: COLORS[seat.color] })}<b>${p.crew}</b></span></section>`;
 }
 // Main action in the bottom-right corner: green when it can be used; the red cancel button only where "Back" exists.
@@ -366,9 +372,9 @@ function mainActs() {
 }
 function render() {
   if (!G) { lobby(); return; }
-  const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; seedGood = null; if (G.pending && myTurn() && !drawerOpen) { drawerOpen = true; store.set('drawer', true); } } // a new choice for you opens the panel that asks it
+  const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; seedGood = null; if (G.pending?.type === 'build' && myTurn()) { drawerOpen = true; tab = 'sites'; } } // choosing a site opens the sites drawer
   if (!$('.table')) {
-    app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Rivals"></nav><div class="hudr"></div><p class="ribbon" aria-live="polite"></p></div><div class="pcolL"></div><div class="pcolR"></div><div class="edgetrk"></div><div class="corner"><div class="zoom"><button class="brass" data-a="zin" aria-label="Zoom in">+</button><button class="brass" data-a="zout" aria-label="Zoom out">-</button><button class="brass fit" data-a="fit">Fit</button></div><div class="acts"></div></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
+    app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Rivals"></nav><div class="hudr"></div><p class="ribbon" aria-live="polite"></p><p class="flash" aria-hidden="true"></p></div><div class="pcolL"></div><div class="pcolR"></div><div class="edgetrk"></div><div class="corner"><div class="zoom"><button class="brass" data-a="zin" aria-label="Zoom in">+</button><button class="brass" data-a="zout" aria-label="Zoom out">-</button><button class="brass fit" data-a="fit">Fit</button></div><div class="acts"></div></div><aside class="side" id="panel" aria-label="Drawer"><div class="dhead"><h2></h2><button class="dclose" data-a="dclose" aria-label="Close drawer">×</button></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><section class="promptcard" aria-live="polite"><div class="now"></div></section><button class="logbtn brass" data-a="dr" data-k="log" aria-label="Log and chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h11a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3z" fill="#F3EAD0" stroke="#1E1710" stroke-width="1.4"/><path d="M8 8h8M8 11.5h8M8 15h5" stroke="#1E1710" stroke-width="1.4"/></svg><span class="badge" hidden></span></button><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
   }
   $('.bar').innerHTML = `<h1>Floodmark</h1><button class="brass gear" data-a="rules" aria-label="Rules" title="Rules">${GEAR}</button>`;
   $('.hudr').innerHTML = `<span class="clock" aria-label="Time left this turn" hidden></span><button class="brass" data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button>`; tick();
@@ -376,11 +382,21 @@ function render() {
   $('.acts').innerHTML = mainActs();
   $('.world').innerHTML = nodes(); $('.edgetrk').innerHTML = edgeTracks();
   $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt() + prankNote();
-  $('.table').className = ['table', drawerOpen ? 'open' : '', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].filter(t => pranked(G.me, t))].join(' ');
-  $('.tabs').innerHTML = [['mine', 'My house'], ['offers', 'On offer'], ['rivals', 'Players'], ['log', 'Chat']].map(([k, n]) => `<button role="tab" class="${k === 'log' ? 'narrow' : ''}" aria-selected="${tab === k}" data-a="tab" data-k="${k}">${n}</button>`).join('');
+  // The prompt card takes the right-hand column while it asks something (buttons, cards, a location's details); otherwise the ribbon says it.
+  const asks = !!$('.now button, .now .cd, .now .stp') || !!sel || !!$('.now .prank');
+  $('.table').className = ['table', drawerOpen ? 'open' : '', asks ? 'prompting' : '', asks && !(sel && !pend()) ? 'reserve' : '', // a location's details float over the board; a choice to make takes room from it
+    ['play', 'discard'].includes(pend()?.type) ? 'handup' : '', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].filter(t => pranked(G.me, t))].join(' ');
+  if (!DRAWERS[tab]) tab = 'coms';
+  $('.dhead h2').textContent = DRAWERS[tab];
+  $('.tabs').innerHTML = Object.entries(DRAWERS).map(([k, n]) => `<button role="tab" aria-selected="${tab === k}" data-a="tab" data-k="${k}">${n}</button>`).join('');
   $('.body').innerHTML = body(); $('.side').classList.toggle('chatting', tab === 'log'); document.title = `${myTurn() ? 'Your turn: ' : ''}${G.players[G.me].name}, Floodmark`;
   $('.who').innerHTML = G.players.map((p, i) => { if (i === G.me) return ''; const on = actor(G) === i; return `<button class="chip ${on ? 'on' : ''} ${oppShown() === i ? 'shown' : ''}" data-a="opp" data-i="${i}" ${on ? 'aria-current="true"' : ''} aria-label="Show ${esc(p.name)} in the right-hand column">${piece(i)}<span><b>${nm(i)}</b><small>${on ? 'Playing now' : room.seats[i].online ? 'Waiting' : 'Offline'}</small></span><span class="nums">${ticon('gem')}<b>${p.res.renown}</b><small>${p.crew} crew</small></span>${G.first === i ? `<span class="first" title="First player this round">1st</span>` : ''}</button>`; }).join('');
-  $('.ribbon').innerHTML = esc($('.now h2')?.textContent || '') + (G.first === G.me ? ' <span class="first" title="You are first player this round">1st</span>' : '');
+  const h2 = $('.now h2')?.textContent || '', line = asks ? '' : [...$('.now').querySelectorAll('p')].map(e => e.textContent).join(' ');
+  $('.ribbon').innerHTML = `<b>${esc(h2)}</b>${G.first === G.me ? ' <span class="first" title="You are first player this round">1st</span>' : ''}${line ? `<small>${esc(line)}</small>` : ''}`;
+  // Log: unread count on the left-edge button; each new line shows briefly under the ribbon.
+  const lines = G.log.length; if (drawerOpen && tab === 'log') seenLog = lines; else if (lines < seenLog) seenLog = lines; unread = lines - seenLog;
+  const bd = $('.logbtn .badge'); bd.hidden = !unread; bd.textContent = unread > 99 ? '99+' : unread;
+  if (lines && lines !== flashT.n) { const fresh = flashT.n !== undefined, fl = $('.flash'); clearTimeout(flashT.t); flashT = { n: lines }; if (fresh) { const l = G.log.at(-1); fl.innerHTML = l.chat ? `<b>${nm(l.p)}:</b> ${esc(l.chat)}` : l.p === null ? rich(l.text) : `<b>${nm(l.p)}</b> ${rich(l.text)}`; fl.classList.add('on'); flashT.t = setTimeout(() => fl.classList.remove('on'), 4500); } }
   const who = $('.who'), lit = who.querySelector('.on'); if (lit) who.scrollLeft = lit.offsetLeft - who.offsetLeft - (who.clientWidth - lit.offsetWidth) / 2;
   $('.hand').classList.toggle('pick', ['play', 'discard'].includes(pend()?.type)); $('.hand').innerHTML = `<h3>${pend()?.type === 'play' ? 'Play one of these' : pend()?.type === 'discard' ? 'Discard one' : 'Your schemes'}</h3>${G.players[G.me].hand.map(id => schemeCard(id, `data-a="scheme" data-id="${id}"`)).join('') || '<p class="muted">None. The Bell Tower and the Back Stair let you draw one.</p>'}`;
   if (!opened) { opened = true; cam.fitted = true; } frameStage();
@@ -392,7 +408,8 @@ function render() {
 const actions = {
   rules, results, close: () => dlg.close(), start: () => send({ t: 'start' }), cover: () => send({ t: 'cover' }), lobby: () => send({ t: 'lobby' }), color: d => send({ t: 'color', color: +d.i }), remove: d => send({ t: 'remove', seat: +d.i }),
   invite: async () => { const u = location.origin + '/?room=' + room.code; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { toast(u); } },
-  zin: () => centre(ZOOM.step), zout: () => centre(1 / ZOOM.step), fit: () => fit(true), drawer: () => { drawerOpen = !drawerOpen; store.set('drawer', drawerOpen); cam.fitted = true; render(); }, tab: d => { tab = d.k; render(); $('.body').scrollTop = 0; },
+  zin: () => centre(ZOOM.step), zout: () => centre(1 / ZOOM.step), fit: () => fit(true), drawer: () => { drawerOpen = !drawerOpen; render(); }, tab: d => { tab = d.k; render(); $('.body').scrollTop = 0; },
+  dr: d => { if (drawerOpen && tab === d.k) drawerOpen = false; else { drawerOpen = true; tab = d.k; } render(); $('.body').scrollTop = 0; if (tab === 'log') { const f = $('.feedlist'); f.scrollTop = f.scrollHeight; } }, dclose: () => { drawerOpen = false; render(); },
   spot: d => { const q = pend(); if (q) { if (targetable(d.id)) move(q.type === 'seed' ? { spot: d.id, good: seedGood } : { spot: d.id }); else if (q.type === 'seed' && !seedGood) toast('Choose an adventurer first'); return; } sel = sel === d.id ? null : d.id; render(); },
   scheme: d => {
     if (pend()?.type === 'discard') { move({ card: d.id }); return; }
@@ -400,7 +417,7 @@ const actions = {
     if (play && matchMedia('(min-width:1101px) and (min-height:701px)').matches) { move({ card: d.id }); return; } // full text is already visible
     dlg.innerHTML = `<h2>${play ? 'Play this scheme?' : 'Your scheme'}</h2>${schemeCard(d.id)}<div class="row" style="margin-top:14px">${play ? `<button class="btn go" data-a="card" data-id="${d.id}">Play scheme</button>` : ''}<button class="btn" data-a="close">Close</button></div>${play ? '' : '<p class="muted" style="margin-top:10px">Send a crew to a Whisper Harbour berth to play a scheme.</p>'}`; dlg.showModal();
   },
-  opp: d => { oppView = +d.i; render(); },
+  opp: d => { oppView = +d.i; drawerOpen = true; tab = 'offers'; render(); },
   place: () => move({ spot: sel }), unsel: () => { sel = null; render(); }, skip: () => move({ skip: true }),
   site: d => { site = site === +d.i ? null : +d.i; render(); },
   plot: d => { if (pend()?.type !== 'build') { toast("Build here from the Surveyors' Office"); return; } if (site === null) { toast('Choose a site first'); return; } move({ index: site, plot: d.id }); },
@@ -410,6 +427,9 @@ const actions = {
   ok: () => move(pend().type === 'swap' ? { give, goods: mix } : { goods: mix }),
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { e.preventDefault(); actions[b.dataset.a](b.dataset); } });
+// Drawers close on Escape or a click outside them (not on a button that opens one).
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawerOpen && !dlg.open) { drawerOpen = false; render(); } });
+document.addEventListener('pointerdown', e => { if (drawerOpen && G && !e.target.closest('.side,[data-a="dr"],[data-a="drawer"],[data-a="opp"],[data-a="tab"],dialog')) { drawerOpen = false; render(); } });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.matches('.chat')) { const t = f.elements.text; if (t.value.trim()) { send({ t: 'chat', text: t.value }); if (ws?.readyState === 1) t.value = ''; } return; }
   const name = f.elements.name.value; store.set('name', name); if (e.submitter?.value !== 'create') { const code = f.elements.code.value.trim().toUpperCase(), token = store.get('seat.' + code); if (!code) { toast('Enter a room code, or create a new room'); return; } send(token ? { t: 'resume', code, token } : { t: 'join', code, name }); } else send({ t: 'create', name }); });
 document.addEventListener('change', e => { const f = e.target.closest('#opts'); if (f) send({ t: 'options', opts: readOpts(f) }); });

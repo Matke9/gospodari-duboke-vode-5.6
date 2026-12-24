@@ -92,4 +92,6 @@ export const COM_GAP = 10;
 
 
 // Camera limits: zoom out stops at the fitted view; zoom in stops at this scale.
+// "View sites" tab hanging under the Surveyors' Office plaque, right-aligned.
+export const VIEW_TAB = { w: 118, h: 36, inset: 14 };
 export const ZOOM = { max: 2.2, step: 1.35 };

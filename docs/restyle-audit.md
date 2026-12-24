@@ -98,3 +98,23 @@ Entry screen (`door()` `:70`) and lobby (`lobby()` `:78`) are not part of the ga
 3. Left column: your house (portrait, nameplate, renown, resources and markers on a banner in your colour, commission/scheme/completed stacks, crew medal). Right column: the rival playing now, or the one you chose.
 4. "Round 1/8" moved from the top bar into your nameplate (it is also on the round track). "Extra crew from round 5" moved to that nameplate's tooltip (and stays on the round track as the "+1" badge). Your own chip ("Ada (you)") became the left column.
 5. Bottom-right corner: zoom stack and the main action. "Send crew" sits there instead of floating under the selected plaque; it is grey until a legal location is selected, then green with a gold glow. A red "Back" appears beside it while a location is selected. The drawer keeps its own "Send crew" and "Back" buttons.
+
+### Panels and drawers
+1. One drawer host slides in from the left over the board (the board keeps its size). It has a parchment body, an ink edge, a dark title band and a close button, and closes on Escape or a click outside. Only one drawer is open at a time; tabs inside it switch between the four. The main action in the bottom-right corner is never under it.
+2. Commissions and patron: opened from the card stacks in your column. Patron (secret) first, then commissions in hand (completable ones gold-rimmed with a "Ready" badge; your column shows "!" on the stack), then completed ones.
+3. Sites to build: opened from the "View sites" tab under the Surveyors' Office plaque (looking never places a crew), and automatically when you must choose a site.
+4. Log and chat: opened from the scroll button on the left edge, which shows the unread count. Each new line appears for a few seconds under the ribbon.
+5. Supply, players and offers: opened from a rival chip. Holds the supply, the marker note, every player's details and the commissions on offer.
+6. Schemes row: card tops peek from the bottom edge; a card rises on hover, focus or tap. When a scheme must be played or discarded, all cards rise with gold rims and the board makes room so the round track stays clear. The white strip is gone.
+7. Prompt card: the old side-panel prompt now appears in the right-hand column while it asks something (buttons, cards, a location's details), replacing the rival column; otherwise its heading and text are in the ribbon.
+
+### Audit comparison (components 1 to 16 above)
+1. Top bar: round in your nameplate and on the round track; clock and panel toggle at the right; Rules behind the gear. Reachable.
+2. Player chips: rival chips in the top bar; your own chip became the left column. The old chip action (Players tab) is now the Supply, players and offers drawer. Reachable.
+3. Sites to build: Sites drawer. Reachable.
+4. Log and chat: Log drawer, chat form included. Reachable.
+5, 6, 6a, 7 to 13: on the board; location details in the prompt card with Send crew and Back, also in the corner. Reachable.
+14. Right panel: prompt in the prompt card; tabs became the four drawers. "My house" resources are in your column and in the players list. Reachable.
+15. Zoom buttons: bottom-right corner. Reachable.
+16. Schemes row: bottom edge. Reachable.
+Nothing found unreachable.
