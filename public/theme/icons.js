@@ -61,6 +61,11 @@ export const ICONS = {
     <path d="M9.6 11C10.6 10.1 11.6 9.8 12.6 9.8" fill="none" stroke="var(--c-gold-light)" stroke-width=".9" stroke-linecap="round"/>
     <path class="ink" fill="none" d="M6.5 1.8H19.5L20.8 3.1V20.9L19.5 22.2H6.5L5.2 20.9V3.1Z"/>` },
   // Crew pawn: round head, standing body, flared base. Takes the house colour from --c (default slate).
+  // Refresh: two curved arrows chasing each other.
+  refresh: { label: 'replace all on offer', body: `
+    <path d="M19.2 9.2A7.6 7.6 0 0 0 5.4 7.6" fill="none" stroke="var(--c-ink)" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M4.8 14.8A7.6 7.6 0 0 0 18.6 16.4" fill="none" stroke="var(--c-ink)" stroke-width="2.6" stroke-linecap="round"/>
+    <path d="M3 3.6L4.6 9.6L10.2 7.4Z" style="fill:var(--c-ink)"/><path d="M21 20.4L19.4 14.4L13.8 16.6Z" style="fill:var(--c-ink)"/>` },
   pawn: { label: 'crew', body: `
     <path d="M9.6 10.4H14.4C14.6 13 15.4 16 17.2 18.2H19.4C20.2 18.2 20.8 18.8 20.8 19.6V21.8H3.2V19.6C3.2 18.8 3.8 18.2 4.6 18.2H6.8C8.6 16 9.4 13 9.6 10.4Z" style="fill:var(--c,var(--c-slate-light))"/>
     <circle cx="12" cy="6" r="4" style="fill:var(--c,var(--c-slate-light))"/>
@@ -80,17 +85,18 @@ export function icon(name, { size, title, color, cls = '' } = {}) {
 // corner: 'chamfer' cuts the corners straight, 'notch' cuts them concave. The outline follows the cut.
 // kind: parchment | slate | gold | stone. Put it as the first child of a positioned element of size w x h.
 export function plate(w, h, { kind = 'parchment', corner = 'chamfer', cut = 10, lower = .16 } = {}) {
-  const o = 1, c = Math.min(cut, w / 2 - o, h / 2 - o), R = w - o, B = h - o;
+  // cut: one size for every corner, or [top left, top right, bottom right, bottom left] for a chamfer
+  const o = 1, R = w - o, B = h - o, lim = v => Math.max(0, Math.min(v, w / 2 - o, h / 2 - o)), [ca, cb, cc, cd] = (Array.isArray(cut) ? cut : [cut, cut, cut, cut]).map(lim), c = cc;
   const edge = corner === 'notch'
     ? `M${o + c} ${o}H${R - c}A${c} ${c} 0 0 0 ${R} ${o + c}V${B - c}A${c} ${c} 0 0 0 ${R - c} ${B}H${o + c}A${c} ${c} 0 0 0 ${o} ${B - c}V${o + c}A${c} ${c} 0 0 0 ${o + c} ${o}Z`
-    : `M${o + c} ${o}H${R - c}L${R} ${o + c}V${B - c}L${R - c} ${B}H${o + c}L${o} ${B - c}V${o + c}Z`;
+    : `M${o + ca} ${o}H${R - cb}L${R} ${o + cb}V${B - cc}L${R - cc} ${B}H${o + cd}L${o} ${B - cd}V${o + ca}Z`;
   const y0 = Math.min(B - c, B - Math.max(3, h * lower)), d = 1.5; // lower band starts above the bottom cut
   const band = corner === 'notch'
     ? `M${o} ${y0}H${R}V${B - c}A${c} ${c} 0 0 0 ${R - c} ${B}H${o + c}A${c} ${c} 0 0 0 ${o} ${B - c}Z`
-    : `M${o} ${y0}H${R}V${B - c}L${R - c} ${B}H${o + c}L${o} ${B - c}Z`;
+    : `M${o} ${y0}H${R}V${B - cc}L${R - cc} ${B}H${o + cd}L${o} ${B - cd}Z`;
   const bevel = corner === 'notch'
     ? `M${o + d} ${B - c - d}V${o + c + d}A${c + d} ${c + d} 0 0 0 ${o + c + d} ${o + d}H${R - c - d}`
-    : `M${o + d} ${B - c}V${o + c + d * .4}L${o + c + d * .4} ${o + d}H${R - c}`;
+    : `M${o + d} ${B - cd}V${o + ca + d * .4}L${o + ca + d * .4} ${o + d}H${R - cb}`;
   const id = 'pl' + Math.random().toString(36).slice(2, 8);
   return `<svg class="plate ${kind}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${edge}"/></clipPath></defs>
     <path class="face" d="${edge}"/><path class="lower" d="${band}" clip-path="url(#${id})"/><path class="bevel" d="${bevel}"/><path class="edge" d="${edge}"/></svg>`;

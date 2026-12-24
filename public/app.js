@@ -1,6 +1,6 @@
 import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
 import { WORLD, ART, INSET_ART, BOX, LOC, COM_GAP, SEND, ZOOM } from '/theme/layout.js';
-import { plate } from '/theme/icons.js';
+import { plate, icon as ticon } from '/theme/icons.js';
 import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT, supplyLeft, supplyCap } from '/shared/engine.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -131,6 +131,10 @@ function bindMap(m) {
   });
   const up = e => { pts.delete(e.pointerId); gap = 0; if (!pts.size) m.classList.remove('drag'); }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
   m.addEventListener('click', e => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true); // a drag is never a click on a location
+  // Long press on a touch screen shows a location's full text; the tooltip stays up briefly after the finger lifts.
+  let press = null;
+  m.addEventListener('pointerdown', e => { if (e.pointerType !== 'touch') return; const n = e.target.closest('.loc'); clearTimeout(press); if (n) press = setTimeout(() => { if (!dragged) { m.querySelectorAll('.loc.press').forEach(x => x.classList.remove('press')); n.classList.add('press'); setTimeout(() => n.classList.remove('press'), 2500); } }, 450); });
+  m.addEventListener('pointerup', () => clearTimeout(press)); m.addEventListener('pointercancel', () => clearTimeout(press));
   m.addEventListener('wheel', e => { e.preventDefault(); const r = m.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.deltaMode ? .04 : .0014))); }, { passive: false });
   const ro = new ResizeObserver(frameStage); for (const e of [m, $('.hudtop'), $('.hand'), $('.side')]) ro.observe(e);
 }
@@ -158,6 +162,41 @@ function penaltyTrack() {
   for (let sp = 1; sp <= 9; sp++) { let sk = ''; for (let k = 0; k < (sp === 1 ? 1 : 3); k++) sk += `<span class="${j++ < t ? 'gone' : ''}">${icon('marker')}</span>`; h += `<span class="sp ${rate === sp && t < TRACK ? 'cur' : ''}"><b>-${sp} ${icon('renown')}</b><span class="sk">${sk}</span></span>`; }
   return `<div class="trk pen" style="${at(BOX.markerTrack)}" title="Each marker held at the end costs the renown of the farthest emptied space"><span class="lbl">Markers ${TRACK - Math.min(t, TRACK)}/${TRACK}</span>${h}<span class="sp ${t >= TRACK ? 'cur' : ''}"><b>-${EMPTY_TRACK} ${icon('renown')}</b><small>each, at once, when empty</small></span></div>`;
 }
+// ---------- location plaque: crew socket, title bar, reward strip ----------
+// Game data keys to the theme's icons.
+const TICON = { dockhand: 'orange', smuggler: 'black', navigator: 'purple', scholar: 'white', gold: 'coin', renown: 'gem', com: 'commission', scheme: 'scheme', any: 'any', marker: 'marker' };
+// One reward: the icon repeated up to 4 times; above 4, the number and one icon.
+const rIcons = (k, n = 1) => TICON[k] ? (n > 4 ? `<b class="rn">${n}</b>${ticon(TICON[k])}` : ticon(TICON[k]).repeat(n)) : null;
+// Each effect as icons where icons can say it; null where they cannot (then the strip shows short text).
+function opIcons([op, a, b]) {
+  switch (op) {
+    case 'gain': { const p = Object.entries(a).map(([k, n]) => rIcons(k, n)); return p.includes(null) ? null : p.join(''); }
+    case 'any': return b ? null : rIcons('any', a);
+    case 'draw': return rIcons('scheme', a);
+    case 'com': return b ? null : rIcons('com', a);
+    case 'mark': return rIcons('marker', a);
+    case 'refresh': return ticon('refresh');
+    case 'choose': { const o = a.map(x => x.map(opIcons)); return o.some(x => x.includes(null)) ? null : o.map(x => x.join('<i class="sep"></i>')).join('<i class="or">/</i>'); }
+  }
+  return null;
+}
+const SHORT = { play: 'Play', first: 'First next round', build: 'Build a site' };
+const rewardStrip = ops => ops.map(o => { const i = opIcons(o); return `<span class="rw">${i ?? (o[0] === 'play' ? `<span class="rt">Play</span>${ticon('scheme')}` : `<span class="rt">${SHORT[o[0]] ?? rich(describe([o]).replace(/\.$/, ''))}</span>`)}</span>`; }).join('');
+// Card text with icons spelled out, for accessible names.
+const plain = t => t.replace(/\{(?:(\d+) )?(\w+)\}/g, (m, n, k) => `${n ? n + ' ' : ''}${LABEL[k] || k}`);
+const LOC_SOCKET = .74, LOC_TITLE = .52; // socket width and title-bar height, as parts of the plaque height
+function locPlaque(id, s, box, st) {
+  const [, , w, hh] = box, sw = Math.round(hh * LOC_SOCKET), th = Math.round(hh * LOC_TITLE), rx = sw - 8, name = spotName(id, s), full = describe(s.ops);
+  const who = st.occ.map(i => G.players[i].name), seat = st.occ.length ? room.seats[st.occ[0]] : null;
+  const pawn = ticon('pawn', { title: seat ? seat.name : 'Empty', color: seat ? COLORS[seat.color] : null, cls: seat ? 'pawn' : 'pawn empty' });
+  const label = `${name.replace(/&#\d+;/g, "'")}. ${st.shut ? 'Closed this round. ' : ''}${plain(full)}${who.length ? ` Occupied by ${who.join(' and ')}.` : ''}${s.owner !== undefined ? ` Owner: ${G.players[s.owner].name}.` : ''}`;
+  return `<button class="node loc ${st.small} ${s.module ? 'mod' : ''} ${st.shut ? 'shut' : ''} ${st.can ? 'can' : st.no ? 'no' : ''} ${st.sel ? 'sel' : ''} ${st.occ.length ? 'full' : ''}" style="${at(box)};--sw:${sw}px;--th:${th}px;--rx:${rx}px" data-a="spot" data-id="${id}" aria-label="${esc(label)}">`
+    + `<span class="ttlbar">${plate(w - rx, th, { cut: [0, 16, 0, 0] })}<span class="n">${name}</span></span>`
+    + `<span class="strip">${plate(w - rx - 10, hh - th - 4, { cut: [0, 0, 8, 0], lower: .22 })}<span class="rws">${st.shut ? '<span class="rw"><span class="rt">Closed this round</span></span>' : rewardStrip(s.ops)}</span></span>`
+    + `<span class="sock">${plate(sw, hh, { kind: 'gold', cut: 8 })}${plate(sw - 12, hh - 12, { kind: 'slate', cut: 5 })}${pawn}${seat ? `<span class="shape">${piece(st.occ[0])}</span>` : ''}${st.occ.slice(1).map(i => `<span class="more">${piece(i)}</span>`).join('')}</span>`
+    + `<span class="tags">${stashTag(id)}${s.owner !== undefined ? `<span class="own">Owner ${piece(s.owner)}</span>` : ''}</span>`
+    + `<span class="tip" role="tooltip"><b>${name}</b> ${rich(full)}</span></button>`;
+}
 function nodes() {
   const q = pend(); let h = '';
   const show = new Set(shownPlots());
@@ -166,7 +205,7 @@ function nodes() {
     if (!s) { if (base.module) continue; const can = q?.type === 'build' && site !== null && buildCost(G, G.siteRow[site], q.off) <= G.players[G.me].res.gold;
       h += `<button class="node plot ${small} ${can ? 'can' : ''}" style="${pos}" data-a="plot" data-id="${id}"><span class="n">${base.extra ? 'Beyond the walls' : 'Building space'}</span><span>Empty</span></button>`; continue; }
     const occ = G.occ[id] || [], shut = G.blocked.includes(id);
-    h += `<button class="node ${small} ${s.module ? 'mod' : ''} ${shut ? 'shut' : ''} ${targetable(id) ? 'can' : myTurn() ? 'no' : ''} ${sel === id ? 'sel' : ''}" style="${pos}" data-a="spot" data-id="${id}">${plate(box[2], box[3], { cut: small ? 7 : 10 })}<span class="n">${spotName(id, s)}</span><span class="t">${shut ? 'Closed this round' : rich(describe(s.ops))}</span><span class="slots">${occ.map(piece).join('')}${occ.length ? '' : '<span class="slot"></span>'}${stashTag(id)}${s.owner !== undefined ? `<span class="own">Owner ${piece(s.owner)}</span>` : ''}</span></button>`;
+    h += locPlaque(id, s, box, { small, shut, occ, can: targetable(id), no: myTurn() && !targetable(id), sel: sel === id });
   }
   h = offerRow() + plaques() + h + roundTrack() + penaltyTrack();
   if (sel && placing() && !whyNot(G, G.me, sel)) { const [x, y, w, hh] = LOC[sel]; h += `<button class="btn go sendit" style="${at([x + (w - SEND.w) / 2, y + hh - SEND.overlap, SEND.w, SEND.h])}" data-a="place">${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`; }
@@ -192,7 +231,7 @@ function prompt() {
     return `<h2>${esc(w.name)} is ${G.pending ? WAIT[G.pending.type] : G.pilotDue ? 'placing the Harbour Pilot' : 'placing a crew'}</h2>${sel ? spotDetail() : ''}${w.online ? '' : `<p class="muted">${esc(w.name)} is offline.</p>${room.me === room.host ? '<div class="row"><button class="btn" data-a="cover">Play one step for them</button></div>' : ''}`}`;
   }
   if (!q && G.pilotDue) return sel ? spotDetail() : '<h2>Place the Harbour Pilot</h2><p>It goes out before anyone else this round and gives you what its location offers. Sent to a harbour berth, it plays a scheme but is not reassigned. Your own crews follow in the usual order.</p>';
-  if (!q) return sel ? spotDetail() : `<h2>${G.recalling ? 'Reassign a crew from the harbour' : 'Place a crew'}</h2><p>${me.crew} ${G.recalling ? 'to place. The harbour is closed now' : 'left this round'}. Click a location outlined in magenta, then "Send crew".</p>`;
+  if (!q) return sel ? spotDetail() : `<h2>${G.recalling ? 'Reassign a crew from the harbour' : 'Place a crew'}</h2><p>${me.crew} ${G.recalling ? 'to place. The harbour is closed now' : 'left this round'}. Click a location whose crew socket glows gold, then "Send crew".</p>`;
   const av = supplyLeft(G), n = q.type === 'any' ? Math.min(q.n, (q.only || GOODS).reduce((t, x) => t + Math.max(0, av[x]), 0)) : q.n, left = n - total(mix);
   switch (q.type) {
     case 'any': return `<h2>Choose ${adv(n)}</h2>${n < q.n ? '<p>The supply is running short.</p>' : ''}${stepper('mix', mix, av, left, q.only)}<div class="row"><button class="btn go" data-a="ok" ${left ? 'disabled' : ''}>Take them</button></div>`;
@@ -204,16 +243,16 @@ function prompt() {
     case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off === 'free' ? 'Free of charge.' : `${q.off} gold off.`}</p>` : ''}${site === null ? '<p class="wide">Pick one from the left sidebar.</p>' : ''}<div class="narrow">${siteRow()}</div>${skip}`;
     case 'steal': case 'giveMark': case 'stealScheme': case 'summon': case 'prank': case 'duel': return `<h2>${{ summon: 'Who gets the summons?', prank: 'Choose your victim', duel: 'Choose an opponent' }[q.type] || 'Choose a rival'}</h2>${q.type === 'summon' ? comCard(q.card) : ''}<div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${nm(i)}</button>`).join('')}</div>`;
     case 'block': return '<h2>Close a location</h2><p>Pick an empty location on the map.</p>';
-    case 'retrieve': return '<h2>Take back a crew</h2><p>Pick a location outlined in magenta. You can place that crew again.</p>';
-    case 'reassign': return `<h2>Call a crew back?</h2><p>Pick one of your crews outlined in magenta. It returns to your pool and you can send it again on a later turn this round. A crew called back from the harbour is not reassigned.</p>${skip}`;
+    case 'retrieve': return '<h2>Take back a crew</h2><p>Pick a location whose socket glows gold. You can place that crew again.</p>';
+    case 'reassign': return `<h2>Call a crew back?</h2><p>Pick one of your crews whose socket glows gold. It returns to your pool and you can send it again on a later turn this round. A crew called back from the harbour is not reassigned.</p>${skip}`;
     case 'choose': return `<h2>Choose one</h2><div class="row">${q.options.map((o, i) => `<button class="btn" data-a="option" data-i="${i}">${rich(describe(o).replace(/\.$/, ''))}</button>`).join('')}</div>`;
     case 'discard': return `<h2>Discard ${q.left} scheme${q.left > 1 ? 's' : ''}</h2><p>Choose from the bar at the bottom.</p>`;
     case 'dropCom': return `<h2>Discard a commission</h2>${q.targets.map(id => comCard(id, `data-a="card" data-id="${id}"`)).join('')}`;
-    case 'seed': return `<h2>Put an adventurer on a location (${q.left} left)</h2><p>Choose one of yours, then a location outlined in magenta. Each goes to a different location.</p><div class="row">${GOODS.map(k => `<button class="btn ${seedGood === k ? 'go' : ''}" data-a="seed" data-k="${k}" ${me.res[k] ? '' : 'disabled'}>${icon(k, me.res[k])}</button>`).join('')}</div>`;
-    case 'copy': return '<h2>Use an occupied location</h2><p>Pick one outlined in magenta.</p>';
-    case 'plant': return `<h2>Leave ${icon('marker', 1)} somewhere</h2><p>Pick a location outlined in magenta. Whoever goes there next takes the marker.</p>`;
-    case 'stash': return `<h2>Leave ${rich(list(q.what))} somewhere${q.left > 1 ? ` (${q.left} locations to go)` : ''}</h2><p>Pick a location outlined in magenta, occupied or not. Whoever goes there next takes it, possibly you.</p>`;
-    case 'claim': return '<h2>Take what was left on a location</h2><p>Pick one outlined in magenta.</p>';
+    case 'seed': return `<h2>Put an adventurer on a location (${q.left} left)</h2><p>Choose one of yours, then a location whose socket glows gold. Each goes to a different location.</p><div class="row">${GOODS.map(k => `<button class="btn ${seedGood === k ? 'go' : ''}" data-a="seed" data-k="${k}" ${me.res[k] ? '' : 'disabled'}>${icon(k, me.res[k])}</button>`).join('')}</div>`;
+    case 'copy': return '<h2>Use an occupied location</h2><p>Pick one whose socket glows gold.</p>';
+    case 'plant': return `<h2>Leave ${icon('marker', 1)} somewhere</h2><p>Pick a location whose socket glows gold. Whoever goes there next takes the marker.</p>`;
+    case 'stash': return `<h2>Leave ${rich(list(q.what))} somewhere${q.left > 1 ? ` (${q.left} locations to go)` : ''}</h2><p>Pick a location whose socket glows gold, occupied or not. Whoever goes there next takes it, possibly you.</p>`;
+    case 'claim': return '<h2>Take what was left on a location</h2><p>Pick one whose socket glows gold.</p>';
   }
 }
 function spotDetail() {

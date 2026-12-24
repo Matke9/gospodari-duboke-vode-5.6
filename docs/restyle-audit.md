@@ -72,3 +72,8 @@ Entry screen (`door()` `:70`) and lobby (`lobby()` `:78`) are not part of the ga
 3. The top bar and player chips share one row. The schemes row and the zoom buttons stay fixed to the window.
 4. Group names Commission Hall, Whisper Harbour, Brackwater Market and Drowned Vaults are plaque and inset titles; the old SVG board is gone.
 5. Building spaces: the 12 board spaces sit in two columns of six at the right. The 24 overflow spaces ("Beyond the walls") sit in rows along the bottom edge of the world.
+
+### Location plaques
+1. Each location is a plaque: crew socket (left), name bar, reward strip. The effect text that used to be on the board is now the reward icons; the full text is in the tooltip (hover, keyboard focus, long press) and in the button's accessible name.
+2. Occupants are the pawn in the socket (owner colour plus shape); extra occupants show as small shapes in the socket corner. Things left on a location, the Harbour Pilot and a site's owner are tags above the plaque's top edge.
+3. "Outlined in magenta" became "whose socket glows gold" in every prompt.
