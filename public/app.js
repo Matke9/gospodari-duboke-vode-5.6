@@ -1,5 +1,5 @@
 import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
-import { WORLD, ART, INSET_ART, BOX, LOC, COM_GAP, SEND, ZOOM } from '/theme/layout.js';
+import { WORLD, ART, INSET_ART, BOX, LOC, HALL, COM_GAP, SEND, ZOOM } from '/theme/layout.js';
 import { plate, icon as ticon } from '/theme/icons.js';
 import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT, supplyLeft, supplyCap } from '/shared/engine.js';
 
@@ -141,7 +141,7 @@ function bindMap(m) {
 // Plaques that hold locations, and the two module insets. Their names were drawn on the old board; they stay visible here.
 function plaques() {
   const pl = (cls, box, name, kind, opt = {}) => `<div class="${cls}" style="${at(box)}">${plate(box[2], box[3], { kind, ...opt })}<span class="ttl">${name}</span></div>`;
-  return pl('plaque hall', BOX.comHall, 'Commission Hall', 'parchment') + pl('plaque harbour', BOX.harbour, 'Whisper Harbour', 'parchment')
+  return pl('plaque hall', BOX.comHall, 'Commission Hall', 'parchment', { corner: 'point', cut: HALL.point }) + pl('plaque harbour', BOX.harbour, 'Whisper Harbour', 'parchment')
     + ['market', 'vaults'].filter(k => G.opts[k]).map(k => `<div class="inset ${k}" style="${at(BOX[k])}"><img class="art" src="${INSET_ART[k]}" alt="" draggable="false" decoding="async"><span class="nameplate">${esc(MODULES[k].name.replace('The ', ''))}</span></div>`).join('');
 }
 const myTurn = () => actor(G) === G.me, placing = () => myTurn() && !G.pending, pend = () => myTurn() ? G.pending : null;
@@ -184,15 +184,16 @@ const SHORT = { play: 'Play', first: 'First next round', build: 'Build a site' }
 const rewardStrip = ops => ops.map(o => { const i = opIcons(o); return `<span class="rw">${i ?? (o[0] === 'play' ? `<span class="rt">Play</span>${ticon('scheme')}` : `<span class="rt">${SHORT[o[0]] ?? rich(describe([o]).replace(/\.$/, ''))}</span>`)}</span>`; }).join('');
 // Card text with icons spelled out, for accessible names.
 const plain = t => t.replace(/\{(?:(\d+) )?(\w+)\}/g, (m, n, k) => `${n ? n + ' ' : ''}${LABEL[k] || k}`);
-const LOC_SOCKET = .74, LOC_TITLE = .52; // socket width and title-bar height, as parts of the plaque height
+const LOC_SOCKET = .74, LOC_TITLE = .52, LOC_TITLE_BARE = .36; // bare: a space drawn on a group plaque, with no plates of its own // socket width and title-bar height, as parts of the plaque height
 function locPlaque(id, s, box, st) {
-  const [, , w, hh] = box, sw = Math.round(hh * LOC_SOCKET), th = Math.round(hh * LOC_TITLE), rx = sw - 8, name = spotName(id, s), full = describe(s.ops);
+  const [, , w, hh] = box, sw = Math.round(hh * LOC_SOCKET), th = Math.round(hh * (st.bare ? LOC_TITLE_BARE : LOC_TITLE)), rx = sw - 8, name = spotName(id, s), full = describe(s.ops);
   const who = st.occ.map(i => G.players[i].name), seat = st.occ.length ? room.seats[st.occ[0]] : null;
   const pawn = ticon('pawn', { title: seat ? seat.name : 'Empty', color: seat ? COLORS[seat.color] : null, cls: seat ? 'pawn' : 'pawn empty' });
   const label = `${name.replace(/&#\d+;/g, "'")}. ${st.shut ? 'Closed this round. ' : ''}${plain(full)}${who.length ? ` Occupied by ${who.join(' and ')}.` : ''}${s.owner !== undefined ? ` Owner: ${G.players[s.owner].name}.` : ''}`;
-  return `<button class="node loc ${st.small} ${s.module ? 'mod' : ''} ${st.shut ? 'shut' : ''} ${st.can ? 'can' : st.no ? 'no' : ''} ${st.sel ? 'sel' : ''} ${st.occ.length ? 'full' : ''}" style="${at(box)};--sw:${sw}px;--th:${th}px;--rx:${rx}px" data-a="spot" data-id="${id}" aria-label="${esc(label)}">`
-    + `<span class="ttlbar">${plate(w - rx, th, { cut: [0, 16, 0, 0] })}<span class="n">${name}</span></span>`
-    + `<span class="strip">${plate(w - rx - 10, hh - th - 4, { cut: [0, 0, 8, 0], lower: .22 })}<span class="rws">${st.shut ? '<span class="rw"><span class="rt">Closed this round</span></span>' : rewardStrip(s.ops)}</span></span>`
+  const bars = st.bare ? ['', ''] : [plate(w - rx, th, { cut: [0, 16, 0, 0] }), plate(w - rx - 10, hh - th - 4, { cut: [0, 0, 8, 0], lower: .22 })];
+  return `<button class="node loc ${st.bare ? 'bare' : ''} ${st.small} ${s.module ? 'mod' : ''} ${st.shut ? 'shut' : ''} ${st.can ? 'can' : st.no ? 'no' : ''} ${st.sel ? 'sel' : ''} ${st.occ.length ? 'full' : ''}" style="${at(box)};--sw:${sw}px;--th:${th}px;--rx:${rx}px" data-a="spot" data-id="${id}" aria-label="${esc(label)}">`
+    + `<span class="ttlbar">${bars[0]}<span class="n">${name}</span></span>`
+    + `<span class="strip">${bars[1]}<span class="rws">${st.shut ? '<span class="rw"><span class="rt">Closed this round</span></span>' : rewardStrip(s.ops)}</span></span>`
     + `<span class="sock">${plate(sw, hh, { kind: 'gold', cut: 8 })}${plate(sw - 12, hh - 12, { kind: 'slate', cut: 5 })}${pawn}${seat ? `<span class="shape">${piece(st.occ[0])}</span>` : ''}${st.occ.slice(1).map(i => `<span class="more">${piece(i)}</span>`).join('')}</span>`
     + `<span class="tags">${stashTag(id)}${s.owner !== undefined ? `<span class="own">Owner ${piece(s.owner)}</span>` : ''}</span>`
     + `<span class="tip" role="tooltip"><b>${name}</b> ${rich(full)}</span></button>`;
@@ -205,7 +206,7 @@ function nodes() {
     if (!s) { if (base.module) continue; const can = q?.type === 'build' && site !== null && buildCost(G, G.siteRow[site], q.off) <= G.players[G.me].res.gold;
       h += `<button class="node plot ${small} ${can ? 'can' : ''}" style="${pos}" data-a="plot" data-id="${id}"><span class="n">${base.extra ? 'Beyond the walls' : 'Building space'}</span><span>Empty</span></button>`; continue; }
     const occ = G.occ[id] || [], shut = G.blocked.includes(id);
-    h += locPlaque(id, s, box, { small, shut, occ, can: targetable(id), no: myTurn() && !targetable(id), sel: sel === id });
+    h += locPlaque(id, s, box, { small, bare: SPOTS[id]?.group === 'Commission Hall', shut, occ, can: targetable(id), no: myTurn() && !targetable(id), sel: sel === id });
   }
   h = offerRow() + plaques() + h + roundTrack() + penaltyTrack();
   if (sel && placing() && !whyNot(G, G.me, sel)) { const [x, y, w, hh] = LOC[sel]; h += `<button class="btn go sendit" style="${at([x + (w - SEND.w) / 2, y + hh - SEND.overlap, SEND.w, SEND.h])}" data-a="place">${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`; }

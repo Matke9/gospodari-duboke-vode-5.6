@@ -14,7 +14,7 @@ const LOC_W = 290, LOC_H = 124;
 export const BOX = {
   markerTrack: [160, 130, 230, 610],
   comCards: [540, 104, 1236, 200],
-  comHall: [728, 296, 860, 176], // brief: height 150; raised to 176 so its three locations fit inside
+  comHall: [728, 276, 860, 176], // brief: height 150; raised to 176 so its three locations fit inside; y 276 so its pointed ends overlap the cards
   plots: [1930, 110, 480, 670], // brief: 10 spaces; the game has 12 board spaces, so two columns of six
   market: [150, 800, 620, 530],
   vaults: [1790, 800, 620, 530],
@@ -53,13 +53,15 @@ export const LANDMARK = {
 
 // Plaque title band, and inner padding, for plaques that hold locations.
 export const PLAQUE = { title: 40, pad: 12, gap: 10 };
+// Commission Hall: a wide plaque with pointed ends; its name sits along the bottom.
+export const HALL = { point: 44, padX: 56, top: 14, title: 40, gap: 10 };
 
-// n locations side by side inside a plaque, below its title.
-const inside = ([x, y, w, h], ids) => {
-  const { title, pad, gap } = PLAQUE, cw = (w - 2 * pad - gap * (ids.length - 1)) / ids.length, ch = h - title - pad;
-  ids.forEach((id, i) => { LOC[id] = [Math.round(x + pad + i * (cw + gap)), y + title, Math.floor(cw), ch]; });
+// n locations side by side inside a plaque. top and bottom: space kept above and below them; padX: at each end.
+const inside = ([x, y, w, h], ids, { top = PLAQUE.title, bottom = PLAQUE.pad, padX = PLAQUE.pad, gap = PLAQUE.gap } = {}) => {
+  const cw = (w - 2 * padX - gap * (ids.length - 1)) / ids.length, ch = h - top - bottom;
+  ids.forEach((id, i) => { LOC[id] = [Math.round(x + padX + i * (cw + gap)), y + top, Math.floor(cw), ch]; });
 };
-inside(BOX.comHall, ['purse', 'stair', 'notice']);
+inside(BOX.comHall, ['purse', 'stair', 'notice'], { top: HALL.top, bottom: HALL.title, padX: HALL.padX, gap: HALL.gap });
 inside(BOX.harbour, ['q1', 'q2', 'q3']);
 
 // Building spaces: the twelve board spaces in two columns of six, keeping the ids of shared/data.js.

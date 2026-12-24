@@ -87,14 +87,15 @@ export function icon(name, { size, title, color, cls = '' } = {}) {
 export function plate(w, h, { kind = 'parchment', corner = 'chamfer', cut = 10, lower = .16 } = {}) {
   // cut: one size for every corner, or [top left, top right, bottom right, bottom left] for a chamfer
   const o = 1, R = w - o, B = h - o, lim = v => Math.max(0, Math.min(v, w / 2 - o, h / 2 - o)), [ca, cb, cc, cd] = (Array.isArray(cut) ? cut : [cut, cut, cut, cut]).map(lim), c = cc;
-  const edge = corner === 'notch'
+  const P = cut, mid = h / 2; // corner 'point': ends drawn as arrow points, cut long
+  const edge = corner === 'point' ? `M${o + P} ${o}H${R - P}L${R} ${mid}L${R - P} ${B}H${o + P}L${o} ${mid}Z` : corner === 'notch'
     ? `M${o + c} ${o}H${R - c}A${c} ${c} 0 0 0 ${R} ${o + c}V${B - c}A${c} ${c} 0 0 0 ${R - c} ${B}H${o + c}A${c} ${c} 0 0 0 ${o} ${B - c}V${o + c}A${c} ${c} 0 0 0 ${o + c} ${o}Z`
     : `M${o + ca} ${o}H${R - cb}L${R} ${o + cb}V${B - cc}L${R - cc} ${B}H${o + cd}L${o} ${B - cd}V${o + ca}Z`;
-  const y0 = Math.min(B - c, B - Math.max(3, h * lower)), d = 1.5; // lower band starts above the bottom cut
-  const band = corner === 'notch'
+  const y0 = corner === 'point' ? B - Math.max(3, h * lower) : Math.min(B - c, B - Math.max(3, h * lower)), d = 1.5; // lower band starts above the bottom cut
+  const band = corner === 'point' ? `M${o} ${y0}H${R}V${B}H${o}Z` : corner === 'notch'
     ? `M${o} ${y0}H${R}V${B - c}A${c} ${c} 0 0 0 ${R - c} ${B}H${o + c}A${c} ${c} 0 0 0 ${o} ${B - c}Z`
     : `M${o} ${y0}H${R}V${B - cc}L${R - cc} ${B}H${o + cd}L${o} ${B - cd}Z`;
-  const bevel = corner === 'notch'
+  const bevel = corner === 'point' ? `M${o + d * 2} ${mid}L${o + P + d * .6} ${o + d}H${R - P}` : corner === 'notch'
     ? `M${o + d} ${B - c - d}V${o + c + d}A${c + d} ${c + d} 0 0 0 ${o + c + d} ${o + d}H${R - c - d}`
     : `M${o + d} ${B - cd}V${o + ca + d * .4}L${o + ca + d * .4} ${o + d}H${R - cb}`;
   const id = 'pl' + Math.random().toString(36).slice(2, 8);
