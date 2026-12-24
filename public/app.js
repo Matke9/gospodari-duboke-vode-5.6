@@ -30,6 +30,9 @@ const T2S = { orange: 'dockhand', black: 'smuggler', purple: 'navigator', white:
 const ticon = (name, o = {}) => { const k = T2S[name]; if (!k) return themeIcon(name, o); const l = esc(o.title || LABEL[k] || k); return `<svg class="ico ico-${name} ${o.cls || ''}" viewBox="0 0 20 20" role="img" aria-label="${l}"><title>${l}</title>${SHAPES[k]}</svg>`; };
 const vp = t => t.replace(/\{[^}]*\}|\b([Rr])enown\b/g, (m, r) => r ? (r === 'R' ? 'Victory points' : 'victory points') : m); // display name only; data keeps renown
 const rich = t => vp(esc(t)).replace(/\{(?:(\d+) )?(\w+)\}/g, (m, n, k) => SHAPES[k] ? icon(k, n) : m);
+// A patron's trades carry the same swatch and colour as the commission labels, so the resource to collect shows from the first turn.
+const TRADE_WORD = new RegExp(`\\bper (${Object.values(TRADES).join('|')})\\b`, 'g'), TRADE_KEY = Object.fromEntries(Object.entries(TRADES).map(([k, v]) => [v, k]));
+const patronText = pa => rich(describePatron(pa)).replace(TRADE_WORD, (m, w) => `per <span class="tr ${TRADE_KEY[w]}">${w}</span>`);
 const COLORS = ['#c8371b', '#1c66b8', '#2c7d3d', '#e8b11a', '#7c3a93', '#20292e', '#e0701a', '#d65a9a'];
 const PIECES = ['<circle cx="12" cy="12" r="10"/>', '<rect x="2.500" y="2.500" width="19" height="19"/>', '<path d="M12 1l11 21H1z"/>', '<path d="M12 1l11 11-11 11L1 12z"/>', '<path d="M7 2h10l6 10-6 10H7L1 12z"/>', '<path d="M8 1h8v7h7v8h-7v7H8v-7H1V8h7z"/>', '<path d="M12 1l3.200 7.300 7.800.8-5.900 5.300 1.700 7.800-6.800-4-6.800 4 1.700-7.800L1 9.100l7.800-.8z"/>', '<path d="M12 22C4 16 1 12 1 7.500 1 4 3.500 2 6.500 2 9 2 11 3.500 12 5.500 13 3.500 15 2 17.500 2 20.500 2 23 4 23 7.500 23 12 20 16 12 22z"/>'];
 // Pranks only change what is drawn, never what is legal.
@@ -308,7 +311,7 @@ function body() {
   if (tab === 'mine') { const pa = PATRONS[me.patron], sc = scorePlayer(G, G.me), av = supplyLeft(G);
     return `${resRow(me)}<p class="muted">In the supply: ${GOODS.map(x => icon(x, av[x])).join(' ')}</p>${G.opts.market ? markNote() : ''}<p class="muted">${me.crew} crew left, ${me.hand.length} scheme${me.hand.length === 1 ? '' : 's'}${me.mate ? ', you have the First Mate' : ''}${G.pilot?.next === G.me ? ', you have engaged the Harbour Pilot' : ''}.</p>`
       + `<h3>Commissions in hand</h3>${ready(me.coms) || '<p class="muted">None. Visit the Commission Hall to take one.</p>'}`
-      + `<h3>Your patron (secret)</h3><div class="cd ksch patron"><b>${esc(pa.name)}</b> <span class="muted">${esc(pa.line)}</span><br>${rich(describePatron(pa))}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div>`
+      + `<h3>Your patron (secret)</h3><div class="cd ksch patron"><b>${esc(pa.name)}</b> <span class="muted">${esc(pa.line)}</span><br>${patronText(pa)}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div>`
       + `<h3>Completed</h3>${me.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
   if (/^p\d+$/.test(tab)) { const i = +tab.slice(1), p = G.players[i];
     return `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${nm(i)}</b><span class="muted">House ${HOUSES[room.seats[i].color]}${room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} scheme${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed${p.mate ? ', has the First Mate' : ''}${G.pilot?.next === i ? ', has engaged the Harbour Pilot' : ''}.</p></div>`
@@ -319,7 +322,7 @@ function body() {
 }
 function results() {
   const o = G.players.map((_, i) => i).sort((a, b) => G.results[b].total - G.results[a].total || G.players[b].res.gold - G.players[a].res.gold);
-  dlg.innerHTML = `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${nm(i)}</b><b>${r.total}</b></div><p>Victory points ${r.renown}, patron ${r.patron}, adventurers ${r.adventurers}, gold ${r.gold}${G.opts.market ? `, markers ${r.markers}` : ''}. ${G.players[i].res.gold} gold left.</p><p class="muted">Served ${esc(pa.name)}: ${rich(describePatron(pa))}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
+  dlg.innerHTML = `<h2>${G.winners.map(i => nm(i)).join(' and ')} won</h2>${o.map(i => { const r = G.results[i], pa = PATRONS[G.players[i].patron]; return `<div class="sc"><div class="h">${piece(i)}<b>${nm(i)}</b><b>${r.total}</b></div><p>Victory points ${r.renown}, patron ${r.patron}, adventurers ${r.adventurers}, gold ${r.gold}${G.opts.market ? `, markers ${r.markers}` : ''}. ${G.players[i].res.gold} gold left.</p><p class="muted">Served ${esc(pa.name)}: ${patronText(pa)}</p></div>`; }).join('')}<div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
   if (!dlg.open) dlg.showModal();
 }
 // In the rules, each word that has a symbol is followed by that symbol in brackets. Headings and names are left alone.
