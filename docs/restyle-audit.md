@@ -123,3 +123,7 @@ Nothing found unreachable.
 1. A pawn drops onto its socket and settles (320 ms). Gold, adventurers and renown gained fly from the location to the player's column, and the number counts up (380 ms flight, 300 ms count). A marker flies from its tile on the marker track to the player's marker cell. At a new round the gold round marker slides to the next tile (400 ms). Drawers slide (260 ms); scheme cards rise (180 ms).
 2. All of it starts after the new state is drawn and uses no pointer events, so clicks are never delayed and the game's timing is unchanged. Durations are tokens in `public/theme/tokens.css`.
 3. Under reduced motion: no flights, drops, slides or transitions.
+
+### Final check
+1. The temporary /style-preview page, its files and its server alias are removed. Unused rules removed: the market and vault plate kinds, the old schemes-row, chip and side-panel colours, and the `.inset .ttl` selector. The lobby keeps its original look.
+2. Commission card body text and long scheme names may be shortened on the board at small sizes; the full text is in the drawers and on the raised card.

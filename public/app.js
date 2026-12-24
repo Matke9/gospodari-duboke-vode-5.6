@@ -110,7 +110,8 @@ function applyCam(ease) {
   const a = WORLD.w * cam.k, b = worldH() * cam.k;
   cam.x = a <= A.w ? A.l + (A.w - a) / 2 : Math.min(A.l, Math.max(A.l + A.w - a, cam.x)); cam.y = b <= A.h ? A.t + (A.h - b) / 2 : Math.min(A.t, Math.max(A.t + A.h - b, cam.y));
   for (const e of [w, $('.maplayer')]) { e.classList.toggle('ease', !!ease); e.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`; }
-  w.style.setProperty('--k', cam.k); w.classList.toggle('cramped', cam.k < .5);
+  // Text sizes depend on --k, so it is updated once zooming pauses, not on every frame; the transform alone moves the board meanwhile.
+  clearTimeout(kTimer); const setK = () => { w.style.setProperty('--k', cam.k); w.classList.toggle('cramped', cam.k < .5); }; if (!w.style.getPropertyValue('--k')) setK(); else kTimer = setTimeout(setK, 140);
   // A track partly out of view gets its compact copy at the window edge.
   const out = ([x, y, bw, bh]) => cam.x + x * cam.k < A.l - 2 || cam.y + y * cam.k < A.t - 2 || cam.x + (x + bw) * cam.k > A.l + A.w + 2 || cam.y + (y + bh) * cam.k > A.t + A.h + 2;
   const tb = $('.table'); tb.classList.toggle('pen-out', !!G?.opts.market && out(BOX.markerTrack)); tb.classList.toggle('rounds-out', out([BOX.roundTrack[0], BOX.roundTrack[1] - 12, BOX.roundTrack[2], BOX.roundTrack[3] + 44]));
@@ -124,7 +125,7 @@ function frameStage() {
   const t = $('.table'); if (!t || !G) return; t.style.setProperty('--hud-t', $('.hudtop').offsetHeight + 'px'); t.style.setProperty('--hud-b', $('.hand').offsetHeight + 'px');
   if (cam.fitted) fit(); else applyCam();
 }
-let dragged = false;
+let dragged = false, kTimer = 0;
 function bindMap(m) {
   const pts = new Map(); let gap = 0;
   m.addEventListener('pointerdown', e => { if (!pts.size) dragged = false; pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); gap = 0; });

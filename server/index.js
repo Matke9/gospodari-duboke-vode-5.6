@@ -25,7 +25,6 @@ const server = http.createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     if (path === '/health') { res.end('ok'); return; }
-    if (path === '/style-preview') path = '/style-preview.html'; // temporary page for the board restyle
     const base = path.startsWith('/shared/') ? ROOT : join(ROOT, 'public'), file = normalize(join(base, path === '/' ? 'index.html' : path));
     const allowed = path.startsWith('/shared/') ? join(ROOT, 'shared') + sep : base + sep;
     if (!file.startsWith(allowed) || !TYPES[extname(file)]) throw 0;
