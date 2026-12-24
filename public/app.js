@@ -1,10 +1,12 @@
-import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, BOARDS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
+import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
+import { WORLD, ART, BOX, LOC, COM_GAP, SEND, ZOOM } from '/theme/layout.js';
+import { plate } from '/theme/icons.js';
 import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT, supplyLeft, supplyCap } from '/shared/engine.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('floodmark.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('floodmark.' + k, JSON.stringify(v)); } catch { /* storage may be blocked */ } } };
-let ws, room = null, G = null, tab = 'mine', sel = null, mix = {}, give = {}, site = null, seedGood = null, askKey = '', opened = false, resultsShown = false;
+let ws, room = null, G = null, tab = 'mine', sel = null, mix = {}, give = {}, site = null, seedGood = null, askKey = '', opened = false, resultsShown = false, drawerOpen = store.get('drawer') ?? true;
 
 // ---------- icons: adventurers are cubes drawn as a hexagon with three edges meeting in the middle ----------
 const cube = (fill, edge) => `<path d="M10 1.500l7.400 4.250v8.500L10 18.500l-7.400-4.250v-8.500z" fill="${fill}" stroke="#14262e" stroke-linejoin="round"/><path d="M10 10L2.600 5.750M10 10l7.400-4.250M10 10v8.500" stroke="${edge}" stroke-linecap="round"/>`;
@@ -88,82 +90,86 @@ function lobby() {
 }
 
 // ---------- map ----------
-const cam = { x: 0, y: 0, k: 1 };
+const cam = { x: 0, y: 0, k: 1, fitted: true };
 const shownPlots = () => { const free = Object.keys(PLOTS).filter(i => !G.plots[i]), full = !free.some(i => !PLOTS[i].extra); return Object.keys(PLOTS).filter(i => !PLOTS[i].extra || G.plots[i] || (full && i === free[0])); };
-const worldH = () => Math.max(1090, ...shownPlots().map(i => PLOTS[i].y + 120));
+const worldH = () => Math.max(WORLD.h, ...shownPlots().map(i => LOC[i][1] + LOC[i][3] + 20));
+const at = ([x, y, w, h]) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
+// The part of the window the board may use: below the top HUD, above the schemes row, beside or above an open drawer.
+function area() {
+  const m = $('.map'), pad = 8, top = $('.hudtop').getBoundingClientRect().bottom; let r = m.clientWidth, b = Math.min(m.clientHeight, $('.hand').getBoundingClientRect().top);
+  if (drawerOpen) { const d = $('.side').getBoundingClientRect(); if (d.left > m.clientWidth / 2) r = d.left; else b = Math.min(b, d.top); }
+  return { l: pad, t: top + pad, w: Math.max(50, r - 2 * pad), h: Math.max(50, b - top - 2 * pad) };
+}
+const fitK = (A = area()) => Math.min(A.w / WORLD.w, A.h / worldH());
+// Zoom never goes below the fitted view, and the board never leaves its area: centred while it is smaller, edge to edge once larger.
 function applyCam(ease) {
-  const m = $('.map'), w = $('.world'); if (!m) return; const W = m.clientWidth, H = m.clientHeight, a = 2000 * cam.k, b = (G ? worldH() : 1090) * cam.k;
-  cam.x = a < W ? (W - a) / 2 : Math.min(60, Math.max(W - a - 180, cam.x)); cam.y = b < H ? (H - b) / 2 : Math.min(60, Math.max(H - b - 120, cam.y));
-  w.classList.toggle('ease', !!ease); w.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`; w.style.setProperty('--k', cam.k);
+  const w = $('.world'); if (!w) return; const A = area(); cam.k = Math.min(Math.max(ZOOM.max, fitK(A)), Math.max(fitK(A), cam.k));
+  const a = WORLD.w * cam.k, b = worldH() * cam.k;
+  cam.x = a <= A.w ? A.l + (A.w - a) / 2 : Math.min(A.l, Math.max(A.l + A.w - a, cam.x)); cam.y = b <= A.h ? A.t + (A.h - b) / 2 : Math.min(A.t, Math.max(A.t + A.h - b, cam.y));
+  for (const e of [w, $('.maplayer')]) { e.classList.toggle('ease', !!ease); e.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`; }
+  w.style.setProperty('--k', cam.k);
 }
-function zoomAt(px, py, f, ease) { const k = Math.min(2.2, Math.max(.16, cam.k * f)); cam.x = px - (px - cam.x) * k / cam.k; cam.y = py - (py - cam.y) * k / cam.k; cam.k = k; applyCam(ease); }
-function fit(ease) { // frame the city board and whichever module boards are in play
-  const m = $('.map'), x0 = G.opts.market ? BOARDS.market.x - 10 : BOARDS.city.x - 10, x1 = G.opts.vaults ? BOARDS.vaults.x + BOARDS.vaults.w + 10 : BOARDS.city.x + BOARDS.city.w + 10;
-  const small = m.clientWidth < 600; const h = worldH(); cam.k = Math.max(small ? .34 : .2, Math.min(m.clientWidth / (x1 - x0), m.clientHeight / (h + 20))); cam.x = m.clientWidth / 2 - (x0 + x1) / 2 * cam.k; cam.y = m.clientHeight / 2 - h / 2 * cam.k; applyCam(ease);
+function zoomAt(px, py, f, ease) { const A = area(), k = Math.min(Math.max(ZOOM.max, fitK(A)), Math.max(fitK(A), cam.k * f)); cam.x = px - (px - cam.x) * k / cam.k; cam.y = py - (py - cam.y) * k / cam.k; cam.k = k; cam.fitted = false; applyCam(ease); }
+function fit(ease) { cam.k = fitK(); cam.fitted = true; applyCam(ease); }
+const centre = f => { const A = area(); zoomAt(A.l + A.w / 2, A.t + A.h / 2, f, true); };
+// HUD heights decide where the drawer sits and how much room the board has.
+function frameStage() {
+  const t = $('.table'); if (!t || !G) return; t.style.setProperty('--hud-t', $('.hudtop').offsetHeight + 'px'); t.style.setProperty('--hud-b', $('.hand').offsetHeight + 'px');
+  if (cam.fitted) fit(); else applyCam();
 }
-const centre = f => { const m = $('.map'); zoomAt(m.clientWidth / 2, m.clientHeight / 2, f, true); };
 let dragged = false;
 function bindMap(m) {
   const pts = new Map(); let gap = 0;
-  m.addEventListener('pointerdown', e => { if (e.target.closest('.zoom')) return; if (!pts.size) dragged = false; pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); gap = 0; });
+  m.addEventListener('pointerdown', e => { if (!pts.size) dragged = false; pts.set(e.pointerId, { x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY }); gap = 0; });
   m.addEventListener('pointermove', e => {
     const p = pts.get(e.pointerId); if (!p) return; const dx = e.clientX - p.x, dy = e.clientY - p.y;
     if (!dragged && pts.size === 1 && Math.hypot(e.clientX - p.sx, e.clientY - p.sy) < 7) return;
-    if (!dragged) { dragged = true; m.classList.add('drag'); } p.x = e.clientX; p.y = e.clientY;
+    if (!dragged) { dragged = true; m.classList.add('drag'); } p.x = e.clientX; p.y = e.clientY; cam.fitted = false;
     if (pts.size === 1) { cam.x += dx; cam.y += dy; applyCam(); }
     else { const [a, b] = [...pts.values()], r = m.getBoundingClientRect(), d = Math.hypot(a.x - b.x, a.y - b.y); cam.x += dx / 2; cam.y += dy / 2; if (gap) zoomAt((a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top, d / gap); gap = d; }
   });
   const up = e => { pts.delete(e.pointerId); gap = 0; if (!pts.size) m.classList.remove('drag'); }; addEventListener('pointerup', up); addEventListener('pointercancel', up);
-  m.addEventListener('click', e => { if (dragged && !e.target.closest('.zoom')) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true);
+  m.addEventListener('click', e => { if (dragged) { e.stopPropagation(); e.preventDefault(); dragged = false; } }, true); // a drag is never a click on a location
   m.addEventListener('wheel', e => { e.preventDefault(); const r = m.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * (e.deltaMode ? .04 : .0014))); }, { passive: false });
-  new ResizeObserver(() => applyCam()).observe(m);
+  const ro = new ResizeObserver(frameStage); for (const e of [m, $('.hudtop'), $('.hand'), $('.side')]) ro.observe(e);
 }
-function chart() {
-  let roofs = '', seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, c = BOARDS.city;
-  // small blocks of houses in the gaps between locations
-  for (let i = 0; i < 260; i++) { const x = c.x + 20 + r() * (c.w - 40), y = c.y + 140 + r() * (c.h - 280), w = 10 + r() * 20, h = 8 + r() * 13; roofs += `<rect x="${x | 0}" y="${y | 0}" width="${w | 0}" height="${h | 0}" transform="rotate(${(r() * 24 - 12) | 0} ${x | 0} ${y | 0})"/>`; }
-  const grp = (txt, x, y) => `<text x="${x}" y="${y}">${txt}</text>`;
-  const side = k => { const b = BOARDS[k]; return G.opts[k] ? `<g><rect x="${b.x + 6}" y="${b.y + 8}" width="${b.w}" height="${b.h}" rx="14" fill="#14262e" opacity=".25"/><rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="14" fill="${k === 'vaults' ? '#bcd9e0' : '#e9d3c3'}" stroke="#14262e" stroke-width="3"/><text x="${b.x + b.w / 2}" y="${b.y + 62}" text-anchor="middle" font-size="25">${MODULES[k].name.replace('The ', '')}</text></g>` : ''; };
-  return `<svg viewBox="0 0 2000 1090" aria-hidden="true"><rect x="-1000" y="-1000" width="4000" height="3090" fill="#cfe5ea"/>
-  <g font-family="News,serif" font-style="italic" font-weight="600" fill="#2f6679">${side('market')}${side('vaults')}</g>
-  <rect x="${c.x + 8}" y="${c.y + 10}" width="${c.w}" height="${c.h}" rx="18" fill="#14262e" opacity=".25"/><rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" rx="18" fill="#efe3b8" stroke="#14262e" stroke-width="3"/>
-  <rect x="${c.x + 140}" y="${c.y + 138}" width="${c.w - 280}" height="${c.h - 276}" rx="10" fill="#f6ebc8" stroke="#8f8559" stroke-dasharray="10 6"/>
-  <g fill="#c5b98a" fill-opacity=".45" stroke="#8f8559" stroke-opacity=".4">${roofs}</g>
-  <rect x="545" y="8" width="670" height="356" rx="12" fill="#f3dfb0" stroke="#8f0c3d" stroke-width="2.500"/>
-  <g font-family="News,serif" font-style="italic" font-weight="600" font-size="24" fill="#8f0c3d">${grp('Commission Hall', 560, 37)}${grp('Whisper Harbour', 560, 714)}</g>
-</svg>`;
+// Plaques that hold locations, and the two module insets. Their names were drawn on the old board; they stay visible here.
+function plaques() {
+  const pl = (cls, box, name, kind, opt = {}) => `<div class="${cls}" style="${at(box)}">${plate(box[2], box[3], { kind, ...opt })}<span class="ttl">${name}</span></div>`;
+  return pl('plaque hall', BOX.comHall, 'Commission Hall', 'parchment') + pl('plaque harbour', BOX.harbour, 'Whisper Harbour', 'parchment')
+    + ['market', 'vaults'].filter(k => G.opts[k]).map(k => pl('inset ' + k, BOX[k], esc(MODULES[k].name.replace('The ', '')), k === 'vaults' ? 'vault' : 'market', { corner: 'notch', cut: 18 })).join('');
 }
 const myTurn = () => actor(G) === G.me, placing = () => myTurn() && !G.pending, pend = () => myTurn() ? G.pending : null;
 function targetable(id) { const q = pend(); return placing() ? !whyNot(G, G.me, id) : q?.type === 'seed' ? !!seedGood && q.targets.includes(id) && !q.used.includes(id) : q && ['block', 'copy', 'retrieve', 'reassign', 'stash', 'claim', 'plant'].includes(q.type) && q.targets.includes(id); }
 const stashTag = id => (G.stash[id] ? `<span class="own stash">On it: ${rich(list(G.stash[id]))}</span>` : '') + (G.heap?.[id] ? `<span class="own stash">On it: ${icon('marker', G.heap[id])}</span>` : '') + (G.pile?.[id] && Object.keys(G.pile[id]).length ? `<span class="own stash">Piled: ${rich(list(G.pile[id]))}</span>` : '') + (G.pilot?.spot === id ? '<span class="own stash">Pilot</span>' : '');
 // Commissions on offer, shown on the board above the Commission Hall. While you are choosing one they can be clicked.
-const offerRow = () => { const pick = pend()?.type === 'com'; return `<div class="offers" style="left:560px;top:48px">${G.comRow.map((id, i) => comCard(id, pick ? `data-a="index" data-i="${i}"` : '', pick)).join('')}</div>`; };
+const offerRow = () => { const pick = pend()?.type === 'com'; return `<div class="offers" style="${at(BOX.comCards)};gap:${COM_GAP}px">${G.comRow.map((id, i) => comCard(id, pick ? `data-a="index" data-i="${i}"` : '', pick)).join('')}</div>`; };
 // Round track: a ruby on each round still to come (sites on offer gain 1 renown when it starts), and the extra crew marked.
 function roundTrack() {
   let h = '';
   for (let r = 1; r <= G.rounds; r++) h += `<span class="rd ${r < G.round ? 'past' : r === G.round ? 'cur' : ''}"><span class="c"><b>${r}</b>${r > G.round ? icon('renown') : ''}</span>${r === EXTRA_CREW_ROUND ? `<small>+1 crew ${piece(G.me)}</small>` : ''}</span>`;
-  return `<div class="trk" style="left:560px;top:846px" title="A ruby: each site on offer gains 1 renown when that round starts"><span class="lbl">Rounds</span>${h}</div>`;
+  return `<div class="trk rounds" style="${at(BOX.roundTrack)}" title="A ruby: each site on offer gains 1 renown when that round starts"><span class="lbl">Rounds</span>${h}</div>`;
 }
 // Marker track (Brackwater Market): every skull, taken or not, and the renown each held marker costs once its space is emptied.
 function penaltyTrack() {
   if (!G.opts.market) return '';
   const t = markTotal(G), rate = markRate(t); let h = '', j = 0;
   for (let sp = 1; sp <= 9; sp++) { let sk = ''; for (let k = 0; k < (sp === 1 ? 1 : 3); k++) sk += `<span class="${j++ < t ? 'gone' : ''}">${icon('marker')}</span>`; h += `<span class="sp ${rate === sp && t < TRACK ? 'cur' : ''}"><b>-${sp} ${icon('renown')}</b><span class="sk">${sk}</span></span>`; }
-  return `<div class="trk pen" style="left:560px;top:952px" title="Each marker held at the end costs the renown of the farthest emptied space"><span class="lbl">Markers ${TRACK - Math.min(t, TRACK)}/${TRACK}</span>${h}<span class="sp ${t >= TRACK ? 'cur' : ''}"><b>-${EMPTY_TRACK} ${icon('renown')}</b><small>each, at once, when empty</small></span></div>`;
+  return `<div class="trk pen" style="${at(BOX.markerTrack)}" title="Each marker held at the end costs the renown of the farthest emptied space"><span class="lbl">Markers ${TRACK - Math.min(t, TRACK)}/${TRACK}</span>${h}<span class="sp ${t >= TRACK ? 'cur' : ''}"><b>-${EMPTY_TRACK} ${icon('renown')}</b><small>each, at once, when empty</small></span></div>`;
 }
 function nodes() {
   const q = pend(); let h = '';
   const show = new Set(shownPlots());
   for (const [id, base] of [...Object.entries(SPOTS), ...Object.entries(PLOTS).filter(([i]) => show.has(i))]) {
-    const s = spotInfo(G, id), pos = `left:${base.x}px;top:${base.y}px`;
+    const s = spotInfo(G, id), box = LOC[id], pos = at(box), small = box[3] < 110 ? 'small' : '';
     if (!s) { if (base.module) continue; const can = q?.type === 'build' && site !== null && buildCost(G, G.siteRow[site], q.off) <= G.players[G.me].res.gold;
-      h += `<button class="node plot ${can ? 'can' : ''}" style="${pos}" data-a="plot" data-id="${id}"><span class="n">${base.extra ? 'Beyond the walls' : 'Building space'}</span><span>Empty</span></button>`; continue; }
+      h += `<button class="node plot ${small} ${can ? 'can' : ''}" style="${pos}" data-a="plot" data-id="${id}"><span class="n">${base.extra ? 'Beyond the walls' : 'Building space'}</span><span>Empty</span></button>`; continue; }
     const occ = G.occ[id] || [], shut = G.blocked.includes(id);
-    h += `<button class="node ${s.module ? 'mod' : ''} ${shut ? 'shut' : ''} ${targetable(id) ? 'can' : myTurn() ? 'no' : ''} ${sel === id ? 'sel' : ''}" style="${pos}" data-a="spot" data-id="${id}"><span class="n">${spotName(id, s)}</span><span class="t">${shut ? 'Closed this round' : rich(describe(s.ops))}</span><span class="slots">${occ.map(piece).join('')}${occ.length ? '' : '<span class="slot"></span>'}${stashTag(id)}${s.owner !== undefined ? `<span class="own">Owner ${piece(s.owner)}</span>` : ''}</span></button>`;
+    h += `<button class="node ${small} ${s.module ? 'mod' : ''} ${shut ? 'shut' : ''} ${targetable(id) ? 'can' : myTurn() ? 'no' : ''} ${sel === id ? 'sel' : ''}" style="${pos}" data-a="spot" data-id="${id}">${plate(box[2], box[3], { cut: small ? 7 : 10 })}<span class="n">${spotName(id, s)}</span><span class="t">${shut ? 'Closed this round' : rich(describe(s.ops))}</span><span class="slots">${occ.map(piece).join('')}${occ.length ? '' : '<span class="slot"></span>'}${stashTag(id)}${s.owner !== undefined ? `<span class="own">Owner ${piece(s.owner)}</span>` : ''}</span></button>`;
   }
-  h += offerRow() + roundTrack() + penaltyTrack();
-  if (sel && placing() && !whyNot(G, G.me, sel)) { const s = SPOTS[sel] || PLOTS[sel]; h += `<button class="btn go sendit" style="left:${s.x}px;top:${s.y + 60}px" data-a="place">${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`; }
-  $('.world').style.height = worldH() + 'px';
+  h = offerRow() + plaques() + h + roundTrack() + penaltyTrack();
+  if (sel && placing() && !whyNot(G, G.me, sel)) { const [x, y, w, hh] = LOC[sel]; h += `<button class="btn go sendit" style="${at([x + (w - SEND.w) / 2, y + hh - SEND.overlap, SEND.w, SEND.h])}" data-a="place">${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`; }
+  $('.world').style.width = WORLD.w + 'px'; $('.world').style.height = worldH() + 'px';
   return h;
 }
 
@@ -264,20 +270,20 @@ function prankNote() { // always say why the screen looks wrong
 }
 function render() {
   if (!G) { lobby(); return; }
-  const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; seedGood = null; }
+  const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; seedGood = null; if (G.pending && myTurn() && !drawerOpen) { drawerOpen = true; store.set('drawer', true); } } // a new choice for you opens the panel that asks it
   if (!$('.table')) {
-    app.innerHTML = `<div class="table"><header class="bar"></header><nav class="who" aria-label="Players"></nav><aside class="left"><div class="lsites"></div>${feedBox()}</aside><section class="map" aria-label="City board"><div class="world"></div><div class="zoom"><button data-a="zin" aria-label="Zoom in">+</button><button data-a="zout" aria-label="Zoom out">-</button><button class="fit" data-a="fit">Fit</button></div></section><aside class="side"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
+    app.innerHTML = `<div class="table"><div class="maplayer" aria-hidden="true"><div class="art" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Players"></nav></div><div class="zoom"><button data-a="zin" aria-label="Zoom in">+</button><button data-a="zout" aria-label="Zoom out">-</button><button class="fit" data-a="fit">Fit</button></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
   }
-  $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span>${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `<span class="st">Extra crew from round ${EXTRA_CREW_ROUND}</span>` : ''}<span class="clock" aria-label="Time left this turn" hidden></span><span class="sp"></span><button data-a="rules">Rules</button>`; tick();
-  $('.world').innerHTML = chart() + nodes(); if (!opened) { opened = true; fit(); }
+  $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span>${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `<span class="st">Extra crew from round ${EXTRA_CREW_ROUND}</span>` : ''}<span class="clock" aria-label="Time left this turn" hidden></span><span class="sp"></span><button data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button><button data-a="rules">Rules</button>`; tick();
+  $('.world').innerHTML = nodes();
   $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt() + prankNote();
-  $('.table').className = ['table', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].filter(t => pranked(G.me, t))].join(' ');
+  $('.table').className = ['table', drawerOpen ? 'open' : '', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].filter(t => pranked(G.me, t))].join(' ');
   $('.tabs').innerHTML = [['mine', 'My house'], ['offers', 'On offer'], ['rivals', 'Players'], ['log', 'Chat']].map(([k, n]) => `<button role="tab" class="${k === 'log' ? 'narrow' : ''}" aria-selected="${tab === k}" data-a="tab" data-k="${k}">${n}</button>`).join('');
   $('.body').innerHTML = body(); $('.side').classList.toggle('chatting', tab === 'log'); document.title = `${myTurn() ? 'Your turn: ' : ''}${G.players[G.me].name}, Floodmark`;
   $('.who').innerHTML = G.players.map((p, i) => { const on = actor(G) === i; return `<button class="${on ? 'on' : ''}" data-a="tab" data-k="rivals" ${on ? 'aria-current="true"' : ''}>${piece(i)}<span><b>${nm(i)}${i === G.me ? ' (you)' : ''}</b><small>${on ? 'Playing now' : room.seats[i].online ? 'Waiting' : 'Offline'}</small></span><span class="nums">${icon('renown', p.res.renown)}<small>${p.crew} crew</small></span></button>`; }).join('');
   const who = $('.who'), lit = who.querySelector('.on'); if (lit) who.scrollLeft = lit.offsetLeft - who.offsetLeft - (who.clientWidth - lit.offsetWidth) / 2;
-  $('.lsites').innerHTML = `<h3>Sites to build</h3>${siteRow()}`;
   $('.hand').classList.toggle('pick', ['play', 'discard'].includes(pend()?.type)); $('.hand').innerHTML = `<h3>${pend()?.type === 'play' ? 'Play one of these' : pend()?.type === 'discard' ? 'Discard one' : 'Your schemes'}</h3>${G.players[G.me].hand.map(id => schemeCard(id, `data-a="scheme" data-id="${id}"`)).join('') || '<p class="muted">None. The Bell Tower and the Back Stair let you draw one.</p>'}`;
+  if (!opened) { opened = true; cam.fitted = true; } frameStage();
   document.querySelectorAll('.feedlist').forEach(e => { const end = e.scrollHeight - e.scrollTop - e.clientHeight < 60; e.innerHTML = feed(); if (end) e.scrollTop = e.scrollHeight; });
   if (G.step === 'over' && !resultsShown) { resultsShown = true; results(); } if (G.step !== 'over' && resultsShown) { resultsShown = false; dlg.close(); }
 }
@@ -286,7 +292,7 @@ function render() {
 const actions = {
   rules, results, close: () => dlg.close(), start: () => send({ t: 'start' }), cover: () => send({ t: 'cover' }), lobby: () => send({ t: 'lobby' }), color: d => send({ t: 'color', color: +d.i }), remove: d => send({ t: 'remove', seat: +d.i }),
   invite: async () => { const u = location.origin + '/?room=' + room.code; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { toast(u); } },
-  zin: () => centre(1.35), zout: () => centre(1 / 1.35), fit: () => fit(true), tab: d => { tab = d.k; render(); $('.body').scrollTop = 0; },
+  zin: () => centre(ZOOM.step), zout: () => centre(1 / ZOOM.step), fit: () => fit(true), drawer: () => { drawerOpen = !drawerOpen; store.set('drawer', drawerOpen); cam.fitted = true; render(); }, tab: d => { tab = d.k; render(); $('.body').scrollTop = 0; },
   spot: d => { const q = pend(); if (q) { if (targetable(d.id)) move(q.type === 'seed' ? { spot: d.id, good: seedGood } : { spot: d.id }); else if (q.type === 'seed' && !seedGood) toast('Choose an adventurer first'); return; } sel = sel === d.id ? null : d.id; render(); },
   scheme: d => {
     if (pend()?.type === 'discard') { move({ card: d.id }); return; }

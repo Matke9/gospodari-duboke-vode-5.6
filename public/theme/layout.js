@@ -1,0 +1,71 @@
+// Board restyle: every board coordinate in one place (rule 9 of "Board restyle" in CLAUDE.md).
+// Units are world units. Boxes are [x, y, width, height] from the top left of the 2560 x 1440 world.
+// Also read by scripts/generate-map, so the artwork and the board stay in step.
+
+export const WORLD = { w: 2560, h: 1440 };
+// The map artwork is larger than the world and centred on it: world (x, y) is artwork (x + 640, y + 360).
+export const ART = { x: -640, y: -360, w: 3840, h: 2160 };
+
+const LOC_W = 290, LOC_H = 124;
+
+// Plaques, insets, card rows and tracks. Small moves from the brief are noted.
+export const BOX = {
+  markerTrack: [160, 130, 230, 610],
+  comCards: [540, 104, 1236, 200],
+  comHall: [728, 296, 860, 190], // brief: height 150; raised to 190 so its three locations fit inside
+  plots: [1930, 110, 480, 670], // brief: 10 spaces; the game has 12 board spaces, so two columns of six
+  market: [150, 800, 620, 530],
+  vaults: [1790, 800, 620, 530],
+  harbour: [940, 1000, 680, 200], // brief: x 970, width 620; widened so "Middle Berth" fits
+  roundTrack: [850, 1230, 856, 84],
+  overflow: [150, 1340, 2260, 92], // sites built beyond the walls, once all 12 spaces are taken
+};
+
+// Locations that stand alone on the map.
+export const LOC = {
+  dock: [460, 496, LOC_W, LOC_H], // brief: y 480; moved down 16 to clear the taller Commission Hall plaque
+  bell: [1020, 500, LOC_W, LOC_H],
+  eel: [1590, 480, LOC_W, LOC_H],
+  pilot: [520, 650, LOC_W, LOC_H],
+  counting: [860, 690, LOC_W, LOC_H],
+  lamp: [1560, 650, LOC_W, LOC_H],
+  survey: [1200, 830, LOC_W, LOC_H],
+  lender: [200, 864, 300, 140], // brief: 200, 870, 290 x 124; enlarged for its four effects
+  crates: [420, 1015, LOC_W, LOC_H],
+  quay: [200, 1160, LOC_W, LOC_H],
+  bellDive: [1830, 870, LOC_W, LOC_H],
+  wreck: [2070, 1015, 330, LOC_H], // brief: x 2080, width 290; widened for the longest name
+  salvors: [1830, 1160, LOC_W, LOC_H],
+};
+
+// Plaque title band, and inner padding, for plaques that hold locations.
+export const PLAQUE = { title: 40, pad: 12, gap: 10 };
+
+// n locations side by side inside a plaque, below its title.
+const inside = ([x, y, w, h], ids) => {
+  const { title, pad, gap } = PLAQUE, cw = (w - 2 * pad - gap * (ids.length - 1)) / ids.length, ch = h - title - pad;
+  ids.forEach((id, i) => { LOC[id] = [Math.round(x + pad + i * (cw + gap)), y + title, Math.floor(cw), ch]; });
+};
+inside(BOX.comHall, ['purse', 'stair', 'notice']);
+inside(BOX.harbour, ['q1', 'q2', 'q3']);
+
+// Building spaces: the twelve board spaces in two columns of six, keeping the ids of shared/data.js.
+const PLOT_COLS = [['t1', 't2', 'w1', 'w2', 's1', 's2'], ['t3', 't4', 'e1', 'e2', 's3', 's4']], PLOT_GAP = 10;
+{
+  const [x, y, w, h] = BOX.plots, cw = (w - PLOT_GAP) / 2, ch = (h - PLOT_GAP * 5) / 6;
+  PLOT_COLS.forEach((col, c) => col.forEach((id, r) => { LOC[id] = [Math.round(x + c * (cw + PLOT_GAP)), Math.round(y + r * (ch + PLOT_GAP)), Math.floor(cw), Math.floor(ch)]; }));
+}
+// Spaces beyond the walls (o1 to o24): rows of nine along the bottom edge, continuing below the world if ever needed.
+{
+  const [x, y, w, h] = BOX.overflow, n = 9, cw = (w - PLOT_GAP * (n - 1)) / n;
+  for (let i = 0; i < 24; i++) LOC['o' + (i + 1)] = [Math.round(x + (i % n) * (cw + PLOT_GAP)), y + Math.floor(i / n) * (h + PLOT_GAP), Math.floor(cw), h];
+}
+
+// Commission cards on offer: a row of four inside BOX.comCards. The hall plaque covers their lower edge.
+export const COM_GAP = 10;
+
+// Where the floating "Send crew" button sits, relative to a location: centred, overlapping its bottom edge.
+export const SEND = { w: 200, h: 48, overlap: 20 };
+
+// Camera limits: zoom out stops at the fitted view; zoom in stops at this scale.
+export const ZOOM = { max: 2.2, step: 1.35 };

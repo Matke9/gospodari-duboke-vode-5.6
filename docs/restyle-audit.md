@@ -62,3 +62,13 @@ All tabs trigger `tab` with `k`.
 ## Out of scope of the restyle
 
 Entry screen (`door()` `:70`) and lobby (`lobby()` `:78`) are not part of the game screen.
+
+## Changes so far
+
+### Stage layout
+
+1. The left column is gone. "Sites to build" is in the drawer's On offer tab and in the build prompt. Log and chat are in the drawer's Chat tab, and new chat raises a toast while that tab is closed.
+2. The right panel (prompt, tabs, body) is a temporary drawer on the right, below 900px wide a bottom sheet. "Hide panel" / "Show panel" in the top bar toggles it. A new choice for you opens it again.
+3. The top bar and player chips share one row. The schemes row and the zoom buttons stay fixed to the window.
+4. Group names Commission Hall, Whisper Harbour, Brackwater Market and Drowned Vaults are plaque and inset titles; the old SVG board is gone.
+5. Building spaces: the 12 board spaces sit in two columns of six at the right. The 24 overflow spaces ("Beyond the walls") sit in rows along the bottom edge of the world.
