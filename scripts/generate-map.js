@@ -724,6 +724,156 @@ function surveyorsHall([x, y, w, h]) { // broad roof, observation platform, bras
 const LANDMARK_DRAW = { dock: dockGate, counting: countingHouse, bell: bellTower, eel: stairQuay, pilot: pilotHouse, lamp: lampAcademy, survey: surveyorsHall };
 const landmarkItems = () => Object.entries(LANDMARK).map(([k, b]) => ({ y: b[1] + b[3], k, svg: `<g id="landmark-${k}">${LANDMARK_DRAW[k](b)}</g>` }));
 
+// ---------- harbour: two piers with crates, barrels and cranes; ships of two designs ----------
+const HARBOUR = {
+  piers: [[790, 960], [1600, 1780]], // x ranges along the shore
+  pierEnd: 1205, // ends above the round track
+  ships: [[805, 1262, 78, 1, 'cog'], [1748, 1270, 96, .9, 'cog'], [1010, 1392, 4, 1.15, 'caravel'], [1470, 1398, -6, 1, 'cog'], [1240, 1540, 8, 1.25, 'caravel'], [620, 1560, -14, 1.05, 'caravel']], // x, y, heading in degrees, scale, design
+  wood: '#9A6E44', woodDark: '#6E4B2C', woodLight: '#B98A5A', sail: '#EDE3C8', sailShade: '#CFC2A0', rope: '#5A4630',
+};
+const crate = (x, y, s = 9) => `<rect x="${f1(x + 2)}" y="${f1(y + 2)}" width="${s}" height="${s}" fill="${PALETTE.ink}" opacity=".25"/><rect x="${f1(x)}" y="${f1(y)}" width="${s}" height="${s}" fill="#B48A55"/><rect x="${f1(x + s * .62)}" y="${f1(y)}" width="${f1(s * .38)}" height="${s}" fill="#8C6438"/><path d="M${f1(x)} ${f1(y)}l${s} ${s}M${f1(x + s)} ${f1(y)}l${-s} ${s}" ${ink(.6, .6)}/><rect x="${f1(x)}" y="${f1(y)}" width="${s}" height="${s}" ${ink(1)}/>`;
+const barrel = (x, y, r = 4) => `<circle cx="${f1(x + 1.5)}" cy="${f1(y + 1.5)}" r="${r}" fill="${PALETTE.ink}" opacity=".25"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="#8F6034"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r * .62)}" fill="none" stroke="#3A2A1C" stroke-width=".6" opacity=".7"/><circle cx="${f1(x - r * .3)}" cy="${f1(y - r * .3)}" r="${f1(r * .3)}" fill="#C99A62"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" ${ink(1)}/>`;
+function crane(x, y, dir = 1) { // a wooden quay crane seen from above: round base, jib, hanging hook
+  const jx = x + dir * 38, jy = y + 14;
+  return `<ellipse cx="${f1(x + 3)}" cy="${f1(y + 4)}" rx="12" ry="9" fill="${PALETTE.ink}" opacity=".25"/><ellipse cx="${f1(x)}" cy="${f1(y)}" rx="12" ry="9" fill="${HARBOUR.woodLight}"/><ellipse cx="${f1(x)}" cy="${f1(y)}" rx="7" ry="5" fill="${HARBOUR.woodDark}"/><ellipse cx="${f1(x)}" cy="${f1(y)}" rx="12" ry="9" ${ink(1.4)}/>`
+    + `<path d="M${f1(x)} ${f1(y - 2)}L${f1(jx)} ${f1(jy - 2)}L${f1(jx)} ${f1(jy + 2)}L${f1(x)} ${f1(y + 3)}Z" fill="${HARBOUR.wood}"/><path d="M${f1(x)} ${f1(y - 2)}L${f1(jx)} ${f1(jy - 2)}L${f1(jx)} ${f1(jy + 2)}L${f1(x)} ${f1(y + 3)}Z" ${ink(1.2)}/>`
+    + `<path d="M${f1(x)} ${f1(y)}L${f1(x + dir * 18)} ${f1(y + 7)}" ${ink(.7, .8)}/><path d="M${f1(jx)} ${f1(jy)}v14" stroke="${HARBOUR.rope}" stroke-width="1" fill="none"/><path d="M${f1(jx - 2)} ${f1(jy + 14)}q2 4 4 0" ${ink(1.1)}/>` + crate(jx - 5, jy + 17, 10);
+}
+function pier([xa, xb]) {
+  let h = '';
+  const top = Math.min(coast(xa), coast(xb)) - 18, end = HARBOUR.pierEnd, mid = (xa + xb) / 2;
+  // stone quay along the shore
+  const q = [[xa, coast(xa) - 14], [xb, coast(xb) - 14], [xb, coast(xb) + 26], [xa, coast(xa) + 26]];
+  h += `<path d="${smooth(q.map(p => [p[0], p[1] + 6]), true)}" fill="${PALETTE.ink}" opacity=".2"/><path d="M${q.map(p => p.map(f1).join(' ')).join('L')}Z" fill="${PALETTE.stoneLight}"/><path d="M${f1(xa)} ${f1(coast(xa) + 18)}L${f1(xb)} ${f1(coast(xb) + 18)}L${f1(xb)} ${f1(coast(xb) + 26)}L${f1(xa)} ${f1(coast(xa) + 26)}Z" fill="${PALETTE.stoneDark}"/>`;
+  for (let x = xa + 12; x < xb - 4; x += R(16, 24)) h += `<path d="M${f1(x)} ${f1(coast(x) - 13)}v${f1(30)}" ${ink(.6, .4)}/>`;
+  h += `<path d="${wob(q, 8, true, .3, .8)}" ${ink(2)}/>`;
+  // wooden jetty out into the water, on piles
+  const w = Math.min(54, (xb - xa) * .34), jx = mid - w / 2, j0 = coast(mid) + 24;
+  for (let y = j0 + 10; y < end; y += 22) for (const px of [jx - 3, jx + w + 3]) h += `<ellipse cx="${f1(px)}" cy="${f1(y + 3)}" rx="4" ry="2.4" fill="${PALETTE.deepSea}" opacity=".35"/><circle cx="${f1(px)}" cy="${f1(y)}" r="3.4" fill="${HARBOUR.woodDark}"/><circle cx="${f1(px)}" cy="${f1(y)}" r="3.4" ${ink(.9)}/>`;
+  h += `<rect x="${f1(jx + 4)}" y="${f1(j0 + 4)}" width="${f1(w)}" height="${f1(end - j0)}" fill="${PALETTE.deepSea}" opacity=".3"/><rect x="${f1(jx)}" y="${f1(j0)}" width="${f1(w)}" height="${f1(end - j0)}" fill="${HARBOUR.wood}"/>`;
+  for (let y = j0 + 5; y < end; y += 5.5) h += `<path d="M${f1(jx + .5)} ${f1(y)}h${f1(w - 1)}" ${ink(.45, .45)}/>`;
+  h += `<path d="M${f1(jx + w * .5)} ${f1(j0)}V${f1(end)}" ${ink(.4, .3)}/><path d="${wob([[jx, j0], [jx + w, j0], [jx + w, end], [jx, end]], 8, true, .3, .7)}" ${ink(1.6)}/>`;
+  // side jetties, so ships can moor
+  for (const [sy, d] of [[j0 + 40, -1], [j0 + 82, 1]]) { const sx = d < 0 ? jx - 44 : jx + w, sw = 44; h += `<rect x="${f1(sx)}" y="${f1(sy)}" width="${sw}" height="16" fill="${HARBOUR.woodLight}"/>`; for (let x = sx + 4; x < sx + sw; x += 5.5) h += `<path d="M${f1(x)} ${f1(sy + .5)}v15" ${ink(.45, .45)}/>`; h += `<path d="${wob([[sx, sy], [sx + sw, sy], [sx + sw, sy + 16], [sx, sy + 16]], 8, true, .3, .6)}" ${ink(1.3)}/>`; }
+  // cargo on the quay and jetty
+  for (let k = 0; k < 7; k++) { const x = R(xa + 10, xb - 22), y = coast(x) - R(10, 0) - 4; h += rnd() < .55 ? crate(x, y, R(8, 11)) : barrel(x + 4, y + 6, R(3.4, 4.6)); }
+  for (let k = 0; k < 4; k++) h += crate(jx + R(4, w - 14), R(j0 + 12, end - 20), R(8, 10));
+  for (let k = 0; k < 3; k++) h += barrel(jx + R(6, w - 6), R(j0 + 12, end - 12), 3.6);
+  h += crane(xa + 18, coast(xa + 18) - 4, 1) + crane(xb - 16, coast(xb - 16) - 2, -1);
+  // bollards with mooring ropes
+  for (const x of [jx - 6, jx + w + 6]) h += `<circle cx="${f1(x)}" cy="${f1(end - 8)}" r="2.6" fill="${PALETTE.stoneDark}"/><circle cx="${f1(x)}" cy="${f1(end - 8)}" r="2.6" ${ink(.8)}/>`;
+  return h;
+}
+function ship([x, y, deg, sc, kind]) { // drawn pointing along +x, then rotated; light from the top left
+  const L = kind === 'cog' ? 62 : 84, B = kind === 'cog' ? 22 : 24, hl = L / 2, hb = B / 2;
+  const hull = `M${-hl} 0C${-hl} ${-hb * .9} ${-hl * .3} ${-hb} ${hl * .3} ${-hb}C${hl * .75} ${-hb} ${hl} ${-hb * .4} ${hl + 6} 0C${hl} ${hb * .4} ${hl * .75} ${hb} ${hl * .3} ${hb}C${-hl * .3} ${hb} ${-hl} ${hb * .9} ${-hl} 0Z`;
+  let g = `<path d="M${-hl - 22} 0q${f1(-14)} 6 ${-30} 2M${-hl - 18} ${f1(hb * .7)}q-16 6 -34 4" ${ink(1.1, .35)}/>`; // wake
+  g += `<path d="${hull}" transform="translate(5 6)" fill="${PALETTE.deepSea}" opacity=".45"/>`;
+  g += `<path d="${hull}" fill="${HARBOUR.woodDark}"/><path d="${hull}" transform="scale(.86 .76)" fill="${HARBOUR.wood}"/>`;
+  for (let k = -3; k <= 3; k++) g += `<path d="M${f1(-hl * .82)} ${f1(k * hb * .2)}H${f1(hl * .7)}" ${ink(.4, .35)}/>`;
+  g += `<path d="M${-hl + 4} ${f1(-hb * .6)}h${f1(L * .2)}v${f1(hb * 1.2)}h${f1(-L * .2)}Z" fill="${HARBOUR.woodLight}"/><path d="M${-hl + 4} ${f1(-hb * .6)}h${f1(L * .2)}v${f1(hb * 1.2)}h${f1(-L * .2)}Z" ${ink(.9)}/>`; // stern castle
+  if (kind === 'caravel') g += `<path d="M${f1(hl * .5)} ${f1(-hb * .45)}h${f1(L * .14)}v${f1(hb * .9)}h${f1(-L * .14)}Z" fill="${HARBOUR.woodLight}"/><path d="M${f1(hl * .5)} ${f1(-hb * .45)}h${f1(L * .14)}v${f1(hb * .9)}h${f1(-L * .14)}Z" ${ink(.9)}/><path d="M${hl + 6} 0h14" ${ink(1.4)}/>`; // forecastle and bowsprit
+  g += `<path d="${hull}" ${ink(1.8)}/>`;
+  // masts and sails: a sail is a curved band across the ship, lit on its upper side
+  const sail = (mx, w, d) => `<path d="M${f1(mx - d * .4)} ${f1(-w)}Q${f1(mx + d)} 0 ${f1(mx - d * .4)} ${f1(w)}L${f1(mx - d * .4 - 5)} ${f1(w - 1)}Q${f1(mx + d - 6)} 0 ${f1(mx - d * .4 - 5)} ${f1(-w + 1)}Z" fill="${HARBOUR.sail}"/><path d="M${f1(mx + d * .2)} ${f1(-w * .1)}Q${f1(mx + d)} 0 ${f1(mx - d * .4)} ${f1(w)}L${f1(mx - d * .4 - 5)} ${f1(w - 1)}Q${f1(mx + d - 6)} ${f1(w * .2)} ${f1(mx)} ${f1(w * .1)}Z" fill="${HARBOUR.sailShade}"/><path d="M${f1(mx - d * .4)} ${f1(-w)}Q${f1(mx + d)} 0 ${f1(mx - d * .4)} ${f1(w)}L${f1(mx - d * .4 - 5)} ${f1(w - 1)}Q${f1(mx + d - 6)} 0 ${f1(mx - d * .4 - 5)} ${f1(-w + 1)}Z" ${ink(1.2)}/><path d="M${f1(mx - d * .4)} ${f1(-w)}L${f1(mx - d * .4)} ${f1(w)}" ${ink(1.4)}/>`;
+  const masts = kind === 'cog' ? [[2, hb * 1.5, 9]] : [[-hl * .2, hb * 1.35, 8], [hl * .42, hb * 1.15, 7]];
+  for (const [mx, w, d] of masts) g += `<path d="M${f1(mx)} 0L${f1(-hl + 6)} ${f1(-hb * .6)}M${f1(mx)} 0L${f1(-hl + 6)} ${f1(hb * .6)}" stroke="${HARBOUR.rope}" stroke-width=".6" fill="none"/>` + sail(mx, w, d) + `<circle cx="${f1(mx)}" cy="0" r="2.2" fill="${HARBOUR.woodDark}"/><circle cx="${f1(mx)}" cy="0" r="2.2" ${ink(.8)}/>`;
+  const fm = masts[0][0];
+  g += `<path d="M${f1(fm)} 0l-11 -3l1 3l-1 3Z" fill="${pick(['#A3121F', '#2F5F8A', '#C9A227'])}"/><path d="M${f1(fm)} 0l-11 -3l1 3l-1 3Z" ${ink(.7)}/>`;
+  return `<g transform="translate(${f1(x)} ${f1(y)}) rotate(${f1(deg)}) scale(${sc})">${g}</g>`;
+}
+function harbour() { return HARBOUR.piers.map(pier).join('') + HARBOUR.ships.map(ship).join(''); }
+
+// ---------- quieter ground under plaques: a soft wash lowers contrast and saturation where the board sits ----------
+function plaqueWash() {
+  const boxes = [...Object.entries(LOC).filter(([k]) => !/^o\d|^(purse|stair|notice|q\d|lender|crates|quay|bellDive|wreck|salvors)$/.test(k)).map(([, b]) => b), BOX.comCards, BOX.comHall, BOX.harbour, BOX.markerTrack, BOX.roundTrack, BOX.plots];
+  return `<g filter="url(#blur24)" opacity=".42">${boxes.map(([x, y, w, h]) => `<rect x="${x - 16}" y="${y - 14}" width="${w + 32}" height="${h + 30}" rx="18" fill="#CDB487"/>`).join('')}</g>`;
+}
+
+// ---------- module insets: two separate 620 x 530 drawings with a torn edge ----------
+const INSET = {
+  w: 620, h: 530, tear: 9, // torn edge depth
+  market: { tint: '#6B6862', water: ['#4A4E50', '#2F3335'], stone: '#8A8781', stoneDark: '#5E5B56', glow: '#F2C55C' },
+  vaults: { tint: '#3F5F66', water: ['#4F8A8C', '#1E3A40'], stone: '#6E8C8A', stoneDark: '#3F5B5C', ray: '#CFEDE4' },
+};
+function tornEdge(w, h, d) { // jagged outline, a little inside the box
+  const pts = [], step = 7;
+  const push = (x, y, nx, ny) => { const o = d * (.35 + rnd() * .65); pts.push([x + nx * o, y + ny * o]); };
+  for (let x = 0; x < w; x += step) push(x, 0, 0, 1);
+  for (let y = 0; y < h; y += step) push(w, y, -1, 0);
+  for (let x = w; x > 0; x -= step) push(x, h, 0, -1);
+  for (let y = h; y > 0; y -= step) push(0, y, 1, 0);
+  return 'M' + pts.map(p => p.map(f1).join(' ')).join('L') + 'Z';
+}
+function insetSvg(key, body) {
+  const { w, h, tear } = INSET, c = INSET[key], edge = tornEdge(w, h, tear), inner = tornEdge(w, h, tear + 5);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}">
+<defs>
+  <clipPath id="torn"><path d="${inner}"/></clipPath>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="6"/></filter>
+  <filter id="glow" x="-100%" y="-100%" width="300%" height="300%"><feGaussianBlur stdDeviation="9"/></filter>
+  <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="3" seed="7"/><feColorMatrix type="matrix" values="0 0 0 0 .1  0 0 0 0 .1  0 0 0 0 .1  0 0 -1.5 0 .95"/></filter>
+  <pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="4" stroke="${PALETTE.ink}" stroke-width=".7" stroke-opacity=".5"/></pattern>
+  <linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c.water[0]}"/><stop offset="1" stop-color="${c.water[1]}"/></linearGradient>
+  <radialGradient id="vig" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+</defs>
+<path d="${edge}" fill="#E9DDBF"/><path d="${edge}" fill="none" stroke="${PALETTE.ink}" stroke-width="1.6" stroke-opacity=".7"/>
+<g clip-path="url(#torn)">
+<rect width="${w}" height="${h}" fill="url(#water)"/>
+${body}
+<rect width="${w}" height="${h}" fill="${c.tint}" opacity=".28" style="mix-blend-mode:multiply"/>
+<rect width="${w}" height="${h}" fill="url(#vig)"/>
+<rect width="${w}" height="${h}" filter="url(#grain)" opacity=".35"/>
+</g>
+<path d="${inner}" fill="none" stroke="${PALETTE.ink}" stroke-width="2.2"/>
+</svg>
+`;
+}
+function marketArt() { // a harbour market at night: warehouses, quays, stalls, lanterns, moored boats
+  const c = INSET.market; let g = '';
+  // far shore: warehouse silhouettes along the top, some windows lit
+  let sky = `<rect width="620" height="120" fill="#2A2D30"/>`;
+  for (let i = 0; i < 26; i++) sky += `<circle cx="${f1(R(10, 610))}" cy="${f1(R(8, 60))}" r="${f1(R(.5, 1.2))}" fill="#E9E6DD" opacity="${f1(R(.3, .8))}"/>`;
+  g += sky;
+  for (let x = -10; x < 630;) { const w = R(46, 84), hh = R(40, 78), y = 120 - hh; g += `<path d="M${f1(x)} 120V${f1(y + 14)}L${f1(x + w / 2)} ${f1(y)}L${f1(x + w)} ${f1(y + 14)}V120Z" fill="#3B3C3D"/><path d="M${f1(x + w / 2)} ${f1(y)}L${f1(x + w)} ${f1(y + 14)}V120H${f1(x + w / 2)}Z" fill="#2B2C2D"/><path d="M${f1(x)} 120V${f1(y + 14)}L${f1(x + w / 2)} ${f1(y)}L${f1(x + w)} ${f1(y + 14)}V120" ${ink(1.4)}/>`; for (let k = 0; k < 4; k++) if (rnd() < .55) g += `<rect x="${f1(x + 8 + k * (w - 16) / 4)}" y="${f1(y + 26 + (k % 2) * 16)}" width="5" height="7" fill="${c.glow}" opacity=".9"/>`; x += w + R(-6, 4); }
+  // quay across the middle
+  g += `<rect x="0" y="118" width="620" height="44" fill="${c.stone}"/><rect x="0" y="152" width="620" height="10" fill="${c.stoneDark}"/>`;
+  for (let x = 0; x < 620; x += R(22, 34)) g += `<path d="M${f1(x)} 120v32" ${ink(.6, .45)}/>`;
+  g += `<path d="M0 136H620" ${ink(.5, .35)}/><path d="${wob([[0, 118], [620, 118]], 10, false, .3, .7)}M0 162H620" ${ink(1.6)}/>`;
+  // a jetty down the left and a stone mole on the right, with the water between
+  g += `<rect x="96" y="160" width="40" height="330" fill="#5E4A36"/>`; for (let y = 166; y < 490; y += 6) g += `<path d="M97 ${y}h38" ${ink(.4, .5)}/>`; g += `<path d="${wob([[96, 160], [136, 160], [136, 490], [96, 490]], 8, true, .3, .6)}" ${ink(1.5)}/>`;
+  g += `<path d="M560 160H620V530H540Q548 340 560 160Z" fill="${c.stone}"/><path d="M560 160Q548 340 540 530" ${ink(1.8)}/>`;
+  for (let y = 175; y < 520; y += R(18, 26)) g += `<path d="M${f1(560 - (y - 160) * .055)} ${f1(y)}H620" ${ink(.5, .4)}/>`;
+  // stalls with striped awnings on the quay
+  for (let k = 0; k < 6; k++) { const x = 30 + k * 98 + R(-8, 8), y = 124, w = 54; g += `<rect x="${f1(x)}" y="${f1(y + 12)}" width="${w}" height="16" fill="#4A3828"/>`; for (let s = 0; s < 6; s++) g += `<path d="M${f1(x - 3 + s * (w + 6) / 6)} ${f1(y)}h${f1((w + 6) / 6)}l-1 14h${f1(-(w + 6) / 6 + 2)}Z" fill="${s % 2 ? '#8A3F3A' : '#D8CDB2'}"/>`; g += `<path d="M${f1(x - 3)} ${y}h${w + 6}l-2 14h${-w - 2}Z" ${ink(1.1)}/>` + crate(x + 6, y + 18, 8) + barrel(x + w - 8, y + 24, 3.4); }
+  // ripples and reflections in the water
+  for (let i = 0; i < 70; i++) { const x = R(140, 540), y = R(175, 520), L = R(10, 22); g += `<path d="M${f1(x)} ${f1(y)}q${f1(L / 2)} -3 ${f1(L)} 0" fill="none" stroke="#9CA3A3" stroke-width="1" stroke-opacity=".35"/>`; }
+  // lantern posts: glow, reflection
+  for (const [x, y] of [[116, 168], [116, 300], [116, 430], [250, 150], [420, 150], [566, 250], [552, 410]]) g += `<circle cx="${x}" cy="${y}" r="26" fill="${c.glow}" opacity=".45" filter="url(#glow)"/><path d="M${x} ${y + 22}v-20" ${ink(1.6)}/><rect x="${x - 3.5}" y="${y - 6}" width="7" height="9" fill="${c.glow}"/><rect x="${x - 3.5}" y="${y - 6}" width="7" height="9" ${ink(1)}/><path d="M${x - 5} ${y - 6}l5 -5l5 5Z" fill="${PALETTE.ink}"/><path d="M${x - 8} ${y + 34}h16M${x - 5} ${y + 40}h10" stroke="${c.glow}" stroke-width="1.4" stroke-opacity=".5"/>`;
+  // moored boats
+  for (const [x, y, a] of [[190, 260, 84], [300, 380, 96], [470, 300, 80], [210, 470, 92], [460, 470, 100]]) g += `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M-30 0C-30 -9 -10 -11 10 -11C24 -11 30 -5 36 0C30 5 24 11 10 11C-10 11 -30 9 -30 0Z" fill="#4E3A28"/><path d="M-24 0C-24 -6 -8 -8 8 -8C20 -8 25 -3 29 0C25 3 20 8 8 8C-8 8 -24 6 -24 0Z" fill="#6E5236"/><path d="M-14 -7v14M2 -8v16M16 -7v14" ${ink(.6, .6)}/><path d="M-30 0C-30 -9 -10 -11 10 -11C24 -11 30 -5 36 0C30 5 24 11 10 11C-10 11 -30 9 -30 0Z" ${ink(1.3)}/></g>`;
+  return g;
+}
+function vaultsArt() { // a sunken hall under the sea: arches, a wreck, light rays, bubbles
+  const c = INSET.vaults; let g = '';
+  // back wall of arches
+  g += `<rect x="0" y="40" width="620" height="230" fill="${c.stoneDark}" opacity=".55"/>`;
+  for (let k = 0; k < 6; k++) { const x = 12 + k * 102, w = 80; g += `<path d="M${x} 270V120A${w / 2} ${w / 2} 0 0 1 ${x + w} 120V270Z" fill="#163036"/><path d="M${x} 270V120A${w / 2} ${w / 2} 0 0 1 ${x + w} 120V270" ${ink(2)}/>`; for (let v = 0; v < 9; v++) { const a = Math.PI + v / 8 * Math.PI; g += `<path d="M${f1(x + w / 2 + Math.cos(a) * w / 2)} ${f1(120 + Math.sin(a) * w / 2)}L${f1(x + w / 2 + Math.cos(a) * (w / 2 + 10))} ${f1(120 + Math.sin(a) * (w / 2 + 10))}" ${ink(1, .7)}/>`; } g += `<rect x="${x + w}" y="70" width="22" height="200" fill="${c.stone}"/><rect x="${x + w + 14}" y="70" width="8" height="200" fill="${c.stoneDark}"/><rect x="${x + w}" y="70" width="22" height="200" ${ink(1.4)}/>`; }
+  // a fallen column and rubble on the floor
+  g += `<path d="M0 300Q310 270 620 296V530H0Z" fill="#2C4A4E"/><path d="M0 300Q310 270 620 296" ${ink(1.6)}/>`;
+  g += `<g transform="translate(110 330) rotate(-8)"><rect x="0" y="0" width="150" height="26" fill="${c.stone}"/><rect x="0" y="16" width="150" height="10" fill="${c.stoneDark}"/>${[30, 60, 90, 120].map(x => `<path d="M${x} 0v26" ${ink(.6, .6)}/>`).join('')}<rect x="0" y="0" width="150" height="26" ${ink(1.5)}/></g>`;
+  for (let i = 0; i < 26; i++) { const x = R(10, 610), y = R(300, 520), r = R(4, 11); g += `<path d="${smooth(blob(x, y, r, r * .7, 7, .3), true)}" fill="${c.stoneDark}"/><path d="${smooth(blob(x, y, r, r * .7, 7, .3), true)}" ${ink(.9, .8)}/>`; }
+  // the wreck: a broken hull lying on its side, ribs showing
+  g += `<g transform="translate(400 400) rotate(-12)"><path d="M-150 10C-140 -40 -40 -60 80 -50C130 -45 160 -20 170 10C110 30 -60 40 -150 10Z" fill="#3A2C22"/><path d="M-130 4C-120 -30 -40 -46 70 -38" fill="none" stroke="#5E4732" stroke-width="10"/>${Array.from({ length: 11 }, (_, k) => `<path d="M${-120 + k * 25} ${f1(-30 + Math.abs(k - 5) * 3)}Q${-114 + k * 25} 0 ${-120 + k * 25} 24" stroke="#5E4732" stroke-width="4" fill="none"/><path d="M${-120 + k * 25} ${f1(-30 + Math.abs(k - 5) * 3)}Q${-114 + k * 25} 0 ${-120 + k * 25} 24" ${ink(1)}/>`).join('')}<path d="M-150 10C-140 -40 -40 -60 80 -50C130 -45 160 -20 170 10C110 30 -60 40 -150 10Z" ${ink(2)}/><path d="M20 -50L60 -150" stroke="#4A3828" stroke-width="7"/><path d="M20 -50L60 -150" ${ink(1.2)}/><path d="M60 -150l40 30" stroke="#C9BFA8" stroke-width="3" stroke-opacity=".5"/></g>`;
+  // seaweed
+  for (let i = 0; i < 18; i++) { const x = R(5, 615), y = R(310, 528), hh = R(30, 70); g += `<path d="M${f1(x)} ${f1(y)}q${f1(R(-10, 10))} ${f1(-hh / 2)} ${f1(R(-6, 6))} ${f1(-hh)}" stroke="#2F6B5A" stroke-width="${f1(R(2, 4))}" fill="none" stroke-linecap="round"/>`; }
+  // light rays from the surface
+  g += `<g opacity=".22" filter="url(#soft)">${[[60, 40], [190, 70], [330, 50], [470, 80]].map(([x, w]) => `<path d="M${x} 0h${w}L${x + w + 160} 530H${x + 120}Z" fill="${c.ray}"/>`).join('')}</g>`;
+  // bubbles
+  for (let i = 0; i < 60; i++) { const x = R(10, 610), y = R(20, 510), r = R(1.5, 5); g += `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="none" stroke="#DFF5EE" stroke-width="1" stroke-opacity=".6"/><circle cx="${f1(x - r * .35)}" cy="${f1(y - r * .35)}" r="${f1(r * .25)}" fill="#FFFFFF" opacity=".6"/>`; }
+  return g;
+}
+
 // ---------- paper grain over everything ----------
 const grain = () => `<rect x="${X0}" y="${Y0}" width="${ART.w}" height="${ART.h}" filter="url(#grain)" opacity=".55"/>`;
 
@@ -740,6 +890,8 @@ ${defs.replace('</defs>', houseDefs + '</defs>')}
 <g id="shore">${shore()}</g>
 <g id="waves">${waves()}</g>
 <g id="canal">${canal()}</g>
+<g id="harbour">${harbour()}</g>
+<g id="plaque-wash">${plaqueWash()}</g>
 <g id="objects">${objects.map(o => o.svg).join('')}</g>
 <g id="grain">${grain()}</g>
 </g>
@@ -750,4 +902,6 @@ writeFileSync(OUT, svg);
 const sizeCount = {}; houses.forEach(h => sizeCount[HOUSE_TYPES[h.ti].k] = (sizeCount[HOUSE_TYPES[h.ti].k] || 0) + 1);
 let sameNeighbour = 0; houses.forEach(h => { const ci = Math.floor(h.x / HG), cj = Math.floor(h.y / HG); for (const o of houseGrid.get(cellKey(ci, cj)) || []) if (o !== h && o.ti === h.ti && o.v === h.v && Math.hypot(o.x - h.x, o.y - h.y) < h.r + o.r + 2) { sameNeighbour++; break; } });
 console.error('types', JSON.stringify(sizeCount), 'identical touching neighbours', sameNeighbour);
+// insets come last, so that they do not change the random numbers the map uses
+for (const [k, art] of [['market', marketArt], ['vaults', vaultsArt]]) { const f = join(dirname(OUT), `inset-${k}.svg`); writeFileSync(f, insetSvg(k, art())); console.log(`wrote ${f}`); }
 console.log(`wrote ${OUT} (${(svg.length / 1024).toFixed(0)} KB): ${houses.length} houses, ${streets.length} streets; landmark shapes: ${lmShapes}`);

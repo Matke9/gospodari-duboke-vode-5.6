@@ -1,5 +1,5 @@
 import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
-import { WORLD, ART, BOX, LOC, COM_GAP, SEND, ZOOM } from '/theme/layout.js';
+import { WORLD, ART, INSET_ART, BOX, LOC, COM_GAP, SEND, ZOOM } from '/theme/layout.js';
 import { plate } from '/theme/icons.js';
 import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT, supplyLeft, supplyCap } from '/shared/engine.js';
 
@@ -138,7 +138,7 @@ function bindMap(m) {
 function plaques() {
   const pl = (cls, box, name, kind, opt = {}) => `<div class="${cls}" style="${at(box)}">${plate(box[2], box[3], { kind, ...opt })}<span class="ttl">${name}</span></div>`;
   return pl('plaque hall', BOX.comHall, 'Commission Hall', 'parchment') + pl('plaque harbour', BOX.harbour, 'Whisper Harbour', 'parchment')
-    + ['market', 'vaults'].filter(k => G.opts[k]).map(k => pl('inset ' + k, BOX[k], esc(MODULES[k].name.replace('The ', '')), k === 'vaults' ? 'vault' : 'market', { corner: 'notch', cut: 18 })).join('');
+    + ['market', 'vaults'].filter(k => G.opts[k]).map(k => `<div class="inset ${k}" style="${at(BOX[k])}"><img class="art" src="${INSET_ART[k]}" alt="" draggable="false" decoding="async"><span class="nameplate">${esc(MODULES[k].name.replace('The ', ''))}</span></div>`).join('');
 }
 const myTurn = () => actor(G) === G.me, placing = () => myTurn() && !G.pending, pend = () => myTurn() ? G.pending : null;
 function targetable(id) { const q = pend(); return placing() ? !whyNot(G, G.me, id) : q?.type === 'seed' ? !!seedGood && q.targets.includes(id) && !q.used.includes(id) : q && ['block', 'copy', 'retrieve', 'reassign', 'stash', 'claim', 'plant'].includes(q.type) && q.targets.includes(id); }
@@ -273,7 +273,7 @@ function render() {
   if (!G) { lobby(); return; }
   const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; seedGood = null; if (G.pending && myTurn() && !drawerOpen) { drawerOpen = true; store.set('drawer', true); } } // a new choice for you opens the panel that asks it
   if (!$('.table')) {
-    app.innerHTML = `<div class="table"><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Players"></nav></div><div class="zoom"><button data-a="zin" aria-label="Zoom in">+</button><button data-a="zout" aria-label="Zoom out">-</button><button class="fit" data-a="fit">Fit</button></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
+    app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Players"></nav></div><div class="zoom"><button data-a="zin" aria-label="Zoom in">+</button><button data-a="zout" aria-label="Zoom out">-</button><button class="fit" data-a="fit">Fit</button></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
   }
   $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span>${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `<span class="st">Extra crew from round ${EXTRA_CREW_ROUND}</span>` : ''}<span class="clock" aria-label="Time left this turn" hidden></span><span class="sp"></span><button data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button><button data-a="rules">Rules</button>`; tick();
   $('.world').innerHTML = nodes();

@@ -13,6 +13,8 @@
   --c-slate-light:#5B564D;   /* bevel highlight on slate */
   --c-gold:#C9A227;          /* rims, active trim */
   --c-gold-light:#F0D778;    /* rim highlight */
+  --c-gold-pale:#EFDDA4;     /* engraved lettering on dark metal */
+  --c-metal:#3A3631; --c-metal-dark:#1C1A17; --c-metal-light:#6A645A; /* dark-metal nameplates */
   --c-stone:#A9A69E;         /* track tiles */
   --c-stone-dark:#6F6C66;    /* engraved numerals, tile edges */
   --c-hud-black:#14110E;     /* HUD bars */

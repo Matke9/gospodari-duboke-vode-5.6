@@ -5,6 +5,8 @@
 export const WORLD = { w: 2560, h: 1440 };
 // The map artwork is larger than the world and centred on it: world (x, y) is artwork (x + 640, y + 360).
 export const ART = { x: -640, y: -360, w: 3840, h: 2160, images: { 1920: '/map/map-1920.webp', 3840: '/map/map-3840.webp' } };
+// Module inset artwork (scripts/generate-map.js), drawn at twice the size of BOX.market and BOX.vaults.
+export const INSET_ART = { market: '/map/inset-market.webp', vaults: '/map/inset-vaults.webp' };
 
 const LOC_W = 290, LOC_H = 124;
 
