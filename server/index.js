@@ -20,7 +20,7 @@ const purge = () => q.purge.run(Date.now() - KEEP_MS);
 purge(); setInterval(purge, 36e5).unref();
 
 // ---------- static files ----------
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.txt': 'text/plain; charset=utf-8' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.txt': 'text/plain; charset=utf-8' };
 const server = http.createServer(async (req, res) => {
   try {
     let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
@@ -30,7 +30,7 @@ const server = http.createServer(async (req, res) => {
     const allowed = path.startsWith('/shared/') ? join(ROOT, 'shared') + sep : base + sep;
     if (!file.startsWith(allowed) || !TYPES[extname(file)]) throw 0;
     const body = await readFile(file);
-    res.writeHead(200, { 'content-type': TYPES[extname(file)], 'cache-control': extname(file) === '.woff2' ? 'public, max-age=604800' : 'no-cache', 'x-content-type-options': 'nosniff',
+    res.writeHead(200, { 'content-type': TYPES[extname(file)], 'cache-control': ['.woff2', '.webp'].includes(extname(file)) ? 'public, max-age=604800' : 'no-cache', 'x-content-type-options': 'nosniff',
       'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ws: wss:; frame-ancestors 'none'" });
     res.end(body);
   } catch { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('Not found'); }
