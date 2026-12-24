@@ -110,11 +110,11 @@ function applyCam(ease) {
   const a = WORLD.w * cam.k, b = worldH() * cam.k;
   cam.x = a <= A.w ? A.l + (A.w - a) / 2 : Math.min(A.l, Math.max(A.l + A.w - a, cam.x)); cam.y = b <= A.h ? A.t + (A.h - b) / 2 : Math.min(A.t, Math.max(A.t + A.h - b, cam.y));
   for (const e of [w, $('.maplayer')]) { e.classList.toggle('ease', !!ease); e.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`; }
-  w.style.setProperty('--k', cam.k);
+  w.style.setProperty('--k', cam.k); w.classList.toggle('cramped', cam.k < .5);
   // A track partly out of view gets its compact copy at the window edge.
   const out = ([x, y, bw, bh]) => cam.x + x * cam.k < A.l - 2 || cam.y + y * cam.k < A.t - 2 || cam.x + (x + bw) * cam.k > A.l + A.w + 2 || cam.y + (y + bh) * cam.k > A.t + A.h + 2;
   const tb = $('.table'); tb.classList.toggle('pen-out', !!G?.opts.market && out(BOX.markerTrack)); tb.classList.toggle('rounds-out', out([BOX.roundTrack[0], BOX.roundTrack[1] - 12, BOX.roundTrack[2], BOX.roundTrack[3] + 44]));
-  const img = $('.maplayer .art'), want = ART.w * cam.k * devicePixelRatio > 2100 ? ART.images[3840] : null; if (want && !img.src.endsWith(want) && !img.dataset.want) { img.dataset.want = want; const big = new Image(); big.onload = () => { img.src = want; }; big.src = want; } // the small image shows until the large one has loaded
+  const img = $('.maplayer .art'), want = ART.w * cam.k * devicePixelRatio > 2100 ? ART.images[3840] : null; if (want && !img.src.endsWith(want) && !img.dataset.want) { img.dataset.want = want; const big = img.cloneNode(); big.src = want; big.decode().then(() => img.replaceWith(big), () => {}); } // the small image shows until the large one is decoded, then the two swap
 }
 function zoomAt(px, py, f, ease) { const A = area(), k = Math.min(Math.max(ZOOM.max, fitK(A)), Math.max(fitK(A), cam.k * f)); cam.x = px - (px - cam.x) * k / cam.k; cam.y = py - (py - cam.y) * k / cam.k; cam.k = k; cam.fitted = false; applyCam(ease); }
 function fit(ease) { cam.k = fitK(); cam.fitted = true; applyCam(ease); }
