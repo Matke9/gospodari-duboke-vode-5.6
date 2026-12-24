@@ -12,7 +12,7 @@ const LOC_W = 290, LOC_H = 124;
 export const BOX = {
   markerTrack: [160, 130, 230, 610],
   comCards: [540, 104, 1236, 200],
-  comHall: [728, 296, 860, 190], // brief: height 150; raised to 190 so its three locations fit inside
+  comHall: [728, 296, 860, 176], // brief: height 150; raised to 176 so its three locations fit inside
   plots: [1930, 110, 480, 670], // brief: 10 spaces; the game has 12 board spaces, so two columns of six
   market: [150, 800, 620, 530],
   vaults: [1790, 800, 620, 530],
@@ -23,7 +23,7 @@ export const BOX = {
 
 // Locations that stand alone on the map.
 export const LOC = {
-  dock: [460, 496, LOC_W, LOC_H], // brief: y 480; moved down 16 to clear the taller Commission Hall plaque
+  dock: [460, 480, LOC_W, LOC_H],
   bell: [1020, 500, LOC_W, LOC_H],
   eel: [1590, 480, LOC_W, LOC_H],
   pilot: [520, 650, LOC_W, LOC_H],
@@ -36,6 +36,17 @@ export const LOC = {
   bellDive: [1830, 870, LOC_W, LOC_H],
   wreck: [2070, 1015, 330, LOC_H], // brief: x 2080, width 290; widened for the longest name
   salvors: [1830, 1160, LOC_W, LOC_H],
+};
+
+// Landmarks drawn on the map beside their plaques (scripts/generate-map.js). Houses keep clear of these.
+export const LANDMARK = {
+  dock: [398, 320, 136, 158], // dock gatehouse, for Dockers' Gate
+  counting: [816, 500, 190, 185], // domed counting house
+  bell: [1330, 476, 112, 190], // bell tower; brief: y 456, moved down 20 to clear the Commission Hall plaque
+  eel: [1786, 312, 138, 162], // stairway quay, for Eel Stairs
+  pilot: [398, 612, 116, 180], // pilot's house
+  lamp: [1560, 782, 210, 188], // lamp academy
+  survey: [1004, 822, 186, 168], // surveyors' hall
 };
 
 // Plaque title band, and inner padding, for plaques that hold locations.

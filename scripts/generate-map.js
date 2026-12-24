@@ -7,7 +7,7 @@
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { WORLD, ART, BOX, LOC } from '../public/theme/layout.js';
+import { WORLD, ART, BOX, LOC, LANDMARK } from '../public/theme/layout.js';
 
 // ---------- constants ----------
 const SEED = 1857921;
@@ -51,11 +51,11 @@ function sample(pts, step = 6) {
   out.push(pts.at(-1)); return out;
 }
 // Hand-drawn line: no line is perfectly straight. Split into short segments, offset each point 0.5 to 1.5 units.
-function wob(pts, seg = 9, closed = false) {
+function wob(pts, seg = 9, closed = false, a0 = .5, a1 = 1.5) {
   const out = [], P = closed ? [...pts, pts[0]] : pts;
   for (let i = 0; i < P.length - 1; i++) {
     const [a, b] = [P[i], P[i + 1]], L = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(L / seg)), nx = -(b[1] - a[1]) / (L || 1), ny = (b[0] - a[0]) / (L || 1);
-    for (let k = 0; k < n; k++) { const t = k / n, o = R(.5, 1.5) * (rnd() < .5 ? -1 : 1); out.push([a[0] + (b[0] - a[0]) * t + nx * o, a[1] + (b[1] - a[1]) * t + ny * o]); }
+    for (let k = 0; k < n; k++) { const t = k / n, o = R(a0, a1) * (rnd() < .5 ? -1 : 1); out.push([a[0] + (b[0] - a[0]) * t + nx * o, a[1] + (b[1] - a[1]) * t + ny * o]); }
   }
   if (!closed) out.push(P.at(-1));
   return 'M' + out.map(p => `${f1(p[0])} ${f1(p[1])}`).join('L') + (closed ? 'Z' : '');
@@ -84,6 +84,7 @@ const onLand = (x, y, m = 0) => y < coast(x) - m;
 // ---------- defs ----------
 const defs = `<defs>
   <filter id="blur35" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="35"/></filter>
+  <filter id="soft" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter>
   <filter id="blur24" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="24"/></filter>
   <filter id="grain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="3" seed="${SEED % 1000}"/><feColorMatrix type="matrix" values="0 0 0 0 .23  0 0 0 0 .16  0 0 0 0 .11  0 0 -1.6 0 1.05"/></filter>
   <filter id="mottle" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".008" numOctaves="3" seed="${(SEED >> 3) % 1000}"/><feColorMatrix type="matrix" values="0 0 0 0 .55  0 0 0 0 .42  0 0 0 0 .27  0 0 -1.2 0 .62"/></filter>
@@ -193,40 +194,560 @@ function tree(x, y, r) {
     + `<circle cx="${f1(x - r * .35)}" cy="${f1(cy - r * .35)}" r="${f1(r * .32)}" fill="${PALETTE.highlight}" opacity=".32"/>`
     + `<path d="${smooth(pts, true)}" ${ink(1.2)}/>`; // small round outline: the crown shape itself is already irregular
 }
+// Hills and tree clumps keep outside the wall, with a margin.
+const clearOfCity = (x, y, m) => !pip(cityPoly, x, y) && lineDist(wallLine, x, y) > m;
 function hills() {
   const items = [];
   let n = 0, tries = 0;
   while (n < DENSITY.hills && tries++ < 20000) {
     const x = R(X0 - 40, X1 + 40), y = R(Y0 + 40, Y1); if (!inHillBand(x, y)) continue;
-    const w = R(150, 330), hg = w * R(.3, .45); items.push({ y, svg: hill(x, y, w, hg) }); n++;
+    const w = R(150, 330), hg = w * R(.3, .45); if (clearOfCity(x, y, w / 2 + 24)) items.push({ y, svg: hill(x, y, w, hg) }); n++;
   }
   n = 0; tries = 0;
   while (n < DENSITY.treeClumps && tries++ < 20000) {
     const x = R(X0, X1), y = R(Y0 + 20, Y1); if (!inHillBand(x, y)) continue;
-    const k = I(5, 13); for (let i = 0; i < k; i++) { const tx = x + R(-46, 46), ty = y + R(-24, 24); if (inHillBand(tx, ty)) items.push({ y: ty, svg: tree(tx, ty, R(8, 13)) }); }
+    const k = I(5, 13); for (let i = 0; i < k; i++) { const tx = x + R(-46, 46), ty = y + R(-24, 24); if (inHillBand(tx, ty) && clearOfCity(tx, ty, 18)) items.push({ y: ty, svg: tree(tx, ty, R(8, 13)) }); }
     n++;
   }
-  // back to front, by the y of each object's base
-  return items.sort((a, b) => a.y - b.y).map(i => i.svg).join('');
+  return items;
 }
+
+// ---------- city: constants ----------
+const CITY = {
+  plazas: [[1360, 765, 74], [1690, 395, 62]],
+  avenues: [
+    [[1360, 765], [1345, 900], [1305, 1000], [1288, 1085]], // to the harbour
+    [[1360, 765], [1200, 772], [1000, 780], [826, 835], [600, 852], [300, 868], [-96, 880]], // west, over the canal bridge
+    [[1360, 765], [1480, 715], [1545, 590], [1690, 395]], // plaza to plaza
+    [[1690, 395], [1610, 230], [1500, 60], [1450, -98]], // north gate
+    [[1690, 395], [1800, 520], [1960, 542], [2300, 530], [2652, 520]], // east gate
+    [[1360, 765], [1190, 650], [1040, 452], [780, 410], [655, 395], [560, 285], [380, 266], [-88, 235]], // north-west, over the canal bridge
+  ],
+  avenueHW: 13, streetHW: 7, laneHW: 5.5,
+  wall: [[-118, 1300], [-72, 1150], [-108, 990], [-92, 880], [-122, 700], [-84, 520], [-108, 360], [-88, 235], [-60, 60], [-20, -62], [180, -108], [420, -80], [700, -118], [950, -86], [1200, -116], [1450, -98], [1700, -124], [1950, -86], [2200, -110], [2440, -66], [2590, 40], [2668, 300], [2652, 520], [2690, 720], [2646, 900], [2684, 1100], [2664, 1300]],
+  gates: [[1450, -98], [2652, 520]],
+  towerEvery: [150, 220],
+  roofs: ['#C98F4E', '#B9783F', '#D9A866', '#A8683A', '#C4A074'], slate: '#6E7F88', slateEvery: 12, wallFill: '#EAD7AE', wallShade: '#B9A27A',
+  block: '#CBA46B', street: '#DDBF89', field: ['#C2A866', '#B4AC66', '#D1B47A', '#A9A35E', '#C9B072'],
+  landmarkMargin: 22, houseGap: [.3, 1.4], fillStep: 14, fields: 70, farms: 40, outsideTrees: 90,
+};
+
+// ---------- city: geometry ----------
+const pip = (pts, x, y) => { let c = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+const wallLine = sample(CITY.wall.map(([x, y], i) => [x, i === 0 || i === CITY.wall.length - 1 ? coast(x) + 6 : y]), 6);
+const cityPoly = [...wallLine, ...coastPts.filter(([x]) => x > wallLine[0][0] && x < wallLine.at(-1)[0]).reverse()];
+const inCity = (x, y) => pip(cityPoly, x, y) && onLand(x, y, 4);
+const segDist = (x, y, ax, ay, bx, by) => { const dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L)); return Math.hypot(x - ax - t * dx, y - ay - t * dy); };
+const lineDist = (pts, x, y) => { let m = 1e9; for (let i = 1; i < pts.length; i++) m = Math.min(m, segDist(x, y, ...pts[i - 1], ...pts[i])); return m; };
+const canalLine = sample(CANAL.points, 6);
+const inCanal = (x, y, m = 0) => lineDist(canalLine, x, y) < CANAL.width / 2 + CANAL.bank + m;
+const inBox = ([bx, by, bw, bh], x, y, m = 0) => x > bx - m && x < bx + bw + m && y > by - m && y < by + bh + m;
+const inLandmark = (x, y, m = CITY.landmarkMargin) => Object.values(LANDMARK).some(b => inBox(b, x, y, m));
+const PLAQUES = [...Object.entries(LOC).filter(([k]) => !/^o\d/.test(k)).map(([, b]) => b), BOX.comCards, BOX.comHall, BOX.harbour, BOX.markerTrack, BOX.roundTrack, BOX.plots];
+const hiddenByPlaque = (x, y, r) => PLAQUES.some(([bx, by, bw, bh]) => x - r > bx && x + r < bx + bw && y - r > by && y + r < by + bh);
+
+// Streets as segments in a grid, for fast distance queries.
+const streets = [], segGrid = new Map(), CELL = 80;
+const cellKey = (i, j) => i * 10007 + j;
+function addStreet(pts, hw, kind) {
+  const id = streets.length; streets.push({ pts, hw, kind });
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, ay] = pts[i - 1], [bx, by] = pts[i], seg = { ax, ay, bx, by, hw, id };
+    for (let ci = Math.floor((Math.min(ax, bx) - 40) / CELL); ci <= Math.floor((Math.max(ax, bx) + 40) / CELL); ci++) for (let cj = Math.floor((Math.min(ay, by) - 40) / CELL); cj <= Math.floor((Math.max(ay, by) + 40) / CELL); cj++) { const k = cellKey(ci, cj); if (!segGrid.has(k)) segGrid.set(k, []); segGrid.get(k).push(seg); }
+  }
+  return id;
+}
+// Distance from (x, y) to the edge of the nearest street (negative inside a street), and which street.
+function nearStreet(x, y) {
+  let best = 1e9, id = -1, ang = 0; const ci = Math.floor(x / CELL), cj = Math.floor(y / CELL);
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const s of segGrid.get(cellKey(ci + a, cj + b)) || []) { const d = segDist(x, y, s.ax, s.ay, s.bx, s.by) - s.hw; if (d < best) { best = d; id = s.id; ang = Math.atan2(s.by - s.ay, s.bx - s.ax); } }
+  return { d: best, id, ang };
+}
+const plazaDist = (x, y) => Math.min(...CITY.plazas.map(([px, py, r]) => Math.hypot(x - px, y - py) - r));
+
+// ---------- city: street network ----------
+for (const a of CITY.avenues) addStreet(sample(a, 8), CITY.avenueHW, 'avenue');
+function grow(x, y, ang, hw, maxLen) {
+  const pts = [[x, y]]; let len = 0;
+  while (len < maxLen) {
+    ang += R(-.07, .07); const nx = x + Math.cos(ang) * 16, ny = y + Math.sin(ang) * 16;
+    if (!inCity(nx, ny) || inCanal(nx, ny, 4) || inLandmark(nx, ny, CITY.landmarkMargin - 6) || plazaDist(nx, ny) < 0) break;
+    const ns = nearStreet(nx, ny); pts.push([nx, ny]); len += 16; x = nx; y = ny;
+    if (len > 40 && ns.d < hw + 4) break; // met another street: stop there
+  }
+  return len > 70 ? pts : null;
+}
+function branch(from, spacing, hw, maxLen, chance) {
+  const out = [];
+  for (const id of from) {
+    const pts = streets[id].pts; let acc = R(30, spacing[0]), side = rnd() < .5 ? 1 : -1;
+    for (let i = 1; i < pts.length; i++) {
+      acc -= Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); if (acc > 0) continue; acc = R(...spacing);
+      if (rnd() > chance) continue;
+      const dir = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]) + side * (Math.PI / 2 + R(-.38, .38)); side = -side;
+      const st = streets[id].hw + 2, p = grow(pts[i][0] + Math.cos(dir) * st, pts[i][1] + Math.sin(dir) * st, dir, hw, R(...maxLen));
+      if (p) out.push(addStreet([pts[i], ...p], hw, 'street'));
+    }
+  }
+  return out;
+}
+const avenueIds = streets.map((_, i) => i);
+const secondary = branch(avenueIds, [120, 175], CITY.streetHW, [260, 620], .95);
+const tertiary = branch(secondary, [90, 140], CITY.laneHW, [150, 380], .9);
+branch(tertiary, [110, 170], CITY.laneHW, [90, 240], .6);
+
+// ---------- city: ground (blocks, streets, plazas, clear ground round landmarks) ----------
+function cityGround() {
+  let h = `<path d="${smooth(cityPoly, true)}" fill="${CITY.block}" clip-path="url(#land)"/>`;
+  h += `<g filter="url(#blur24)" opacity=".55">${Object.values(LANDMARK).map(([x, y, w, hh]) => `<ellipse cx="${x + w / 2}" cy="${y + hh * .62}" rx="${w * .72}" ry="${hh * .62}" fill="${CITY.street}"/>`).join('')}</g>`;
+  const by = { avenue: '', street: '' };
+  for (const st of streets) by[st.kind] += `<path d="${smooth(st.pts)}" stroke-width="${st.hw * 2}"/>`;
+  h += `<g fill="none" stroke="${CITY.street}" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#land)">${by.street}${by.avenue}</g>`;
+  for (const [px, py, r] of CITY.plazas) {
+    const pts = blob(px, py, r, r * .86, 14, .1);
+    h += `<path d="${smooth(pts, true)}" fill="${CITY.street}"/><path d="${wob(pts, 8, true, .4, .9)}" ${ink(1.1, .35)}/>`;
+    let paving = ''; for (let i = 0; i < 70; i++) { const a = R(0, 6.28), d = Math.sqrt(rnd()) * r * .8; paving += `<circle cx="${f1(px + Math.cos(a) * d)}" cy="${f1(py + Math.sin(a) * d * .86)}" r=".9"/>`; }
+    h += `<g fill="${PALETTE.ink}" opacity=".25">${paving}</g>`;
+    // fountain
+    h += `<ellipse cx="${px + 3}" cy="${py + 4}" rx="17" ry="11" fill="${PALETTE.ink}" opacity=".2"/><ellipse cx="${px}" cy="${py}" rx="17" ry="11" fill="${PALETTE.stoneLight}"/><ellipse cx="${px}" cy="${py - 1}" rx="12" ry="7.5" fill="${PALETTE.sea}"/><path d="M${px - 3} ${py - 1}h6" ${ink(.8, .5)}/><circle cx="${px}" cy="${py - 4}" r="2.6" fill="${PALETTE.stone}"/><path d="${wob(blob(px, py, 17, 11, 12, .02), 4, true, .2, .5)}" ${ink(1.4)}/>`;
+  }
+  return h;
+}
+
+// ---------- fields and farms outside the wall ----------
+function fields() {
+  let h = '';
+  for (let n = 0, tries = 0; n < CITY.fields && tries < 8000; tries++) {
+    const x = R(X0, X1), y = R(Y0, Y1); if (!onLand(x, y, 40) || inCity(x, y) || inCanal(x, y, 30) || lineDist(wallLine, x, y) < 40) continue;
+    const w = R(70, 150), d = R(50, 110), a = R(-.5, .5), c = Math.cos(a), sn = Math.sin(a), q = [[-w / 2, -d / 2], [w / 2, -d / 2 + R(-8, 8)], [w / 2 + R(-8, 8), d / 2], [-w / 2 + R(-8, 8), d / 2]].map(([u, v]) => [x + u * c - v * sn, y + u * sn + v * c]);
+    let furrows = ''; const k = I(6, 12); for (let i = 1; i < k; i++) { const t = i / k, a1 = [q[0][0] + (q[1][0] - q[0][0]) * t, q[0][1] + (q[1][1] - q[0][1]) * t], b1 = [q[3][0] + (q[2][0] - q[3][0]) * t, q[3][1] + (q[2][1] - q[3][1]) * t]; furrows += `<path d="${wob([a1, b1], 10, false, .3, .8)}"/>`; }
+    h += `<path d="${smooth(q.concat([q[0]]).slice(0, 4), true)}" fill="${pick(CITY.field)}" opacity=".85"/><g ${ink(.8, .3)}>${furrows}</g><path d="${wob(q, 10, true, .4, 1)}" ${ink(1.1, .6)}/>`;
+    n++;
+  }
+  return h;
+}
+
+// ---------- houses: six to eight types, three drawings of each ----------
+const HOUSE_TYPES = [
+  { k: 'long', w: 34, d: 16, fh: 4.5, chimney: true }, { k: 'short', w: 18, d: 14, fh: 4 }, { k: 'ell', w: 28, d: 22, fh: 4, ell: true },
+  { k: 'tall', w: 14, d: 18, fh: 8, tall: true }, { k: 'mid', w: 24, d: 16, fh: 4.5, chimney: true }, { k: 'gables', w: 28, d: 18, fh: 5, gables: true },
+  { k: 'hip', w: 20, d: 20, fh: 4.5, hip: true }, { k: 'cottage', w: 22, d: 15, fh: 4, dormer: true },
+];
+const HW_INK = (w, op = 1) => ink(w, op);
+function houseSymbol(T, v) {
+  const { w, d, fh } = T, sx = Math.min(5, w * .18), top = -d / 2, eave = d / 2 - fh, rx = w / 2 - sx, ry = top + (eave - top) * R(.42, .55), L = -w / 2;
+  const sil = [[L, top], [rx, top], [w / 2, top + sx * .7], [w / 2, d / 2 - .5], [rx, d / 2], [L, d / 2]];
+  let g = `<path d="M${sil.map(p => p.map(f1).join(' ')).join('L')}Z" transform="translate(3 3)" fill="${PALETTE.ink}" opacity=".22"/>`;
+  // side wall (shade, hatched) and front wall
+  const side = [[rx, top + 1], [w / 2, top + 1 + sx * .7], [w / 2, d / 2 - .5], [rx, d / 2]];
+  g += `<path d="M${side.map(p => p.map(f1).join(' ')).join('L')}Z" fill="${CITY.wallShade}"/><path d="M${side.map(p => p.map(f1).join(' ')).join('L')}Z" fill="url(#hatch)"/>`;
+  g += `<rect x="${f1(L)}" y="${f1(eave)}" width="${f1(rx - L)}" height="${f1(fh)}" fill="${CITY.wallFill}"/>`;
+  if (T.gables) { // two gables facing the street: ridges run front to back
+    const m = (L + rx) / 2;
+    for (const [a, b] of [[L, m], [m, rx]]) { const c = (a + b) / 2; g += `<rect x="${f1(a)}" y="${f1(top)}" width="${f1(c - a)}" height="${f1(eave - top)}" fill="currentColor"/><rect x="${f1(c)}" y="${f1(top)}" width="${f1(b - c)}" height="${f1(eave - top)}" fill="currentColor"/><rect x="${f1(c)}" y="${f1(top)}" width="${f1(b - c)}" height="${f1(eave - top)}" fill="#000" opacity=".2"/><path d="M${f1(a)} ${f1(eave)}L${f1(c)} ${f1(eave - 3.5)}L${f1(b)} ${f1(eave)}" fill="${CITY.wallFill}"/><path d="M${f1(c)} ${f1(top)}V${f1(eave - 3.5)}" ${HW_INK(.7, .7)}/>`; }
+  } else if (T.hip) { // four slopes
+    const cx = (L + rx) / 2, cy = (top + eave) / 2;
+    g += `<path d="M${f1(L)} ${f1(top)}H${f1(rx)}L${f1(cx)} ${f1(cy)}Z" fill="currentColor"/><path d="M${f1(L)} ${f1(top)}L${f1(cx)} ${f1(cy)}L${f1(L)} ${f1(eave)}Z" fill="currentColor"/><path d="M${f1(L)} ${f1(top)}L${f1(cx)} ${f1(cy)}L${f1(L)} ${f1(eave)}Z" fill="#fff" opacity=".1"/>`;
+    g += `<path d="M${f1(rx)} ${f1(top)}L${f1(cx)} ${f1(cy)}L${f1(rx)} ${f1(eave)}Z" fill="currentColor"/><path d="M${f1(rx)} ${f1(top)}L${f1(cx)} ${f1(cy)}L${f1(rx)} ${f1(eave)}Z" fill="#000" opacity=".25"/><path d="M${f1(L)} ${f1(eave)}L${f1(cx)} ${f1(cy)}L${f1(rx)} ${f1(eave)}Z" fill="currentColor"/><path d="M${f1(L)} ${f1(eave)}L${f1(cx)} ${f1(cy)}L${f1(rx)} ${f1(eave)}Z" fill="#000" opacity=".15"/>`;
+    g += `<path d="M${f1(L)} ${f1(top)}L${f1(rx)} ${f1(eave)}M${f1(rx)} ${f1(top)}L${f1(L)} ${f1(eave)}" ${HW_INK(.6, .55)}/>`;
+  } else { // ridge along the street: back slope lit, front slope in shade
+    g += `<rect x="${f1(L)}" y="${f1(top)}" width="${f1(rx - L)}" height="${f1(ry - top)}" fill="currentColor"/><rect x="${f1(L)}" y="${f1(top)}" width="${f1(rx - L)}" height="${f1(ry - top)}" fill="#fff" opacity=".1"/>`;
+    g += `<rect x="${f1(L)}" y="${f1(ry)}" width="${f1(rx - L)}" height="${f1(eave - ry)}" fill="currentColor"/><rect x="${f1(L)}" y="${f1(ry)}" width="${f1(rx - L)}" height="${f1(eave - ry)}" fill="#000" opacity=".22"/>`;
+    g += `<path d="M${f1(rx)} ${f1(top)}L${f1(w / 2)} ${f1(ry + sx * .35)}L${f1(rx)} ${f1(eave)}Z" fill="${CITY.wallFill}"/><path d="M${f1(rx)} ${f1(top)}L${f1(w / 2)} ${f1(ry + sx * .35)}L${f1(rx)} ${f1(eave)}Z" fill="#000" opacity=".18"/>`;
+    for (let x = L + 3; x < rx - 1; x += R(3, 4.5)) g += `<path d="M${f1(x)} ${f1(top + .8)}v${f1(ry - top - 1.6)}" ${HW_INK(.35, .35)}/>`;
+    g += `<path d="${wob([[L, ry], [rx, ry]], 6, false, .15, .4)}" ${HW_INK(.8)}/>`;
+  }
+  if (T.ell) { // wing towards the street on the left
+    const ww = w * .38, wy = eave, wd = d * .42, a = L, b = L + ww, c = (a + b) / 2;
+    g += `<rect x="${f1(a)}" y="${f1(wy - 1)}" width="${f1(ww)}" height="${f1(wd)}" fill="currentColor"/><rect x="${f1(c)}" y="${f1(wy - 1)}" width="${f1(b - c)}" height="${f1(wd)}" fill="#000" opacity=".22"/><rect x="${f1(a)}" y="${f1(wy + wd - 1)}" width="${f1(ww)}" height="${f1(fh)}" fill="${CITY.wallFill}"/><path d="M${f1(c)} ${f1(wy - 1)}v${f1(wd)}" ${HW_INK(.7, .8)}/><path d="${wob([[a, wy - 1], [b, wy - 1], [b, wy + wd + fh - 1], [a, wy + wd + fh - 1]], 5, true, .15, .4)}" ${HW_INK(1.2)}/>`;
+  }
+  if (T.dormer) g += `<rect x="${f1(L + (rx - L) * .4)}" y="${f1(ry + .6)}" width="4" height="${f1(Math.max(2, eave - ry - 1))}" fill="${CITY.wallFill}"/><path d="M${f1(L + (rx - L) * .4)} ${f1(ry + .6)}h4" ${HW_INK(.6)}/>`;
+  // windows and door
+  const rows = T.tall ? 2 : 1;
+  for (let r = 0; r < rows; r++) for (let x = L + 2.5; x < rx - 3; x += R(4.5, 6.5)) if (rnd() < .75) g += `<rect x="${f1(x)}" y="${f1(eave + 1 + r * (fh / rows))}" width="1.6" height="${f1(Math.min(2.2, fh / rows - 1.3))}" fill="${PALETTE.ink}" opacity=".75"/>`;
+  if (v !== 1) g += `<rect x="${f1(L + (rx - L) * R(.3, .6))}" y="${f1(d / 2 - Math.min(3.4, fh - .6))}" width="2.3" height="${f1(Math.min(3.4, fh - .6))}" fill="#5A3E26"/>`;
+  if (T.chimney || v === 2) { const cx = L + (rx - L) * R(.15, .8); g += `<rect x="${f1(cx)}" y="${f1(top + 1.2)}" width="3" height="4" fill="${PALETTE.stone}"/><rect x="${f1(cx + 1.6)}" y="${f1(top + 1.2)}" width="1.4" height="4" fill="${PALETTE.stoneDark}"/><rect x="${f1(cx)}" y="${f1(top + 1.2)}" width="3" height="4" ${HW_INK(.6)}/>`; }
+  g += `<path d="${wob(sil, 6, true, .15, .45)}" ${HW_INK(1.3)}/><path d="M${f1(L)} ${f1(eave)}H${f1(rx)}V${f1(d / 2)}M${f1(rx)} ${f1(top)}V${f1(eave)}" ${HW_INK(.7, .8)}/>`;
+  return `<g id="h-${T.k}-${v}">${g}</g>`;
+}
+const houseDefs = HOUSE_TYPES.flatMap(T => [0, 1, 2].map(v => houseSymbol(T, v))).join('');
+
+// ---------- houses: rows that follow the nearest street ----------
+const houseGrid = new Map(), HG = 40, houses = [];
+function free(x, y, r) { const ci = Math.floor(x / HG), cj = Math.floor(y / HG); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const o of houseGrid.get(cellKey(ci + a, cj + b)) || []) if (Math.hypot(o.x - x, o.y - y) < (o.r + r) * .74) return false; return true; }
+function put(o) {
+  const ci = Math.floor(o.x / HG), cj = Math.floor(o.y / HG), near = [];
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const n of houseGrid.get(cellKey(ci + a, cj + b)) || []) if (Math.hypot(n.x - o.x, n.y - o.y) < n.r + o.r + 6) near.push(n);
+  for (let k = 0; k < 24 && near.some(n => n.ti === o.ti && n.v === o.v); k++) o.v = (o.v + 1) % 3, k % 3 === 2 && (o.ti = (o.ti + 1) % HOUSE_TYPES.length);
+  const k = cellKey(Math.floor(o.x / HG), Math.floor(o.y / HG)); if (!houseGrid.has(k)) houseGrid.set(k, []); houseGrid.get(k).push(o); houses.push(o); }
+const harbourNear = (x, y) => Math.max(0, 1 - (coast(x) - y) / 320) * (x > 600 && x < 2000 ? 1 : .5);
+const core = (x, y) => Math.min(1, Math.max(Math.exp(-Math.max(0, plazaDist(x, y)) / 420), harbourNear(x, y)));
+const nearWall = (x, y) => Math.min(1, lineDist(wallLine, x, y) / 260);
+function placeHouses() {
+  for (const st of streets) {
+    const pts = st.pts;
+    for (const sgn of [-1, 1]) for (let row = 0; row < 4; row++) {
+      let prev = -1, depthAcc = 0;
+      // walk along the street
+      let i = 1, along = R(0, 6);
+      const segLen = j => Math.hypot(pts[j][0] - pts[j - 1][0], pts[j][1] - pts[j - 1][1]);
+      while (i < pts.length) {
+        let T, ti; do { ti = I(0, HOUSE_TYPES.length - 1); } while (ti === prev && HOUSE_TYPES.length > 1); T = HOUSE_TYPES[ti];
+        const sc = R(.88, 1.12), w = T.w * sc, d = T.d * sc;
+        along += w / 2; while (i < pts.length && along > segLen(i)) { along -= segLen(i); i++; } if (i >= pts.length) break;
+        const [ax, ay] = pts[i - 1], [bx, by] = pts[i], L = segLen(i) || 1, ux = (bx - ax) / L, uy = (by - ay) / L, t = along / L;
+        const off = st.hw + 2.5 + row * (d + R(3, 6)) + d / 2, x = ax + (bx - ax) * t - uy * off * sgn, y = ay + (by - ay) * t + ux * off * sgn;
+        let ang = Math.atan2(uy, ux) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180; // front walls face down the screen
+        const r = Math.max(w, d) / 2, ns = nearStreet(x, y), c = core(x, y), rows = 1 + Math.round(3 * Math.max(c, .5) * nearWall(x, y));
+        const ok = row < rows && inCity(x, y) && !inCanal(x, y, r) && onLand(x, y + d / 2, 6) && !inLandmark(x, y, CITY.landmarkMargin + r * .6) && plazaDist(x, y) > r && ns.d > r * .55 && lineDist(wallLine, x, y) > r + 14 && free(x, y, r) && !hiddenByPlaque(x, y, r) && rnd() < .72 + .28 * c;
+        if (ok && lineDist(st.pts, x, y) - st.hw <= ns.d + 2) { put({ x, y, r, ang: ang + R(-6, 6), sc, ti, v: I(0, 2), base: y + d / 2 }); prev = ti; along += w / 2 + R(...CITY.houseGap); }
+        else along += R(3, 8) - w / 2;
+      }
+    }
+  }
+}
+placeHouses();
+// Fill the inside of each block: houses aligned to the nearest street, thinning towards the wall.
+function fillBlocks() {
+  const st = CITY.fillStep;
+  for (let gy = -110; gy < 1300; gy += st) for (let gx = -130; gx < 2700; gx += st) {
+    const x = gx + R(-st * .4, st * .4), y = gy + R(-st * .4, st * .4); if (!inCity(x, y)) continue;
+    const c = core(x, y), nw = nearWall(x, y); if (rnd() > (.5 + .5 * c) * (.45 + .55 * nw)) continue;
+    const ti = I(0, HOUSE_TYPES.length - 1), T = HOUSE_TYPES[ti], sc = R(.85, 1.1), w = T.w * sc, d = T.d * sc, r = Math.max(w, d) / 2, ns = nearStreet(x, y);
+    if (ns.d < r * .6 || inCanal(x, y, r) || !onLand(x, y + d / 2, 6) || inLandmark(x, y, CITY.landmarkMargin + r * .6) || plazaDist(x, y) < r || lineDist(wallLine, x, y) < r + 14 || hiddenByPlaque(x, y, r) || !free(x, y, r)) continue;
+    let ang = ns.ang * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+    put({ x, y, r, ang: ang + R(-6, 6), sc, ti, v: I(0, 2), base: y + d / 2 });
+  }
+}
+fillBlocks(); fillBlocks();
+const roofColour = () => (rnd() * CITY.slateEvery < 1 ? CITY.slate : pick(CITY.roofs));
+const houseItems = () => houses.map(h => ({ y: h.base, svg: `<use href="#h-${HOUSE_TYPES[h.ti].k}-${h.v}" transform="translate(${f1(h.x)} ${f1(h.y)}) rotate(${f1(h.ang)}) scale(${h.sc.toFixed(2)})" color="${roofColour()}"/>` }));
+
+// farms: houses outside the wall, near fields
+function farmItems() {
+  const out = [];
+  for (let n = 0, tries = 0; n < CITY.farms && tries < 6000; tries++) {
+    const x = R(X0 + 30, X1 - 30), y = R(Y0 + 30, Y1); if (!onLand(x, y, 40) || inCity(x, y) || inCanal(x, y, 20) || lineDist(wallLine, x, y) < 45) continue;
+    const k = I(1, 3); for (let i = 0; i < k; i++) { const ti = pick([0, 1, 4, 7]), sc = R(.85, 1.05); out.push({ y: y + i * 6 + 10, svg: `<use href="#h-${HOUSE_TYPES[ti].k}-${I(0, 2)}" transform="translate(${f1(x + i * 26)} ${f1(y + i * 6)}) rotate(${f1(R(-8, 8))}) scale(${sc.toFixed(2)})" color="${pick(CITY.roofs)}"/>` }); }
+    n++;
+  }
+  for (let n = 0, tries = 0; n < CITY.outsideTrees && tries < 6000; tries++) { const x = R(X0, X1), y = R(Y0 + 20, Y1); if (!onLand(x, y, 30) || inCity(x, y) || inCanal(x, y, 16) || lineDist(wallLine, x, y) < 30) continue; out.push({ y, svg: tree(x, y, R(7, 12)) }); n++; }
+  return out;
+}
+
+// ---------- city wall: crenellated, round towers every 150 to 220 units, two gates ----------
+function wallItems() {
+  const out = [], T = 12, W = wallLine;
+  const nearGate = (x, y, m) => CITY.gates.some(([gx, gy]) => Math.hypot(x - gx, y - gy) < m);
+  const nearCanal = (x, y, m) => inCanal(x, y, m);
+  for (let i = 0; i < W.length - 1; i += 6) {
+    const seg = W.slice(i, i + 7); if (seg.length < 2) break;
+    const mid = seg[Math.floor(seg.length / 2)]; if (nearGate(...mid, 24) || nearCanal(...mid, 4)) continue;
+    const out1 = offset(seg, -T / 2), in1 = offset(seg, T / 2), poly = [...out1, ...in1.slice().reverse()];
+    let g = `<path d="M${poly.map(p => p.map(f1).join(' ')).join('L')}Z" fill="${PALETTE.stone}"/><path d="M${in1.map(p => p.map(f1).join(' ')).join('L')}" ${ink(.8, .4)} transform="translate(0 -3)"/>`;
+    // merlons on the outer edge
+    for (let k = 0; k < seg.length - 1; k++) { const [a, b] = [out1[k], out1[k + 1]], m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; g += `<rect x="${f1(m[0] - 2.5)}" y="${f1(m[1] - 3.5)}" width="5" height="5" fill="${PALETTE.stoneLight}" stroke="${PALETTE.ink}" stroke-width=".8"/>`; }
+    g += `<path d="${wob(out1, 8, false, .3, .8)}" ${ink(2.2)}/><path d="${wob(in1, 8, false, .3, .8)}" ${ink(1.6)}/>`;
+    out.push({ y: Math.max(...seg.map(p => p[1])) + 6, svg: g });
+  }
+  // towers
+  const tower = (x, y, r) => {
+    let g = `<ellipse cx="${f1(x + 4)}" cy="${f1(y + r * .55 + 4)}" rx="${f1(r * 1.05)}" ry="${f1(r * .5)}" fill="${PALETTE.ink}" opacity=".25"/>`;
+    g += `<path d="M${f1(x - r)} ${f1(y - 4)}V${f1(y + 8)}A${f1(r)} ${f1(r * .5)} 0 0 0 ${f1(x + r)} ${f1(y + 8)}V${f1(y - 4)}Z" fill="${PALETTE.stone}"/>`;
+    g += `<path d="M${f1(x + r * .2)} ${f1(y - 4)}V${f1(y + 8 + r * .48)}A${f1(r)} ${f1(r * .5)} 0 0 0 ${f1(x + r)} ${f1(y + 8)}V${f1(y - 4)}Z" fill="url(#hatch)"/>`;
+    g += `<ellipse cx="${f1(x)}" cy="${f1(y - 4)}" rx="${f1(r)}" ry="${f1(r * .5)}" fill="${PALETTE.stoneLight}"/><ellipse cx="${f1(x)}" cy="${f1(y - 4)}" rx="${f1(r * .66)}" ry="${f1(r * .32)}" fill="${PALETTE.stoneDark}" opacity=".7"/>`;
+    for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g += `<rect x="${f1(x + Math.cos(a) * r * .84 - 2)}" y="${f1(y - 4 + Math.sin(a) * r * .42 - 2.5)}" width="4" height="4" fill="${PALETTE.stoneLight}" stroke="${PALETTE.ink}" stroke-width=".7"/>`; }
+    g += `<path d="${wob([[x - r, y - 4], [x - r, y + 8]], 5, false, .2, .5)}${wob([[x + r, y - 4], [x + r, y + 8]], 5, false, .2, .5).replace('M', 'M')}" ${ink(2)}/><path d="M${f1(x - r)} ${f1(y + 8)}A${f1(r)} ${f1(r * .5)} 0 0 0 ${f1(x + r)} ${f1(y + 8)}" ${ink(2)}/><ellipse cx="${f1(x)}" cy="${f1(y - 4)}" rx="${f1(r)}" ry="${f1(r * .5)}" ${ink(1.8)}/>`;
+    return { y: y + 8 + r * .5, svg: g };
+  };
+  let acc = R(...CITY.towerEvery) * .5;
+  for (let i = 1; i < W.length; i++) {
+    acc -= Math.hypot(W[i][0] - W[i - 1][0], W[i][1] - W[i - 1][1]); if (acc > 0) continue;
+    if (nearGate(...W[i], 60) || nearCanal(...W[i], 30) || !onLand(...W[i], 20)) { acc = 20; continue; }
+    out.push(tower(...W[i], R(13, 16))); acc = R(...CITY.towerEvery);
+  }
+  // towers where the wall meets the canal
+  for (let i = 1; i < W.length; i++) if (inCanal(...W[i], 0) !== inCanal(...W[i - 1], 0)) out.push(tower(W[i][0] + (inCanal(...W[i], 0) ? -18 : 18), W[i][1], 14));
+  // gates: a gatehouse with two towers and an arch
+  for (const [gx, gy] of CITY.gates) {
+    let i = 0, best = 1e9; W.forEach((p, k) => { const dd = Math.hypot(p[0] - gx, p[1] - gy); if (dd < best) { best = dd; i = k; } });
+    const a = W[Math.max(0, i - 3)], b = W[Math.min(W.length - 1, i + 3)], ux = (b[0] - a[0]) / Math.hypot(b[0] - a[0], b[1] - a[1]), uy = (b[1] - a[1]) / Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const ang = Math.atan2(uy, ux) * 180 / Math.PI, vertical = Math.abs(uy) > .7;
+    let g = `<g transform="translate(${f1(gx)} ${f1(gy)}) rotate(${f1(vertical ? ang - 90 : ang)})"><rect x="-26" y="-9" width="52" height="18" fill="${PALETTE.ink}" opacity=".25" transform="translate(4 4)"/><rect x="-26" y="-11" width="52" height="16" fill="${PALETTE.stoneLight}"/><rect x="-26" y="5" width="52" height="7" fill="${PALETTE.stone}"/><path d="M-9 12V5A9 8 0 0 1 9 5V12Z" fill="#2E2218"/>`;
+    for (let k = -22; k <= 22; k += 7) g += `<rect x="${k - 2}" y="-14" width="4" height="4" fill="${PALETTE.stoneLight}" stroke="${PALETTE.ink}" stroke-width=".7"/>`;
+    g += `<path d="M-8 6h16M-8 8.5h16M-5 5v4M0 4v5M5 5v4" ${ink(.6, .8)}/><path d="${wob([[-26, -11], [26, -11], [26, 12], [-26, 12]], 6, true, .3, .7)}" ${ink(2.2)}/></g>`;
+    out.push({ y: gy + 14, svg: g });
+    out.push(tower(gx - ux * 34, gy - uy * 34 - 2, 17)); out.push(tower(gx + ux * 34, gy + uy * 34 - 2, 17));
+  }
+  return out;
+}
+
+// ---------- landmarks: hand-drawn, larger and more detailed than houses ----------
+const Lm = {
+  P: pts => 'M' + pts.map(p => `${f1(p[0])} ${f1(p[1])}`).join('L') + 'Z',
+  R: (x, y, w, h) => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]],
+};
+const fillP = (pts, fill, op = 1) => `<path d="${Lm.P(pts)}" fill="${fill}"${op < 1 ? ` opacity="${op}"` : ''}/>`;
+const hatchP = pts => `<path d="${Lm.P(pts)}" fill="url(#hatch)"/>`;
+const edge = (pts, w = 2, closed = true) => `<path d="${wob(pts, 7, closed, .3, .8)}" ${ink(w)}/>`;
+const line = (a, b, w = .8, op = .6) => `<path d="M${f1(a[0])} ${f1(a[1])}L${f1(b[0])} ${f1(b[1])}" ${ink(w, op)}/>`;
+// A block seen from the front, with its right side receding up and to the right (shade, hatched) and its top lit.
+function prism(x, y, w, h, s, face = PALETTE.stoneLight, sideFill = PALETTE.stone, topFill = '#D6D2C6') {
+  const ox = s, oy = -s * .55, front = Lm.R(x, y, w, h), side = [[x + w, y], [x + w + ox, y + oy], [x + w + ox, y + h + oy], [x + w, y + h]], top = [[x, y], [x + ox, y + oy], [x + w + ox, y + oy], [x + w, y]];
+  return fillP(top, topFill) + fillP(front, face) + fillP(side, sideFill) + hatchP(side) + edge(top, 1.4) + edge(side, 1.8) + edge(front, 2.2);
+}
+const courses = (x, y, w, h, step = 8, op = .35) => { let g = ''; for (let yy = y + step, r = 0; yy < y + h - 1; yy += step, r++) { g += line([x + 1, yy], [x + w - 1, yy], .6, op); for (let xx = x + (r % 2 ? 6 : 2) + step; xx < x + w - 2; xx += step * 1.6) g += line([xx, yy - step + 1], [xx, yy - 1], .5, op * .8); } return g; };
+const archWin = (x, y, w, h, glow = false) => `<path d="M${f1(x)} ${f1(y + h)}V${f1(y + w / 2)}A${f1(w / 2)} ${f1(w / 2)} 0 0 1 ${f1(x + w)} ${f1(y + w / 2)}V${f1(y + h)}Z" fill="${glow ? '#E9C46A' : '#2E2218'}"/><path d="M${f1(x)} ${f1(y + h)}V${f1(y + w / 2)}A${f1(w / 2)} ${f1(w / 2)} 0 0 1 ${f1(x + w)} ${f1(y + w / 2)}V${f1(y + h)}" ${ink(.9)}/><path d="M${f1(x - 1)} ${f1(y + h + .8)}h${f1(w + 2)}" ${ink(1.1)}/>`;
+const lancet = (x, y, w, h, fill = '#2E2218') => `<path d="M${f1(x)} ${f1(y + h)}V${f1(y + w * .7)}Q${f1(x)} ${f1(y)} ${f1(x + w / 2)} ${f1(y - w * .2)}Q${f1(x + w)} ${f1(y)} ${f1(x + w)} ${f1(y + w * .7)}V${f1(y + h)}Z" fill="${fill}"/><path d="M${f1(x)} ${f1(y + h)}V${f1(y + w * .7)}Q${f1(x)} ${f1(y)} ${f1(x + w / 2)} ${f1(y - w * .2)}Q${f1(x + w)} ${f1(y)} ${f1(x + w)} ${f1(y + w * .7)}V${f1(y + h)}Z" ${ink(.9)}/>`;
+const flag = (x, y, h, c = '#A3121F', dir = 1) => `<path d="M${f1(x)} ${f1(y)}V${f1(y - h)}" ${ink(1.2)}/><path d="M${f1(x)} ${f1(y - h)}q${f1(dir * 9)} 2 ${f1(dir * 17)} 4q${f1(-dir * 7)} 2 ${f1(-dir * 17)} 5Z" fill="${c}"/><path d="M${f1(x)} ${f1(y - h)}q${f1(dir * 9)} 2 ${f1(dir * 17)} 4q${f1(-dir * 7)} 2 ${f1(-dir * 17)} 5" ${ink(.9)}/>`;
+const groundShadow = (x, y, w, h) => `<ellipse cx="${f1(x + w / 2 + 8)}" cy="${f1(y + h - 2)}" rx="${f1(w * .56)}" ry="${f1(Math.max(8, h * .08))}" fill="${PALETTE.ink}" opacity=".25" filter="url(#soft)"/>`;
+const glowAt = (x, y, r) => `<circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r)}" fill="#F0D778" opacity=".55" filter="url(#soft)"/><circle cx="${f1(x)}" cy="${f1(y)}" r="${f1(r * .35)}" fill="#FFF3B0"/>`;
+const merlons = (x, y, w, n, sz = 5) => { let g = ''; const step = w / n; for (let i = 0; i < n; i++) if (i % 2 === 0) { const xx = x + i * step; g += fillP(Lm.R(xx, y - sz, step, sz), PALETTE.stoneLight) + edge(Lm.R(xx, y - sz, step, sz), 1); } return g; };
+
+function dockGate([x, y, w, h]) { // twin towers, arch, raised portcullis
+  const tw = 38, base = y + h - 6, tTop = y + 22, wallTop = y + 62, s = 10;
+  let g = groundShadow(x, y, w, h);
+  // gate wall between towers
+  g += prism(x + tw - 4, wallTop, w - 2 * tw - s + 8, base - wallTop, 6);
+  g += courses(x + tw - 4, wallTop, w - 2 * tw - s + 8, base - wallTop, 7);
+  g += merlons(x + tw - 4, wallTop, w - 2 * tw - s + 8, 7);
+  const ax = x + w / 2 - s / 2 - 17, aw = 34, ay = wallTop + 26;
+  g += `<path d="M${f1(ax)} ${f1(base)}V${f1(ay + 17)}A17 17 0 0 1 ${f1(ax + aw)} ${f1(ay + 17)}V${f1(base)}Z" fill="#1F1710"/>`;
+  // raised portcullis: bars and cross bars in the top of the arch, spikes below
+  for (let k = 1; k < 6; k++) g += line([ax + k * aw / 6, ay + 4], [ax + k * aw / 6, ay + 24], 1.3, .95) + `<path d="M${f1(ax + k * aw / 6 - 1.5)} ${f1(ay + 24)}l1.5 3l1.5 -3Z" fill="${PALETTE.ink}"/>`;
+  g += line([ax + 2, ay + 10], [ax + aw - 2, ay + 10], 1.2, .9) + line([ax + 1, ay + 18], [ax + aw - 1, ay + 18], 1.2, .9);
+  for (let k = 0; k < 9; k++) { const a = Math.PI + k / 8 * Math.PI; g += line([ax + 17 + Math.cos(a) * 17, ay + 17 + Math.sin(a) * 17], [ax + 17 + Math.cos(a) * 23, ay + 17 + Math.sin(a) * 23], .9, .7); } // voussoirs
+  g += `<path d="M${f1(ax)} ${f1(base)}V${f1(ay + 17)}A17 17 0 0 1 ${f1(ax + aw)} ${f1(ay + 17)}V${f1(base)}" ${ink(2)}/>`;
+  // two towers
+  for (const tx of [x, x + w - tw - s]) {
+    g += prism(tx, tTop, tw, base - tTop, s);
+    g += courses(tx, tTop, tw, base - tTop, 8);
+    g += merlons(tx - 2, tTop, tw + 4, 7, 6);
+    for (const wy of [tTop + 22, tTop + 52, tTop + 82]) g += `<rect x="${f1(tx + tw / 2 - 1.8)}" y="${f1(wy)}" width="3.6" height="12" fill="#1F1710"/>` + line([tx + tw / 2 - 5, wy + 6], [tx + tw / 2 + 5, wy + 6], 1, .9);
+    g += line([tx + 1, tTop + 2], [tx + 1, base - 2], 1, .5).replace(PALETTE.ink, PALETTE.highlight);
+    g += flag(tx + tw / 2 + 3, tTop - 6, 26, tx === x ? '#A3121F' : '#C9A227', 1);
+  }
+  // quay posts in front
+  for (let k = 0; k < 4; k++) { const px = x + 16 + k * (w - 32) / 3; g += `<rect x="${f1(px - 2.5)}" y="${f1(base + 2)}" width="5" height="7" fill="${PALETTE.stoneDark}"/>` + edge(Lm.R(px - 2.5, base + 2, 5, 7), .9); }
+  return g;
+}
+
+function countingHouse([x, y, w, h]) { // dome, columns, wide steps
+  const base = y + h - 4, stepsH = 28, colTop = y + 92, colBot = base - stepsH, s = 12, cx = x + w / 2 - s / 2;
+  let g = groundShadow(x, y, w, h);
+  // body behind the portico
+  g += prism(x + 6, y + 78, w - 12 - s, colBot - (y + 78), s, '#E2D9C4', '#B8AE98', '#D8CFBA');
+  for (let r = 0; r < 2; r++) for (let k = 0; k < 2; k++) { g += archWin(x + 14 + k * 14, y + 96 + r * 24, 8, 15); g += archWin(x + w - s - 36 + k * 14, y + 96 + r * 24, 8, 15); }
+  // drum and dome
+  const dr = 46, dTop = y + 22, drumTop = y + 54;
+  g += prism(cx - dr * .78, drumTop, dr * 1.56, 22, 6, '#E8E0CC', '#BDB39E');
+  for (let k = 0; k < 7; k++) g += archWin(cx - dr * .7 + 4 + k * (dr * 1.4 - 8) / 7, drumTop + 5, 5, 11);
+  g += `<path d="M${f1(cx - dr)} ${f1(drumTop)}A${dr} ${f1(drumTop - dTop)} 0 0 1 ${f1(cx + dr)} ${f1(drumTop)}Z" fill="#9FB0A8"/>`; // weathered copper
+  g += `<path d="M${f1(cx + 4)} ${f1(dTop)}A${dr} ${f1(drumTop - dTop)} 0 0 1 ${f1(cx + dr)} ${f1(drumTop)}H${f1(cx + 10)}Z" fill="#6F837C"/><path d="M${f1(cx + 4)} ${f1(dTop)}A${dr} ${f1(drumTop - dTop)} 0 0 1 ${f1(cx + dr)} ${f1(drumTop)}H${f1(cx + 10)}Z" fill="url(#hatch)"/>`;
+  for (let k = -3; k <= 3; k++) g += `<path d="M${f1(cx)} ${f1(dTop)}Q${f1(cx + k * dr * .36)} ${f1(dTop + 6)} ${f1(cx + k * dr * .3)} ${f1(drumTop)}" ${ink(.8, .6)}/>`; // ribs
+  g += `<path d="M${f1(cx - dr * .8)} ${f1(drumTop - 14)}A${f1(dr * .6)} 16 0 0 1 ${f1(cx - dr * .2)} ${f1(dTop + 6)}" fill="none" stroke="${PALETTE.highlight}" stroke-width="2" stroke-opacity=".5"/>`;
+  g += `<path d="M${f1(cx - dr)} ${f1(drumTop)}A${dr} ${f1(drumTop - dTop)} 0 0 1 ${f1(cx + dr)} ${f1(drumTop)}" ${ink(2.2)}/>`;
+  // lantern and finial
+  g += prism(cx - 6, dTop - 14, 12, 12, 4, '#E8E0CC', '#BDB39E') + `<path d="M${f1(cx - 7)} ${f1(dTop - 14)}A7 6 0 0 1 ${f1(cx + 7)} ${f1(dTop - 14)}Z" fill="#9FB0A8"/>` + edge([[cx - 7, dTop - 14], [cx, dTop - 20], [cx + 7, dTop - 14]], 1.2, false) + line([cx, dTop - 20], [cx, dTop - 30], 1.4, 1) + `<circle cx="${f1(cx)}" cy="${f1(dTop - 31)}" r="2.4" fill="#C9A227"/>`;
+  for (let k = 0; k < 3; k++) g += `<rect x="${f1(cx - 4.5 + k * 3.5)}" y="${f1(dTop - 11)}" width="2" height="6" fill="#2E2218"/>`;
+  // entablature with dentils and pediment
+  const px = x + 30, pw = w - 60 - s;
+  g += fillP([[px - 4, colTop - 14], [px + pw / 2, colTop - 34], [px + pw + 4, colTop - 14]], '#EDE5D2') + edge([[px - 4, colTop - 14], [px + pw / 2, colTop - 34], [px + pw + 4, colTop - 14]], 1.8);
+  g += `<circle cx="${f1(px + pw / 2)}" cy="${f1(colTop - 21)}" r="4" fill="#C9A227"/>` + `<circle cx="${f1(px + pw / 2)}" cy="${f1(colTop - 21)}" r="4" ${ink(.9)}/>`;
+  g += prism(px - 4, colTop - 14, pw + 8, 14, 5, '#EDE5D2', '#BDB39E');
+  for (let k = 0; k < 16; k++) g += `<rect x="${f1(px - 2 + k * (pw + 4) / 16)}" y="${f1(colTop - 5)}" width="3" height="3" fill="${PALETTE.stoneDark}"/>`;
+  // columns
+  for (let k = 0; k < 6; k++) {
+    const cxk = px + 6 + k * (pw - 12) / 5, cw = 9;
+    g += `<rect x="${f1(cxk - cw / 2)}" y="${f1(colTop)}" width="${cw}" height="${f1(colBot - colTop)}" fill="#F1EAD8"/><rect x="${f1(cxk + 1)}" y="${f1(colTop)}" width="${f1(cw / 2 - 1)}" height="${f1(colBot - colTop)}" fill="#C8BFAA"/>`;
+    g += line([cxk - 1.5, colTop + 3], [cxk - 1.5, colBot - 3], .5, .45) + line([cxk + 2.5, colTop + 3], [cxk + 2.5, colBot - 3], .5, .45);
+    g += `<rect x="${f1(cxk - cw / 2 - 2)}" y="${f1(colTop)}" width="${cw + 4}" height="4" fill="#E2D9C4"/><rect x="${f1(cxk - cw / 2 - 2)}" y="${f1(colBot - 4)}" width="${cw + 4}" height="4" fill="#E2D9C4"/>`;
+    g += edge(Lm.R(cxk - cw / 2, colTop, cw, colBot - colTop), 1.3);
+  }
+  g += `<path d="M${f1(px + pw / 2 - 8)} ${f1(colBot)}V${f1(colBot - 26)}A8 8 0 0 1 ${f1(px + pw / 2 + 8)} ${f1(colBot - 26)}V${f1(colBot)}Z" fill="#4A3424"/>`;
+  // wide steps
+  for (let k = 0; k < 5; k++) { const sy = colBot + k * stepsH / 5, inset = 16 - k * 3.5; g += fillP(Lm.R(x + inset, sy, w - s - 2 * inset + 6, stepsH / 5), k % 2 ? '#D8D0BD' : '#E6DFCD') + line([x + inset, sy], [x + w - s - inset + 6, sy], .9, .7); }
+  g += edge([[x + 2, colBot], [x + w - s + 4, colBot], [x + w - s + 4, base], [x + 2, base]], 2);
+  return g;
+}
+
+function bellTower([x, y, w, h]) { // tall square tower, open belfry with a visible bell
+  const tw = 54, tx = x + (w - tw) / 2 - 8, s = 18, base = y + h - 4, bTop = y + 62, bBot = y + 96, roofTop = y + 6;
+  let g = groundShadow(x, y, w, h);
+  g += prism(tx - 4, base - 16, tw + 8, 14, s + 2); // plinth
+  g += prism(tx, bBot, tw, base - 16 - bBot, s);
+  g += courses(tx, bBot, tw, base - 16 - bBot, 8);
+  for (let yy = bBot + 2; yy < base - 18; yy += 10) g += `<rect x="${f1(tx)}" y="${f1(yy)}" width="${yy % 20 < 10 ? 8 : 5}" height="8" fill="#DCD8CD"/>` + edge(Lm.R(tx, yy, yy % 20 < 10 ? 8 : 5, 8), .6); // quoins
+  for (const wy of [bBot + 14, bBot + 40]) g += archWin(tx + tw / 2 - 4, wy, 8, 14);
+  g += `<path d="M${f1(tx + tw / 2 - 7)} ${f1(base - 16)}V${f1(base - 30)}A7 7 0 0 1 ${f1(tx + tw / 2 + 7)} ${f1(base - 30)}V${f1(base - 16)}Z" fill="#4A3424"/>`;
+  // clock face
+  g += `<circle cx="${f1(tx + tw / 2)}" cy="${f1(bBot + 68)}" r="9" fill="#F3EAD0"/><circle cx="${f1(tx + tw / 2)}" cy="${f1(bBot + 68)}" r="9" ${ink(1.3)}/>` + line([tx + tw / 2, bBot + 68], [tx + tw / 2, bBot + 62], 1.1, 1) + line([tx + tw / 2, bBot + 68], [tx + tw / 2 + 4, bBot + 70], 1.1, 1);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; g += `<circle cx="${f1(tx + tw / 2 + Math.cos(a) * 7)}" cy="${f1(bBot + 68 + Math.sin(a) * 7)}" r=".6" fill="${PALETTE.ink}"/>`; }
+  // belfry: open, two arches, a bell inside
+  g += prism(tx, bTop, tw, bBot - bTop, s);
+  g += `<path d="M${f1(tx + 6)} ${f1(bBot - 2)}V${f1(bTop + 14)}A10 10 0 0 1 ${f1(tx + 26)} ${f1(bTop + 14)}V${f1(bBot - 2)}ZM${f1(tx + 28)} ${f1(bBot - 2)}V${f1(bTop + 14)}A10 10 0 0 1 ${f1(tx + 48)} ${f1(bTop + 14)}V${f1(bBot - 2)}Z" fill="#1F1710"/>`;
+  const bx = tx + 27, by = bTop + 10;
+  g += `<path d="M${f1(bx - 9)} ${f1(by + 21)}C${f1(bx - 9)} ${f1(by + 6)} ${f1(bx - 6)} ${f1(by + 2)} ${f1(bx)} ${f1(by + 2)}C${f1(bx + 6)} ${f1(by + 2)} ${f1(bx + 9)} ${f1(by + 6)} ${f1(bx + 9)} ${f1(by + 21)}Q${f1(bx)} ${f1(by + 24)} ${f1(bx - 9)} ${f1(by + 21)}Z" fill="#C9A227"/>`;
+  g += `<path d="M${f1(bx + 2)} ${f1(by + 3)}C${f1(bx + 7)} ${f1(by + 4)} ${f1(bx + 9)} ${f1(by + 8)} ${f1(bx + 9)} ${f1(by + 21)}L${f1(bx + 3)} ${f1(by + 22)}Z" fill="#8F6F16"/><path d="M${f1(bx - 6)} ${f1(by + 18)}C${f1(bx - 6)} ${f1(by + 10)} ${f1(bx - 4)} ${f1(by + 6)} ${f1(bx - 2)} ${f1(by + 5)}" fill="none" stroke="#F0D778" stroke-width="1.4"/>`;
+  g += `<path d="M${f1(bx - 9)} ${f1(by + 21)}C${f1(bx - 9)} ${f1(by + 6)} ${f1(bx - 6)} ${f1(by + 2)} ${f1(bx)} ${f1(by + 2)}C${f1(bx + 6)} ${f1(by + 2)} ${f1(bx + 9)} ${f1(by + 6)} ${f1(bx + 9)} ${f1(by + 21)}Q${f1(bx)} ${f1(by + 24)} ${f1(bx - 9)} ${f1(by + 21)}Z" ${ink(1.3)}/><circle cx="${f1(bx)}" cy="${f1(by + 24)}" r="2" fill="${PALETTE.ink}"/>` + line([bx - 14, by + 1], [bx + 14, by + 1], 2, 1);
+  g += line([tx + 26, bTop + 4], [tx + 28, bBot - 2], 1, .4) + fillP(Lm.R(tx - 2, bBot - 3, tw + 4, 4), '#DCD8CD') + edge(Lm.R(tx - 2, bBot - 3, tw + 4, 4), 1.2);
+  // cornice and pyramid roof
+  g += prism(tx - 3, bTop - 6, tw + 6, 6, s + 1, '#E6E2D8');
+  const apex = [tx + tw / 2 + s * .5, roofTop];
+  g += fillP([[tx - 3, bTop - 6], [apex[0], apex[1]], [tx + tw + 3, bTop - 6]], '#7C5A3A') + fillP([[tx + tw + 3, bTop - 6], apex, [tx + tw + s + 4, bTop - 6 - (s + 1) * .55]], '#5A3F28') + hatchP([[tx + tw + 3, bTop - 6], apex, [tx + tw + s + 4, bTop - 6 - (s + 1) * .55]]);
+  for (let k = 1; k < 6; k++) { const t = k / 6; g += line([tx - 3 + (apex[0] - tx + 3) * t, bTop - 6 + (apex[1] - bTop + 6) * t], [tx + tw + 3 + (apex[0] - tx - tw - 3) * t, bTop - 6 + (apex[1] - bTop + 6) * t], .7, .5); }
+  g += edge([[tx - 3, bTop - 6], apex, [tx + tw + 3, bTop - 6]], 2) + edge([[tx + tw + 3, bTop - 6], apex, [tx + tw + s + 4, bTop - 6 - (s + 1) * .55]], 1.8, false);
+  g += flag(apex[0], apex[1], 20, '#A3121F', 1) + `<circle cx="${f1(apex[0])}" cy="${f1(apex[1] - 20)}" r="1.8" fill="#C9A227"/>`;
+  return g;
+}
+
+function stairQuay([x, y, w, h]) { // zigzag stone stairs, small arches, lanterns
+  const base = y + h - 30, s = 10;
+  let g = groundShadow(x, y, w, h);
+  // water at the foot
+  g += fillP(Lm.R(x - 4, base + 2, w + 8, 30), PALETTE.sea) + fillP(Lm.R(x - 4, base + 2, w + 8, 6), PALETTE.deepSea, .3);
+  for (let k = 0; k < 6; k++) g += `<path d="M${f1(x + 8 + k * 22)} ${f1(base + 16 + (k % 2) * 6)}q5 -3 10 0" ${ink(1, .5)}/>`;
+  g += edge([[x - 4, base + 2], [x + w + 4, base + 2]], 2.4, false);
+  // quay wall
+  g += prism(x + 4, y + 26, w - 8 - s, base - y - 26, s, '#CFCBC0', '#9F9B92', '#DAD6CC');
+  g += courses(x + 4, y + 26, w - 8 - s, base - y - 26, 9, .3);
+  // three flights in a zigzag, with landings and arches under them
+  const flights = [[x + 10, y + 34, x + w - s - 34, y + 70], [x + w - s - 28, y + 74, x + 16, y + 110], [x + 16, y + 114, x + w - s - 30, base - 4]];
+  flights.forEach(([x1, y1, x2, y2], fi) => {
+    const sw = 18, dir = Math.sign(x2 - x1), poly = [[x1, y1], [x2, y2 - sw], [x2, y2], [x1, y1 + sw]];
+    g += fillP(poly, '#E4E0D6');
+    for (let k = 1; k < 9; k++) { const t = k / 9; g += line([x1 + (x2 - x1) * t, y1 + (y2 - sw - y1) * t], [x1 + (x2 - x1) * t, y1 + sw + (y2 - sw - y1) * t], .8, .55); }
+    g += fillP([[x1, y1 + sw], [x2, y2], [x2, y2 + 4], [x1, y1 + sw + 4]], '#A9A59C') + edge(poly, 1.6);
+    // balustrade posts along the outer edge
+    for (let k = 0; k <= 6; k++) { const t = k / 6, px = x1 + (x2 - x1) * t, py = y1 + sw + (y2 - y1 - sw) * t; g += `<rect x="${f1(px - 1)}" y="${f1(py - 6)}" width="2" height="6" fill="${PALETTE.stoneDark}"/>`; }
+    g += line([x1, y1 + sw - 6], [x2, y2 - 6], 1, .9);
+    // landing
+    const lx = dir > 0 ? x2 - 4 : x2 - 22; g += fillP(Lm.R(lx, y2 - 4, 26, 8), '#DCD8CD') + edge(Lm.R(lx, y2 - 4, 26, 8), 1.2);
+    // small arch under the landing
+    g += `<path d="M${f1(lx + 5)} ${f1(y2 + 20)}V${f1(y2 + 13)}A8 7 0 0 1 ${f1(lx + 21)} ${f1(y2 + 13)}V${f1(y2 + 20)}Z" fill="#2E2218"/><path d="M${f1(lx + 5)} ${f1(y2 + 20)}V${f1(y2 + 13)}A8 7 0 0 1 ${f1(lx + 21)} ${f1(y2 + 13)}V${f1(y2 + 20)}" ${ink(1)}/>`;
+    // lantern on a post at each landing
+    const lp = lx + (dir > 0 ? 22 : 4);
+    g += line([lp, y2 - 4], [lp, y2 - 24], 1.4, 1) + glowAt(lp, y2 - 28, 9) + fillP(Lm.R(lp - 3, y2 - 31, 6, 7), '#F0D778') + edge(Lm.R(lp - 3, y2 - 31, 6, 7), 1) + fillP([[lp - 4, y2 - 31], [lp, y2 - 35], [lp + 4, y2 - 31]], PALETTE.ink);
+  });
+  // bollards and a moored skiff
+  for (let k = 0; k < 3; k++) { const bx = x + 20 + k * 36; g += `<ellipse cx="${f1(bx)}" cy="${f1(base)}" rx="3.5" ry="2.5" fill="${PALETTE.stoneDark}"/><ellipse cx="${f1(bx)}" cy="${f1(base)}" rx="3.5" ry="2.5" ${ink(.9)}/>`; }
+  g += `<path d="M${f1(x + 60)} ${f1(base + 14)}q16 8 34 0l-4 6h-26Z" fill="#7A5634"/><path d="M${f1(x + 60)} ${f1(base + 14)}q16 8 34 0l-4 6h-26Z" ${ink(1.2)}/>` + line([x + 66, base + 16], [x + 88, base + 16], .6, .6);
+  return g;
+}
+
+function pilotHouse([x, y, w, h]) { // narrow two-storey house, roof lantern, small balcony
+  const hw = 52, hx = x + 22, s = 16, base = y + h - 6, eave = y + 70, floor = y + 112;
+  let g = groundShadow(x, y, w, h);
+  g += prism(hx, eave, hw, base - eave, s, '#EAD7AE', '#B9A27A', '#D9C69C');
+  g += courses(hx, eave, hw, base - eave, 10, .18);
+  // storey band and windows
+  g += fillP(Lm.R(hx - 2, floor - 3, hw + 4, 4), '#D2BE92') + edge(Lm.R(hx - 2, floor - 3, hw + 4, 4), 1);
+  for (const wy of [eave + 12, floor + 12]) for (const wx of [hx + 8, hx + hw - 20]) { g += fillP(Lm.R(wx, wy, 12, 17), '#3A4B55') + line([wx + 6, wy], [wx + 6, wy + 17], .7, .9) + line([wx, wy + 8], [wx + 12, wy + 8], .7, .9) + edge(Lm.R(wx, wy, 12, 17), 1.2) + fillP(Lm.R(wx - 2, wy + 17, 16, 2.5), '#D2BE92'); g += fillP(Lm.R(wx - 4, wy, 3, 17), '#5B7A6E') + fillP(Lm.R(wx + 13, wy, 3, 17), '#5B7A6E'); }
+  g += `<path d="M${f1(hx + hw / 2 - 6)} ${f1(base)}V${f1(base - 20)}A6 5 0 0 1 ${f1(hx + hw / 2 + 6)} ${f1(base - 20)}V${f1(base)}Z" fill="#5A3E26"/><circle cx="${f1(hx + hw / 2 + 3)}" cy="${f1(base - 10)}" r="1" fill="#C9A227"/>`;
+  // balcony at the first floor
+  const by = floor - 2;
+  g += fillP([[hx - 8, by], [hx + hw + 8, by], [hx + hw + 4, by + 5], [hx - 4, by + 5]], '#7A5634') + edge([[hx - 8, by], [hx + hw + 8, by], [hx + hw + 4, by + 5], [hx - 4, by + 5]], 1.2);
+  for (let k = 0; k <= 9; k++) g += line([hx - 6 + k * (hw + 12) / 9, by], [hx - 6 + k * (hw + 12) / 9, by - 10], 1, .95);
+  g += line([hx - 7, by - 10], [hx + hw + 7, by - 10], 1.4, 1);
+  for (const k of [0, 1]) g += `<path d="M${f1(hx + 4 + k * (hw - 8))} ${f1(by + 5)}l${k ? -4 : 4} 8" ${ink(1.1)}/>`;
+  // steep gable roof
+  const apex = [hx + hw / 2, y + 22], ridgeR = [apex[0] + s, apex[1] - s * .55];
+  g += fillP([[hx - 4, eave], apex, [hx + hw + 4, eave]], '#A8683A') + fillP([[hx + hw + 4, eave], apex, ridgeR, [hx + hw + s + 3, eave - s * .55]], '#7E4C28') + hatchP([[hx + hw + 4, eave], apex, ridgeR, [hx + hw + s + 3, eave - s * .55]]);
+  for (let k = 1; k < 6; k++) { const t = k / 6; g += line([hx - 4 + (apex[0] - hx + 4) * t, eave + (apex[1] - eave) * t], [hx + hw + 4 + (apex[0] - hx - hw - 4) * t, eave + (apex[1] - eave) * t], .7, .45); }
+  g += archWin(apex[0] - 4, apex[1] + 20, 8, 12);
+  g += edge([[hx - 4, eave], apex, [hx + hw + 4, eave]], 2) + edge([[hx + hw + 4, eave], apex, ridgeR, [hx + hw + s + 3, eave - s * .55]], 1.6);
+  // roof lantern with a light, on the ridge
+  const lx = apex[0] + s * .45 - 6, ly = apex[1] - s * .25 - 18;
+  g += glowAt(lx + 6, ly + 8, 14) + fillP(Lm.R(lx, ly, 12, 14), '#F0D778') + line([lx + 4, ly], [lx + 4, ly + 14], .8, .9) + line([lx + 8, ly], [lx + 8, ly + 14], .8, .9) + edge(Lm.R(lx, ly, 12, 14), 1.4);
+  g += fillP([[lx - 2, ly], [lx + 6, ly - 8], [lx + 14, ly]], '#3A4B55') + edge([[lx - 2, ly], [lx + 6, ly - 8], [lx + 14, ly]], 1.2) + line([lx + 6, ly - 8], [lx + 6, ly - 15], 1.2, 1) + `<path d="M${f1(lx + 6)} ${f1(ly - 15)}l7 2l-7 2" fill="#C9A227"/>`;
+  // chimney
+  g += prism(hx + 6, apex[1] + 18, 7, 16, 3, '#B9A27A', '#8F7B58') + fillP(Lm.R(hx + 5, apex[1] + 16, 9, 3), '#6F6C66');
+  return g;
+}
+
+function lampAcademy([x, y, w, h]) { // pointed roofs, tall windows, lit lamp on top
+  const s = 14, base = y + h - 4, eave = y + 92, bw = w - s - 8, bx = x + 4;
+  let g = groundShadow(x, y, w, h);
+  g += prism(bx, eave, bw, base - eave, s, '#D7D1C4', '#A49E92', '#E0DACD');
+  g += courses(bx, eave, bw, base - eave, 9, .28);
+  // buttresses
+  for (let k = 0; k <= 4; k++) { const ux = bx + k * (bw - 8) / 4; g += fillP([[ux, eave + 6], [ux + 8, eave + 14], [ux + 8, base], [ux, base]], '#C9C3B6') + fillP([[ux + 5, eave + 11], [ux + 8, eave + 14], [ux + 8, base], [ux + 5, base]], '#9A948A') + edge([[ux, eave + 6], [ux + 8, eave + 14], [ux + 8, base], [ux, base]], 1.2); }
+  // tall lancet windows with glowing glass on the ground floor
+  for (let k = 0; k < 4; k++) { const wx = bx + 12 + k * (bw - 8) / 4; g += lancet(wx, eave + 22, 13, 46, k % 3 === 1 ? '#E9C46A' : '#33424C') + line([wx + 6.5, eave + 20], [wx + 6.5, eave + 68], .7, .9) + line([wx, eave + 44], [wx + 13, eave + 44], .7, .9); }
+  g += `<path d="M${f1(bx + bw / 2 - 9)} ${f1(base)}V${f1(base - 18)}Q${f1(bx + bw / 2)} ${f1(base - 32)} ${f1(bx + bw / 2 + 9)} ${f1(base - 18)}V${f1(base)}Z" fill="#4A3424"/>`;
+  // three pointed roofs: two side gables and a central spire
+  const roof = (l, r, top, dark) => { const apex = [(l + r) / 2, top]; return fillP([[l, eave], apex, [r, eave]], '#5F6E78') + fillP([[(l + r) / 2, top], [r, eave], [r + 6, eave - 4]], dark) + hatchP([[(l + r) / 2, top], [r, eave], [r + 6, eave - 4]]) + (() => { let t = ''; for (let k = 1; k < 7; k++) { const q = k / 7; t += line([l + (apex[0] - l) * q, eave + (top - eave) * q], [r + (apex[0] - r) * q, eave + (top - eave) * q], .6, .45); } return t; })() + edge([[l, eave], apex, [r, eave]], 2); };
+  g += roof(bx - 2, bx + bw * .38, y + 40, '#46525A') + roof(bx + bw * .62, bx + bw + 2, y + 40, '#46525A');
+  const cl = bx + bw * .3, cr = bx + bw * .7, ctop = y + 18;
+  g += roof(cl, cr, ctop, '#3E4950');
+  // rose window in the central gable
+  const rc = [(cl + cr) / 2, eave - 22];
+  g += `<circle cx="${f1(rc[0])}" cy="${f1(rc[1])}" r="9" fill="#E9C46A"/>`; for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g += line(rc, [rc[0] + Math.cos(a) * 9, rc[1] + Math.sin(a) * 9], .7, .9); } g += `<circle cx="${f1(rc[0])}" cy="${f1(rc[1])}" r="9" ${ink(1.3)}/>`;
+  // finials on the side roofs and the lit lamp on top of the spire
+  for (const fx of [(bx - 2 + bx + bw * .38) / 2, (bx + bw * .62 + bx + bw + 2) / 2]) g += line([fx, y + 40], [fx, y + 30], 1.2, 1) + `<circle cx="${f1(fx)}" cy="${f1(y + 29)}" r="2" fill="#C9A227"/>`;
+  const lx = rc[0], ly = ctop - 10;
+  g += line([lx, ctop], [lx, ly + 6], 1.4, 1) + glowAt(lx, ly, 18) + fillP([[lx - 6, ly + 6], [lx + 6, ly + 6], [lx + 4, ly - 4], [lx - 4, ly - 4]], '#F0D778') + edge([[lx - 6, ly + 6], [lx + 6, ly + 6], [lx + 4, ly - 4], [lx - 4, ly - 4]], 1.2) + fillP([[lx - 6, ly - 4], [lx, ly - 11], [lx + 6, ly - 4]], '#3E4950') + edge([[lx - 6, ly - 4], [lx, ly - 11], [lx + 6, ly - 4]], 1.1);
+  for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2; g += line([lx + Math.cos(a) * 10, ly + Math.sin(a) * 10], [lx + Math.cos(a) * 15, ly + Math.sin(a) * 15], .9, .35).replace(PALETTE.ink, '#B8860B'); }
+  return g;
+}
+
+function surveyorsHall([x, y, w, h]) { // broad roof, observation platform, brass sighting tube
+  const s = 16, base = y + h - 4, eave = y + 96, bw = w - s - 10, bx = x + 4;
+  let g = groundShadow(x, y, w, h);
+  g += prism(bx, eave, bw, base - eave, s, '#E3D3AE', '#B49F76', '#D8C79F');
+  g += courses(bx, eave, bw, base - eave, 10, .2);
+  for (let k = 0; k < 7; k++) { const wx = bx + 8 + k * (bw - 16) / 7; if (k === 3) continue; g += fillP(Lm.R(wx, eave + 14, 10, 18), '#33424C') + line([wx + 5, eave + 14], [wx + 5, eave + 32], .6, .9) + edge(Lm.R(wx, eave + 14, 10, 18), 1.1) + fillP(Lm.R(wx - 1, eave + 32, 12, 2.5), '#C8B68C'); }
+  for (let k = 0; k < 6; k++) g += fillP(Lm.R(bx + 4 + k * (bw - 8) / 5 - 2, eave + 2, 4, base - eave - 2), '#D6C49C') + line([bx + 4 + k * (bw - 8) / 5 + 2, eave + 2], [bx + 4 + k * (bw - 8) / 5 + 2, base], .6, .5);
+  g += `<path d="M${f1(bx + bw / 2 - 9)} ${f1(base)}V${f1(base - 22)}A9 8 0 0 1 ${f1(bx + bw / 2 + 9)} ${f1(base - 22)}V${f1(base)}Z" fill="#4A3424"/>`;
+  // broad hipped roof
+  const rt = y + 56, rl = bx - 6, rr = bx + bw + 6, il = bx + 24, ir = bx + bw - 24;
+  g += fillP([[rl, eave], [il, rt], [ir, rt], [rr, eave]], '#8C6A48') + fillP([[rr, eave], [ir, rt], [ir + s, rt - s * .55], [rr + s, eave - s * .55]], '#634A31') + hatchP([[rr, eave], [ir, rt], [ir + s, rt - s * .55], [rr + s, eave - s * .55]]);
+  for (let k = 1; k < 7; k++) { const t = k / 7; g += line([rl + (il - rl) * t, eave + (rt - eave) * t], [rr + (ir - rr) * t, eave + (rt - eave) * t], .7, .45); }
+  for (let k = 1; k < 10; k++) { const t = k / 10; g += line([il + (ir - il) * t, rt], [rl + (rr - rl) * t, eave], .5, .3); }
+  g += edge([[rl, eave], [il, rt], [ir, rt], [rr, eave]], 2) + edge([[rr, eave], [ir, rt], [ir + s, rt - s * .55], [rr + s, eave - s * .55]], 1.6, false);
+  // observation platform with railing
+  const pl = il + 8, pr = ir + 6, py = rt - 2;
+  g += prism(pl, py - 6, pr - pl, 6, s * .7, '#B8A47C', '#8D7A56', '#C9B58C');
+  for (let k = 0; k <= 10; k++) { const px = pl + k * (pr - pl) / 10; g += line([px, py - 6], [px, py - 15], .9, .95); }
+  g += line([pl - 1, py - 15], [pr + 1, py - 15], 1.3, 1) + line([pl + s * .7, py - 15 - s * .38], [pr + s * .7, py - 15 - s * .38], 1, .8) + line([pr, py - 15], [pr + s * .7, py - 15 - s * .38], 1, .8);
+  // brass sighting tube on a tripod
+  const tx = (pl + pr) / 2 + 6, ty = py - 26;
+  g += line([tx, ty + 4], [tx - 9, py - 7], 1.3, 1) + line([tx, ty + 4], [tx + 8, py - 7], 1.3, 1) + line([tx, ty + 4], [tx + 2, py - 5], 1.3, 1);
+  g += `<g transform="translate(${f1(tx)} ${f1(ty)}) rotate(-24)"><rect x="-18" y="-3.5" width="40" height="7" fill="#C9A227"/><rect x="-18" y="0" width="40" height="3.5" fill="#8F6F16"/><rect x="-18" y="-3.5" width="40" height="1.4" fill="#F0D778"/><rect x="18" y="-5" width="7" height="10" fill="#B8901F"/><rect x="-22" y="-2.5" width="5" height="5" fill="#8F6F16"/><path d="M-18 -3.5h40v7h-40ZM18 -5h7v10h-7ZM-22 -2.5h5v5h-5Z" ${ink(1.1)}/><ellipse cx="25" cy="0" rx="1.6" ry="4.4" fill="#9FC3D0"/>${[-10, -2, 6].map(k => `<path d="M${k} -3.5v7" ${ink(.6, .8)}/>`).join('')}</g>`;
+  // weather vane and survey staff
+  g += line([il - 2, rt], [il - 2, rt - 24], 1.2, 1) + `<path d="M${f1(il - 10)} ${f1(rt - 22)}h16l-4 -3M${f1(il - 10)} ${f1(rt - 22)}l3 3" ${ink(1)}/>` + `<circle cx="${f1(il - 2)}" cy="${f1(rt - 25)}" r="1.8" fill="#C9A227"/>`;
+  for (let k = 0; k < 5; k++) g += fillP(Lm.R(x + w - 10, base - 40 + k * 8, 4, 8), k % 2 ? '#F3EAD0' : '#A3121F');
+  g += edge(Lm.R(x + w - 10, base - 40, 4, 40), .9);
+  return g;
+}
+
+const LANDMARK_DRAW = { dock: dockGate, counting: countingHouse, bell: bellTower, eel: stairQuay, pilot: pilotHouse, lamp: lampAcademy, survey: surveyorsHall };
+const landmarkItems = () => Object.entries(LANDMARK).map(([k, b]) => ({ y: b[1] + b[3], k, svg: `<g id="landmark-${k}">${LANDMARK_DRAW[k](b)}</g>` }));
 
 // ---------- paper grain over everything ----------
 const grain = () => `<rect x="${X0}" y="${Y0}" width="${ART.w}" height="${ART.h}" filter="url(#grain)" opacity=".55"/>`;
 
 // ---------- assemble ----------
+const objects = [...hills(), ...farmItems(), ...houseItems(), ...wallItems(), ...landmarkItems()].sort((a, b) => a.y - b.y); // back to front, by the y of each base
+const lmShapes = landmarkItems().map(l => `${l.k} ${(l.svg.match(/<(path|rect|circle|ellipse|polygon|line)\b/g) || []).length}`).join(', ');
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ART.w} ${ART.h}" width="${ART.w}" height="${ART.h}">
-${defs}
+${defs.replace('</defs>', houseDefs + '</defs>')}
 <g transform="translate(${-ART.x} ${-ART.y})">
 <g id="land">${land()}</g>
-<g id="hills">${hills()}</g>
+<g id="fields">${fields()}</g>
+<g id="city-ground">${cityGround()}</g>
 <g id="sea">${sea()}</g>
 <g id="shore">${shore()}</g>
 <g id="waves">${waves()}</g>
 <g id="canal">${canal()}</g>
+<g id="objects">${objects.map(o => o.svg).join('')}</g>
 <g id="grain">${grain()}</g>
 </g>
 </svg>
 `;
 mkdirSync(dirname(OUT), { recursive: true });
 writeFileSync(OUT, svg);
-console.log(`wrote ${OUT} (${(svg.length / 1024).toFixed(0)} KB)`);
+const sizeCount = {}; houses.forEach(h => sizeCount[HOUSE_TYPES[h.ti].k] = (sizeCount[HOUSE_TYPES[h.ti].k] || 0) + 1);
+let sameNeighbour = 0; houses.forEach(h => { const ci = Math.floor(h.x / HG), cj = Math.floor(h.y / HG); for (const o of houseGrid.get(cellKey(ci, cj)) || []) if (o !== h && o.ti === h.ti && o.v === h.v && Math.hypot(o.x - h.x, o.y - h.y) < h.r + o.r + 2) { sameNeighbour++; break; } });
+console.error('types', JSON.stringify(sizeCount), 'identical touching neighbours', sameNeighbour);
+console.log(`wrote ${OUT} (${(svg.length / 1024).toFixed(0)} KB): ${houses.length} houses, ${streets.length} streets; landmark shapes: ${lmShapes}`);
