@@ -114,7 +114,7 @@ function applyCam(ease) {
   // A track partly out of view gets its compact copy at the window edge.
   const out = ([x, y, bw, bh]) => cam.x + x * cam.k < A.l - 2 || cam.y + y * cam.k < A.t - 2 || cam.x + (x + bw) * cam.k > A.l + A.w + 2 || cam.y + (y + bh) * cam.k > A.t + A.h + 2;
   const tb = $('.table'); tb.classList.toggle('pen-out', !!G?.opts.market && out(BOX.markerTrack)); tb.classList.toggle('rounds-out', out([BOX.roundTrack[0], BOX.roundTrack[1] - 12, BOX.roundTrack[2], BOX.roundTrack[3] + 44]));
-  const img = $('.maplayer .art'), want = ART.w * cam.k * devicePixelRatio > 2100 ? ART.images[3840] : null; if (want && !img.src.endsWith(want)) img.src = want; // the small image loads first; the large one replaces it when needed
+  const img = $('.maplayer .art'), want = ART.w * cam.k * devicePixelRatio > 2100 ? ART.images[3840] : null; if (want && !img.src.endsWith(want) && !img.dataset.want) { img.dataset.want = want; const big = new Image(); big.onload = () => { img.src = want; }; big.src = want; } // the small image shows until the large one has loaded
 }
 function zoomAt(px, py, f, ease) { const A = area(), k = Math.min(Math.max(ZOOM.max, fitK(A)), Math.max(fitK(A), cam.k * f)); cam.x = px - (px - cam.x) * k / cam.k; cam.y = py - (py - cam.y) * k / cam.k; cam.k = k; cam.fitted = false; applyCam(ease); }
 function fit(ease) { cam.k = fitK(); cam.fitted = true; applyCam(ease); }
@@ -356,12 +356,12 @@ const oppShown = () => { const n = G.players.length; if (n < 2) return null; if 
 const RES_COL = [['gold', 'coin'], ['scholar', 'white'], ['dockhand', 'orange'], ['smuggler', 'black'], ['navigator', 'purple']];
 function pcol(i, mine) {
   const p = G.players[i], seat = room.seats[i], on = actor(G) === i, hand = mine ? p.hand.length : p.handCount;
-  const res = [...RES_COL.map(([k, ic]) => [LABEL[k], ticon(ic), p.res[k]]), ...(G.opts.market ? [['markers', ticon('marker'), p.markers]] : [])];
-  return `<section class="pcol ${mine ? 'mine' : 'opp'} ${on ? 'on' : ''}" aria-label="${mine ? 'Your house' : `${esc(p.name)}, public information`}" style="--hc:${COLORS[seat.color]}">`
+  const res = [...RES_COL.map(([k, ic]) => [LABEL[k], ticon(ic), p.res[k], k]), ...(G.opts.market ? [['markers', ticon('marker'), p.markers, 'markers']] : [])];
+  return `<section class="pcol ${mine ? 'mine' : 'opp'} ${on ? 'on' : ''}" aria-label="${mine ? 'Your house' : `${esc(p.name)}, public information`}" style="--hc:${COLORS[seat.color]}" data-p="${i}">`
     + `<span class="portrait" title="House ${HOUSES[seat.color]}">${piece(i)}</span>`
     + `<span class="nameplate"><b>${nm(i)}</b><small ${mine ? `title="${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `Extra crew from round ${EXTRA_CREW_ROUND}` : ''}"` : ''}>${mine ? `Round ${G.round}/${G.rounds}` : on ? 'Playing now' : seat.online ? 'Waiting' : 'Offline'}</small></span>`
-    + `<span class="score" title="Renown"><b>${p.res.renown}</b></span>`
-    + `<span class="banner">${res.map(([l, ic, n]) => `<span title="${l}">${ic}<b>${n}</b></span>`).join('')}</span>`
+    + `<span class="score" title="Renown" data-k="renown"><b>${p.res.renown}</b></span>`
+    + `<span class="banner">${res.map(([l, ic, n, k]) => `<span title="${l}" data-k="${k}">${ic}<b>${n}</b></span>`).join('')}</span>`
     + `<${mine ? 'button data-a="dr" data-k="coms" aria-label="Commissions and patron"' : 'span'} class="stacks"><span class="stk" title="Commissions in hand">${ticon('commission')}<b>${p.coms.length}</b>${mine && canComplete(G, G.me).length ? '<i class="rdy" title="One can be completed now">!</i>' : ''}</span><span class="stk" title="Schemes in hand">${ticon('scheme')}<b>${hand}</b></span><span class="stk done" title="Commissions completed">${ticon('commission')}<b>${p.done.length}</b></span></${mine ? 'button' : 'span'}>`
     + `<span class="medal" title="Crew left this round">${ticon('pawn', { title: 'crew', color: COLORS[seat.color] })}<b>${p.crew}</b></span></section>`;
 }
@@ -369,6 +369,38 @@ function pcol(i, mine) {
 function mainActs() {
   const ok = !!(sel && placing() && !whyNot(G, G.me, sel)), back = !!sel && !!spotInfo(G, sel);
   return `${back ? '<button class="act cancel" data-a="unsel">Back</button>' : ''}<button class="act main ${ok ? 'ready' : ''}" data-a="place" ${ok ? '' : 'disabled'}>${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`;
+}
+// ---------- motion: shows what changed after the state has already changed; never waits, never blocks a click ----------
+let before = null;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ms = name => parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name)) || 0;
+function fly(from, to, glyph) { // a copy of the icon travels from one element to another over the HUD
+  if (!from || !to || !glyph) return; const a = from.getBoundingClientRect(), b = to.getBoundingClientRect(), t = $('.table').getBoundingClientRect();
+  const f = document.createElement('span'); f.className = 'flyer'; f.setAttribute('aria-hidden', 'true'); f.append(glyph.cloneNode(true)); $('.table').append(f);
+  const x0 = a.left + a.width / 2 - t.left, y0 = a.top + a.height / 2 - t.top, x1 = b.left + b.width / 2 - t.left, y1 = b.top + b.height / 2 - t.top;
+  f.animate([{ transform: `translate(${x0}px,${y0}px) scale(1.3)`, opacity: .2 }, { transform: `translate(${(x0 + x1) / 2}px,${Math.min(y0, y1) - 60}px) scale(1.5)`, opacity: 1, offset: .45 }, { transform: `translate(${x1}px,${y1}px) scale(1)`, opacity: 1 }],
+    { duration: ms('--t-fly'), easing: 'cubic-bezier(.45,.05,.35,1)' }).finished.then(() => f.remove(), () => f.remove());
+}
+function countUp(el, a, b) { // the number counts from its old value; a re-render simply replaces it
+  if (!el) return; const t0 = performance.now(), d = ms('--t-count'), wait = ms('--t-fly') * .6; el.textContent = a;
+  const step = now => { const k = Math.min(1, Math.max(0, (now - t0 - wait) / d)); if (!el.isConnected) return; el.textContent = Math.round(a + (b - a) * k); if (k < 1) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}
+const tileOf = j => (j <= 0 ? 0 : Math.min(9, 1 + Math.floor((j - 1) / 3))); // the marker-track tile the j-th taken marker came from
+function motion() {
+  const now = { occ: Object.fromEntries(Object.entries(G.occ).map(([k, v]) => [k, (v || []).length])), res: G.players.map(p => ({ ...p.res, markers: p.markers })), round: G.round, me: G.me, taken: G.opts.market ? markTotal(G) : 0 };
+  const was = before; before = now; if (!was || was.me !== now.me || calm()) return;
+  let from = null;
+  for (const [id, n] of Object.entries(now.occ)) if (n > (was.occ[id] || 0)) { const loc = $(`.loc[data-id="${id}"]`); loc?.querySelector('.pawn')?.classList.add('drop'); from = loc || from; }
+  for (const col of document.querySelectorAll('.pcol[data-p]')) {
+    const i = +col.dataset.p, a = was.res[i], b = now.res[i]; if (!a || !b) continue;
+    for (const cell of col.querySelectorAll('[data-k]')) {
+      const k = cell.dataset.k; if (!(b[k] > a[k])) continue; countUp(cell.querySelector('b'), a[k], b[k]); cell.classList.add('gain');
+      const src = k === 'markers' ? document.querySelectorAll('.trk.pen .hex')[tileOf(was.taken + 1)] : from;
+      fly(src, cell, cell.querySelector('.ico') || $('.ico-gem'));
+    }
+  }
+  if (now.round === was.round + 1) { const m = $('.rd.cur .rmark'), tile = m?.closest('.rd'), prev = tile?.previousElementSibling; if (prev) m.animate([{ transform: `translateX(${prev.offsetLeft - tile.offsetLeft}px)` }, { transform: 'none' }], { duration: ms('--t-slide'), easing: 'cubic-bezier(.3,0,.2,1)' }); }
 }
 function render() {
   if (!G) { lobby(); return; }
@@ -399,7 +431,7 @@ function render() {
   if (lines && lines !== flashT.n) { const fresh = flashT.n !== undefined, fl = $('.flash'); clearTimeout(flashT.t); flashT = { n: lines }; if (fresh) { const l = G.log.at(-1); fl.innerHTML = l.chat ? `<b>${nm(l.p)}:</b> ${esc(l.chat)}` : l.p === null ? rich(l.text) : `<b>${nm(l.p)}</b> ${rich(l.text)}`; fl.classList.add('on'); flashT.t = setTimeout(() => fl.classList.remove('on'), 4500); } }
   const who = $('.who'), lit = who.querySelector('.on'); if (lit) who.scrollLeft = lit.offsetLeft - who.offsetLeft - (who.clientWidth - lit.offsetWidth) / 2;
   $('.hand').classList.toggle('pick', ['play', 'discard'].includes(pend()?.type)); $('.hand').innerHTML = `<h3>${pend()?.type === 'play' ? 'Play one of these' : pend()?.type === 'discard' ? 'Discard one' : 'Your schemes'}</h3>${G.players[G.me].hand.map(id => schemeCard(id, `data-a="scheme" data-id="${id}"`)).join('') || '<p class="muted">None. The Bell Tower and the Back Stair let you draw one.</p>'}`;
-  if (!opened) { opened = true; cam.fitted = true; } frameStage();
+  if (!opened) { opened = true; cam.fitted = true; } frameStage(); motion();
   document.querySelectorAll('.feedlist').forEach(e => { const end = e.scrollHeight - e.scrollTop - e.clientHeight < 60; e.innerHTML = feed(); if (end) e.scrollTop = e.scrollHeight; });
   if (G.step === 'over' && !resultsShown) { resultsShown = true; results(); } if (G.step !== 'over' && resultsShown) { resultsShown = false; dlg.close(); }
 }

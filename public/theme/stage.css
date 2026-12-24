@@ -241,3 +241,14 @@ button.stacks{border:0;background:none;padding:0;cursor:pointer}
 .edge-rounds{left:50%;transform:translateX(-50%);bottom:calc(var(--hud-b,0px) + var(--hud-gap))}
 .edge-pen{left:var(--hud-gap);top:50%;transform:translateY(-50%);flex-direction:column;align-items:center}
 .rounds-out .edge-rounds,.pen-out .edge-pen{display:flex}
+
+/* motion (durations in tokens.css); nothing here runs under reduced motion */
+.flyer{position:absolute;left:0;top:0;z-index:8;width:28px;height:28px;margin:-14px 0 0 -14px;pointer-events:none}
+.flyer .ico,.flyer svg{width:28px;height:28px;filter:drop-shadow(0 3px 3px rgba(0,0,0,.5))}
+@media (prefers-reduced-motion:no-preference){
+ .loc .pawn.drop{animation:pawndrop var(--t-drop) cubic-bezier(.3,.7,.4,1.3) both}
+ .pcol .gain{animation:gainglow calc(var(--t-fly) + var(--t-count)) ease-out}
+}
+@keyframes pawndrop{0%{transform:translateY(-46px) scale(1.2);opacity:.2}70%{transform:translateY(3px) scale(.97);opacity:1}100%{transform:none}}
+@keyframes gainglow{0%,40%{box-shadow:0 0 0 0 rgba(232,192,80,0)}70%{box-shadow:0 0 0 3px var(--c-gold-light)}100%{box-shadow:0 0 0 0 rgba(232,192,80,0)}}
+@media (prefers-reduced-motion:reduce){.side,.table.open .side,.logbtn,.hand .cd,.flash,.world.ease,.maplayer.ease{transition:none}}
