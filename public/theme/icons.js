@@ -102,3 +102,13 @@ export function plate(w, h, { kind = 'parchment', corner = 'chamfer', cut = 10, 
   return `<svg class="plate ${kind}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${edge}"/></clipPath></defs>
     <path class="face" d="${edge}"/><path class="lower" d="${band}" clip-path="url(#${id})"/><path class="bevel" d="${bevel}"/><path class="edge" d="${edge}"/></svg>`;
 }
+
+// Hex stone tile (flat top) for the marker track: lit top-left edges, shaded lower band, ink outline, two small chips.
+export function hexTile(w, h, kind = 'stone') {
+  const o = 1.2, P = [[w * .25, o], [w * .75, o], [w - o, h / 2], [w * .75, h - o], [w * .25, h - o], [o, h / 2]], d = 'M' + P.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L') + 'Z';
+  const id = 'hx' + Math.random().toString(36).slice(2, 8), band = h * .8;
+  return `<svg class="plate hex ${kind}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true"><defs><clipPath id="${id}"><path d="${d}"/></clipPath></defs>
+    <path class="face" d="${d}"/><path class="lower" d="M0 ${band}H${w}V${h}H0Z" clip-path="url(#${id})"/>
+    <path class="bevel" d="M${(o + 2.5).toFixed(1)} ${h / 2}L${(w * .25 + 1.5).toFixed(1)} ${o + 2}H${(w * .75 - 1).toFixed(1)}"/>
+    <path d="M${w * .62} ${o}l3 4l4 -4ZM${w - o} ${h / 2}l-5 3l2 3Z" style="fill:var(--c-stone-dark)"/><path class="edge" d="${d}"/></svg>`;
+}

@@ -78,6 +78,15 @@ const PLOT_COLS = [['t1', 't2', 'w1', 'w2', 's1', 's2'], ['t3', 't4', 'e1', 'e2'
   for (let i = 0; i < 24; i++) LOC['o' + (i + 1)] = [Math.round(x + (i % n) * (cw + PLOT_GAP)), y + Math.floor(i / n) * (h + PLOT_GAP), Math.floor(cw), h];
 }
 
+// Marker track: ten hex stone tiles in two interlocking columns, -1 at the top, zigzagging down; the count below them.
+export const MARKER_TRACK = { hexW: 116, hexH: 104, label: 34 };
+export const MARKER_TILES = (() => {
+  const [x, y, w] = BOX.markerTrack, { hexW, hexH } = MARKER_TRACK, dx = hexW * .75, x0 = x + (w - hexW - dx) / 2;
+  return Array.from({ length: 10 }, (_, i) => [Math.round(x0 + (i % 2) * dx), Math.round(y + i * hexH / 2), hexW, hexH]);
+})();
+// Round track: eight chipped stone tiles in a row filling BOX.roundTrack; its label and the extra-crew badge sit just below it.
+export const ROUND_TRACK = { tileW: 100, tileH: 84, gap: 8 };
+
 // Commission cards on offer: a row of four inside BOX.comCards. The hall plaque covers their lower edge.
 export const COM_GAP = 10;
 

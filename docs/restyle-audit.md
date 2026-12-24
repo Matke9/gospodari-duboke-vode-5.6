@@ -86,3 +86,8 @@ Entry screen (`door()` `:70`) and lobby (`lobby()` `:78`) are not part of the ga
 1. Commission cards on offer share the plaque frame (parchment, ink edge, shadow).
 2. An empty building space is a faint chalk outline over the map. Its words "Building space / Empty" (or "Beyond the walls") moved to its tooltip and accessible name: "Empty building space" (or "... beyond the walls").
 3. A built site is a plaque with a grey stone frame, a crew socket and a strip in the owner's colour with the owner's shape. The "Owner" tag moved into that strip (owner's name in its tooltip and the plaque's accessible name).
+
+### Tracks
+1. Marker track: ten hex stone tiles (-1 to -10) in two interlocking columns, each holding its markers; a taken marker leaves an empty recess. The words "each, at once, when empty" on the last tile and the word "Markers" moved to tooltips; the count ("25/25") stays below the tiles.
+2. Round track: eight stone tiles with engraved numbers, rubies on rounds still to come, the gold round marker on the current round. The "Rounds" label and the "+1 crew" badge sit just below the tiles.
+3. Both tracks get a compact copy at the window edge whenever the board is panned or zoomed so that the track is not fully in view.

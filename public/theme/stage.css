@@ -126,16 +126,41 @@
 .offers{position:absolute;display:flex}
 .offers .cd{border:2px solid var(--c-ink);border-radius:4px;background:var(--c-parchment);box-shadow:inset 0 2px 0 rgba(255,255,255,.6),inset 0 -5px 0 var(--c-parchment-dim),3px 4px 4px rgba(20,17,14,.45);flex:1 1 0;min-width:0;width:auto;height:100%;margin:0;overflow:hidden;font-size:var(--fs-card);line-height:1.2;padding:7px 10px}.offers .cd .i svg{width:22px;height:22px}.offers .cd small,.offers .cd .tr{font-size:.9em}
 
-/* tracks */
-.trk{position:absolute;display:flex;gap:6px;font-size:var(--fs-track)}
-.trk .lbl{flex:none;font:var(--fw-display) var(--fs-track-label)/1.05 var(--font-display);color:var(--c-crimson)}
-.trk.rounds{align-items:center}.trk.rounds .lbl{width:92px}
-.rd{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
-.rd .c{width:58px;height:58px;border-radius:50%;border:2px solid var(--ink);background:var(--card);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1}.rd .c b{font-size:24px}.rd .c .i svg{width:22px;height:22px}
-.rd.past .c{background:#d9cfad;color:#6d6a55}.rd.cur .c{border-color:var(--mag);box-shadow:0 0 0 3px var(--mag)}
-.rd small{display:flex;align-items:center;gap:2px;font-weight:var(--fw-text-bold);font-size:15px;white-space:nowrap}.rd small .pc{width:18px;height:18px}
-.trk.pen{flex-direction:column;gap:4px}.trk.pen .lbl{text-align:center}
-.pen .sp{flex:1 1 0;min-height:0;display:flex;align-items:center;justify-content:space-between;gap:4px;padding:2px 10px;border:1.5px solid var(--ink);border-radius:5px;background:var(--card)}
-.pen .sp b{display:flex;align-items:center;gap:2px;font-size:var(--fs-track);white-space:nowrap}.pen .sp b .i svg{width:22px;height:22px}
-.pen .sk{display:flex;gap:1px}.pen .sk .i svg{width:26px;height:26px}.pen .sk .gone{opacity:.22;filter:grayscale(1)}
-.pen .sp small{font-size:15px;text-align:right;line-height:1.1}.pen .sp.cur{border-color:var(--mag);box-shadow:0 0 0 3px var(--mag)}
+/* tracks: always on the board; compact copies at the window edge when out of view */
+.trk{position:absolute;font-size:var(--fs-track)}
+.trk .lbl{position:absolute;font:var(--fw-display) var(--fs-track-label)/1.05 var(--font-display);color:var(--c-crimson);text-shadow:0 0 6px var(--c-parchment),0 0 2px var(--c-parchment)}
+/* round track: stone tiles in a row, label to the left */
+.trk.rounds{display:flex;gap:var(--gap)}
+.trk.rounds .lbl{left:0;top:calc(100% + 4px)}
+.rd{position:relative;flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:4px}
+.rd b{position:relative;font:var(--fw-display) var(--fs-round-num)/1 var(--font-display);color:#4A463F;text-shadow:0 1px 0 rgba(255,255,255,.55),0 -1px 0 rgba(0,0,0,.35)} /* engraved */
+.rd .ico-gem{position:relative;width:26px;height:26px}
+.rd.past .plate .face{fill:#6A665E}.rd.past .plate .lower{fill:#4E4B45}.rd.past b{color:#2A2723;text-shadow:0 1px 0 rgba(255,255,255,.18)}
+.rd.cur .plate .edge{stroke:var(--c-gold);stroke-width:5}
+.rd.cur b{color:var(--c-ink)}
+.rd .rmark{position:absolute;right:-6px;top:-10px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 35% 30%,var(--c-gold-light),var(--c-gold) 55%,#7A5E10);border:2px solid var(--c-ink);box-shadow:2px 3px 3px rgba(20,17,14,.45)}
+.rd .plus{position:absolute;left:50%;top:calc(100% + 4px);transform:translateX(-50%);display:flex;align-items:center;gap:2px;font:var(--fw-display) var(--fs-track)/1 var(--font-display);color:var(--c-ink);background:var(--c-parchment);border:1.5px solid var(--c-ink);border-radius:4px;padding:1px 6px 1px 7px;white-space:nowrap}
+.rd .plus .ico{width:26px;height:26px}
+/* marker track: hex tiles in two interlocking columns */
+.trk.pen .hex{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.trk.pen .hex>*:not(.plate){position:relative}
+.trk.pen .hex b{display:flex;align-items:center;gap:1px;font:var(--fw-display) var(--fs-hex-num)/1 var(--font-display);color:var(--c-crimson-dark)}
+.trk.pen .hex b .ico{width:20px;height:20px}
+.trk.pen .sk{display:flex;flex-wrap:wrap;justify-content:center;width:64px;gap:0 2px}
+.trk.pen .sk>*{width:26px;height:26px;flex:none}
+.trk.pen .rec{border-radius:50%;background:radial-gradient(circle at 60% 65%,#7E7B74,#45423D 70%);box-shadow:inset 2px 3px 3px rgba(0,0,0,.55);transform:scale(.8)}
+.trk.pen .hex.pale .plate .face{fill:#D6D3CB}.trk.pen .hex.pale .plate .lower{fill:#BDB9AF}.trk.pen .hex.pale b{opacity:.55}
+.trk.pen .hex.cur .plate .edge{stroke:var(--c-crimson);stroke-width:4}
+.trk.pen .hex.cur .plate{filter:drop-shadow(0 0 7px rgba(200,40,40,.85)) var(--depth-shadow)}
+.trk.pen .cnt{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;justify-content:center;font:var(--fw-display) var(--fs-track-label)/1 var(--font-display);color:var(--c-crimson);text-shadow:0 0 6px var(--c-parchment),0 0 2px var(--c-parchment)}
+/* compact copies at the window edge (HUD layer, screen pixels) */
+.edgetrk>div{position:absolute;z-index:3;display:none;gap:var(--edge-gap);padding:6px;background:rgba(20,17,14,.82);border:1.5px solid var(--c-gold);border-radius:5px;font:var(--fw-display) var(--fs-small)/1 var(--font-display);color:var(--c-parchment)}
+.edgetrk span{display:flex;align-items:center;justify-content:center;width:var(--edge-size);height:var(--edge-size);background:var(--c-stone);color:var(--c-ink);border:1.5px solid var(--c-ink);border-radius:3px}
+.edgetrk .past{background:#6A665E;color:var(--c-parchment)}
+.edgetrk .edge-rounds .cur{outline:3px solid var(--c-gold)}
+.edgetrk .edge-pen .cur{outline:3px solid var(--c-crimson)}
+.edgetrk .edge-pen span{clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);border:0;width:calc(var(--edge-size) * 1.15)}
+.edgetrk .edge-pen b{color:var(--c-gold-light);align-self:center}
+.edge-rounds{left:50%;transform:translateX(-50%);bottom:calc(var(--hud-b,0px) + var(--hud-gap))}
+.edge-pen{left:var(--hud-gap);top:50%;transform:translateY(-50%);flex-direction:column;align-items:center}
+.rounds-out .edge-rounds,.pen-out .edge-pen{display:flex}

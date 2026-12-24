@@ -1,6 +1,6 @@
 import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
-import { WORLD, ART, INSET_ART, BOX, LOC, HALL, HARBOUR, COM_GAP, SEND, ZOOM } from '/theme/layout.js';
-import { plate, icon as ticon } from '/theme/icons.js';
+import { WORLD, ART, INSET_ART, BOX, LOC, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, COM_GAP, SEND, ZOOM } from '/theme/layout.js';
+import { plate, hexTile, icon as ticon } from '/theme/icons.js';
 import { spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT, supplyLeft, supplyCap } from '/shared/engine.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
@@ -108,6 +108,9 @@ function applyCam(ease) {
   cam.x = a <= A.w ? A.l + (A.w - a) / 2 : Math.min(A.l, Math.max(A.l + A.w - a, cam.x)); cam.y = b <= A.h ? A.t + (A.h - b) / 2 : Math.min(A.t, Math.max(A.t + A.h - b, cam.y));
   for (const e of [w, $('.maplayer')]) { e.classList.toggle('ease', !!ease); e.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`; }
   w.style.setProperty('--k', cam.k);
+  // A track partly out of view gets its compact copy at the window edge.
+  const out = ([x, y, bw, bh]) => cam.x + x * cam.k < A.l - 2 || cam.y + y * cam.k < A.t - 2 || cam.x + (x + bw) * cam.k > A.l + A.w + 2 || cam.y + (y + bh) * cam.k > A.t + A.h + 2;
+  const tb = $('.table'); tb.classList.toggle('pen-out', !!G?.opts.market && out(BOX.markerTrack)); tb.classList.toggle('rounds-out', out([BOX.roundTrack[0], BOX.roundTrack[1] - 12, BOX.roundTrack[2], BOX.roundTrack[3] + 44]));
   const img = $('.maplayer .art'), want = ART.w * cam.k * devicePixelRatio > 2100 ? ART.images[3840] : null; if (want && !img.src.endsWith(want)) img.src = want; // the small image loads first; the large one replaces it when needed
 }
 function zoomAt(px, py, f, ease) { const A = area(), k = Math.min(Math.max(ZOOM.max, fitK(A)), Math.max(fitK(A), cam.k * f)); cam.x = px - (px - cam.x) * k / cam.k; cam.y = py - (py - cam.y) * k / cam.k; cam.k = k; cam.fitted = false; applyCam(ease); }
@@ -156,18 +159,36 @@ function targetable(id) { const q = pend(); return placing() ? !whyNot(G, G.me, 
 const stashTag = id => (G.stash[id] ? `<span class="own stash">On it: ${rich(list(G.stash[id]))}</span>` : '') + (G.heap?.[id] ? `<span class="own stash">On it: ${icon('marker', G.heap[id])}</span>` : '') + (G.pile?.[id] && Object.keys(G.pile[id]).length ? `<span class="own stash">Piled: ${rich(list(G.pile[id]))}</span>` : '') + (G.pilot?.spot === id ? '<span class="own stash">Pilot</span>' : '');
 // Commissions on offer, shown on the board above the Commission Hall. While you are choosing one they can be clicked.
 const offerRow = () => { const pick = pend()?.type === 'com'; return `<div class="offers" style="${at(BOX.comCards)};gap:${COM_GAP}px">${G.comRow.map((id, i) => comCard(id, pick ? `data-a="index" data-i="${i}"` : '', pick)).join('')}</div>`; };
-// Round track: a ruby on each round still to come (sites on offer gain 1 renown when it starts), and the extra crew marked.
+// Round track: chipped stone tiles; past rounds dark, the current one with a gold rim and the gold round marker, a ruby on each round
+// still to come (sites on offer gain 1 renown when it starts), and "+1" with a pawn above the round that brings the extra crew.
 function roundTrack() {
-  let h = '';
-  for (let r = 1; r <= G.rounds; r++) h += `<span class="rd ${r < G.round ? 'past' : r === G.round ? 'cur' : ''}"><span class="c"><b>${r}</b>${r > G.round ? icon('renown') : ''}</span>${r === EXTRA_CREW_ROUND ? `<small>+1 crew ${piece(G.me)}</small>` : ''}</span>`;
-  return `<div class="trk rounds" style="${at(BOX.roundTrack)}" title="A ruby: each site on offer gains 1 renown when that round starts"><span class="lbl">Rounds</span>${h}</div>`;
+  const { tileW: w, tileH: h } = ROUND_TRACK; let t = '';
+  for (let r = 1; r <= G.rounds; r++) {
+    const cls = r < G.round ? 'past' : r === G.round ? 'cur' : '', me = G.me ?? 0;
+    t += `<span class="rd ${cls}" aria-label="Round ${r}${r < G.round ? ', played' : r === G.round ? ', now' : ''}">${plate(w, h, { kind: 'stone', cut: [7, 3, 9, 4], lower: .2 })}<b>${r}</b>${r > G.round ? ticon('gem') : ''}${r === G.round ? '<span class="rmark" aria-hidden="true"></span>' : ''}`
+      + `${r === EXTRA_CREW_ROUND ? `<span class="plus" title="One more crew from round ${r}">+1 ${ticon('pawn', { title: 'crew', color: COLORS[room.seats[me]?.color ?? 0] })}</span>` : ''}</span>`;
+  }
+  return `<div class="trk rounds" style="${at(BOX.roundTrack)};--gap:${ROUND_TRACK.gap}px" title="A ruby: each site on offer gains 1 renown when that round starts"><span class="lbl">Rounds</span>${t}</div>`;
 }
-// Marker track (Brackwater Market): every skull, taken or not, and the renown each held marker costs once its space is emptied.
+// Marker track (Brackwater Market): hex tiles -1 to -10; each holds its markers (1 on the first, then 3 each, none on the last),
+// an empty recess where one was taken. The current cost glows red; emptied tiles turn pale.
+const penState = () => { const t = markTotal(G), rate = markRate(t); return { t, rate, cur: sp => sp === 10 ? t >= TRACK : rate === sp && t < TRACK }; };
 function penaltyTrack() {
   if (!G.opts.market) return '';
-  const t = markTotal(G), rate = markRate(t); let h = '', j = 0;
-  for (let sp = 1; sp <= 9; sp++) { let sk = ''; for (let k = 0; k < (sp === 1 ? 1 : 3); k++) sk += `<span class="${j++ < t ? 'gone' : ''}">${icon('marker')}</span>`; h += `<span class="sp ${rate === sp && t < TRACK ? 'cur' : ''}"><b>-${sp} ${icon('renown')}</b><span class="sk">${sk}</span></span>`; }
-  return `<div class="trk pen" style="${at(BOX.markerTrack)}" title="Each marker held at the end costs the renown of the farthest emptied space"><span class="lbl">Markers ${TRACK - Math.min(t, TRACK)}/${TRACK}</span>${h}<span class="sp ${t >= TRACK ? 'cur' : ''}"><b>-${EMPTY_TRACK} ${icon('renown')}</b><small>each, at once, when empty</small></span></div>`;
+  const { t, cur } = penState(), [bx, by] = BOX.markerTrack; let h = '', j = 0;
+  MARKER_TILES.forEach(([x, y, w, hh], i) => {
+    const sp = i + 1, n = sp === 1 ? 1 : sp === 10 ? 0 : 3, val = sp === 10 ? EMPTY_TRACK : sp; let sk = '', left = 0;
+    for (let k = 0; k < n; k++) { const gone = j++ < t; if (!gone) left++; sk += gone ? '<span class="rec" title="Taken"></span>' : ticon('marker'); }
+    const tip = sp === 10 ? `-${EMPTY_TRACK} renown for each marker held, at once, when the track is empty` : `-${sp} renown for each marker held at the end, once this space is emptied (${left} of ${n} left)`;
+    h += `<span class="hex ${cur(sp) ? 'cur' : ''} ${n && !left ? 'pale' : ''}" style="${at([x - bx, y - by, w, hh])}" title="${tip}">${hexTile(w, hh)}<b>-${val}${ticon('gem', { title: 'renown' })}</b>${n ? `<span class="sk n${n}">${sk}</span>` : ''}</span>`;
+  });
+  return `<div class="trk pen" style="${at(BOX.markerTrack)}" title="Each marker held at the end costs the renown of the farthest emptied space">${h}<span class="cnt" style="height:${MARKER_TRACK.label}px" title="Markers left on the track">${TRACK - Math.min(t, TRACK)}/${TRACK}</span></div>`;
+}
+// Compact copies at the window edge, shown while a track is out of view.
+function edgeTracks() {
+  let h = `<div class="edge-rounds" aria-hidden="true">${Array.from({ length: G.rounds }, (_, i) => `<span class="${i + 1 < G.round ? 'past' : i + 1 === G.round ? 'cur' : ''}">${i + 1}</span>`).join('')}</div>`;
+  if (G.opts.market) { const { t, cur } = penState(); h += `<div class="edge-pen" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => `<span class="${cur(i + 1) ? 'cur' : ''}">-${i === 9 ? EMPTY_TRACK : i + 1}</span>`).join('')}<b>${TRACK - Math.min(t, TRACK)}/${TRACK}</b></div>`; }
+  return h;
 }
 // ---------- location plaque: crew socket, title bar, reward strip ----------
 // Game data keys to the theme's icons.
@@ -326,10 +347,10 @@ function render() {
   if (!G) { lobby(); return; }
   const acts = G.log.filter(l => !l.chat), key = JSON.stringify([G.pending, G.round, actor(G), acts.length, acts.at(-1)]); if (key !== askKey) { askKey = key; mix = {}; give = {}; site = null; sel = null; seedGood = null; if (G.pending && myTurn() && !drawerOpen) { drawerOpen = true; store.set('drawer', true); } } // a new choice for you opens the panel that asks it
   if (!$('.table')) {
-    app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Players"></nav></div><div class="zoom"><button data-a="zin" aria-label="Zoom in">+</button><button data-a="zout" aria-label="Zoom out">-</button><button class="fit" data-a="fit">Fit</button></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
+    app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Players"></nav></div><div class="edgetrk"></div><div class="zoom"><button data-a="zin" aria-label="Zoom in">+</button><button data-a="zout" aria-label="Zoom out">-</button><button class="fit" data-a="fit">Fit</button></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your schemes"></footer></div>`; bindMap($('.map'));
   }
   $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span>${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `<span class="st">Extra crew from round ${EXTRA_CREW_ROUND}</span>` : ''}<span class="clock" aria-label="Time left this turn" hidden></span><span class="sp"></span><button data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button><button data-a="rules">Rules</button>`; tick();
-  $('.world').innerHTML = nodes();
+  $('.world').innerHTML = nodes(); $('.edgetrk').innerHTML = edgeTracks();
   $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt() + prankNote();
   $('.table').className = ['table', drawerOpen ? 'open' : '', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].filter(t => pranked(G.me, t))].join(' ');
   $('.tabs').innerHTML = [['mine', 'My house'], ['offers', 'On offer'], ['rivals', 'Players'], ['log', 'Chat']].map(([k, n]) => `<button role="tab" class="${k === 'log' ? 'narrow' : ''}" aria-selected="${tab === k}" data-a="tab" data-k="${k}">${n}</button>`).join('');
