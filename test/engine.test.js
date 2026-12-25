@@ -9,7 +9,7 @@ const rng = s => () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648;
 const scheme = name => Object.keys(SCHEMES).find(i => SCHEMES[i].name === name);
 function play(n, opts, seed) {
   const r = rng(seed); let S = newGame(Array.from({ length: n }, (_, i) => 'P' + i), opts, seed), steps = 0;
-  const total = S.schemeDeck.length + n * 2, coms = S.comDeck.length + 4 + n * 2, seen = new Set();
+  const total = S.schemeDeck.length + n * 2, coms = S.comDeck.length + S.comRow.length + S.players.reduce((a, p) => a + p.coms.length, 0), seen = new Set();
   while (actor(S) !== null) {
     assert.ok(++steps < 5000, 'game must end');
     if (S.pending) seen.add(S.pending.type);
@@ -19,7 +19,7 @@ function play(n, opts, seed) {
     for (const p of S.players) { for (const [k, v] of Object.entries(p.res)) assert.ok(Number.isInteger(v) && (k === 'renown' || v >= 0)); for (const v of [p.markers, p.crew]) assert.ok(Number.isInteger(v) && v >= 0); }
     assert.ok(markTotal(S) <= TRACK, 'the track never goes below empty');
     assert.ok(Object.values(supplyLeft(S)).every(v => v >= 0), 'never more adventurers than the supply holds');
-    for (const occ of Object.values(S.occ)) assert.ok(occ.length <= 1, 'one crew per location');
+    for (const occ of Object.values(S.occ)) assert.ok(occ.length <= 2 && new Set(occ).size === occ.length, 'one crew per location, two through Commission 47');
     assert.equal(S.schemeDeck.length + S.schemeDiscard.length + S.players.reduce((a, p) => a + p.hand.length, 0), total);
     assert.equal(S.comDeck.length + S.comRow.length + S.comDiscard.length + S.players.reduce((a, p) => a + p.coms.filter(i => !COMMISSIONS[i].summons).length + p.done.length, 0), coms);
     assert.ok(S.comRow.length <= 4 && S.siteRow.length <= 3);
@@ -33,7 +33,7 @@ test('random games finish legally in every configuration', () => {
     const exp = vaults || market; if (long && !exp) continue;
     for (let n = 2; n <= (exp ? 6 : 5); n++) for (let s = 1; s <= 5; s++) play(n, { vaults, market, long, sixth: exp }, s * 7919 + n).seen.forEach(x => seen.add(x));
   }
-  for (const x of ['any', 'block', 'build', 'claim', 'com', 'copy', 'duel', 'finish', 'giveMark', 'payAny', 'play', 'retrieve', 'stash', 'steal', 'stealScheme', 'summon', 'swap']) assert.ok(seen.has(x), x);
+  for (const x of ['any', 'block', 'build', 'buildTop', 'claim', 'com', 'convert', 'copy', 'duel', 'finish', 'gift', 'giveMark', 'payAny', 'play', 'retrieve', 'stash', 'steal', 'stealScheme', 'summon', 'swap']) assert.ok(seen.has(x), x);
 });
 test('sixth seat and long game need a module', () => {
   assert.throws(() => newGame(['A', 'B', 'C', 'D', 'E', 'F'], { sixth: true }, 1), RuleError);
@@ -55,7 +55,8 @@ test('one crew per location, basic yields, no open location', () => {
   assert.ok(!Object.values(SPOTS).some(x => x.open));
 });
 test('the three hall spots are separate choices', () => {
-  let S = newGame(['A', 'B'], {}, 5); const me = actor(S), row = [...S.comRow], gold = S.players[me].res.gold;
+  // The module's commissions keep the row full.
+  let S = newGame(['A', 'B'], { vaults: true }, 5); const me = actor(S), row = [...S.comRow], gold = S.players[me].res.gold;
   S = act(S, me, { spot: 'purse' }); S = act(S, me, { index: 0 }); while (S.pending) S = act(S, me, { skip: true });
   assert.equal(S.players[me].res.gold, gold + 2); assert.ok(S.players[me].coms.includes(row[0]));
   S = act(S, actor(S), { spot: 'notice' }); assert.equal(S.pending.type, 'com'); assert.equal(S.comRow.length, 4);
@@ -204,11 +205,14 @@ test('the Harbour Pilot goes out before anyone else next round; from the harbour
   if (actor(S) !== null && S.round === 2 && !S.occ.t1?.length && whyNot(S, actor(S), 't1') === null) { const y = actor(S); S = act(S, y, { spot: 't1' }); assert.equal(S.pilot.next, o); assert.ok(S.log.slice(before).some(l => /already engaged/.test(l.text || ''))); }
 });
 test('the First Mate is one more crew at once and every round after', () => {
-  const id = Object.keys(COMMISSIONS).find(i => COMMISSIONS[i].name === 'Promote the Bosun');
+  // No base card gives the First Mate at the moment, so the test brings its own.
+  const id = 'tmate'; COMMISSIONS[id] = { name: 'Test Mate', trade: 'works', cost: { dockhand: 1 }, reward: [['mate']], perk: null, renown: 2, mod: null };
+  try {
   let S = newGame(['A', 'B'], {}, 5); const me = actor(S), p = S.players[me]; Object.assign(p.res, { dockhand: 9, smuggler: 9, navigator: 9, scholar: 9 }); p.coms.push(id);
   S = act(S, me, { spot: 'counting' }); S = act(S, me, { card: id }); assert.ok(S.players[me].mate); assert.equal(S.players[me].crew, 4);
   while (S.round < 2) { const ms = moves(S, rng(3)); S = act(S, actor(S), ms.find(x => x.skip) || ms[0]); }
   assert.equal(S.players[me].crew, 5); assert.equal(S.players[1 - me].crew, 4);
+  } finally { delete COMMISSIONS[id]; }
 });
 test('the Tally House starts with a marker, gains one each round, and calls crews back to the pool', () => {
   const th = Object.keys(SITES).find(i => SITES[i].name === 'Tally House'); assert.equal(SITES[th].cost, 3);
@@ -275,7 +279,7 @@ test('long game: one more crew below six players; six players always have two; b
   const S = newGame(['A', 'B', 'C'], { vaults: true, market: true }, 3); assert.equal(S.players[0].crew, 4);
   const all = [...S.schemeDeck, ...S.players.flatMap(p => p.hand)], base = o => Object.keys(o).filter(i => !o[i].mod && !o[i].summons);
   assert.equal(all.filter(i => !SCHEMES[i].mod).length, 50 - BOTH_OUT.schemes);
-  assert.equal([...S.comDeck, ...S.comRow, ...S.players.flatMap(p => p.coms)].filter(i => !COMMISSIONS[i].mod).length, base(COMMISSIONS).length - BOTH_OUT.coms);
+  assert.equal([...S.comDeck, ...S.comRow, ...S.players.flatMap(p => p.coms)].filter(i => !COMMISSIONS[i].mod).length, Math.max(0, base(COMMISSIONS).length - BOTH_OUT.coms));
   assert.equal([...S.siteDeck, ...S.siteRow].filter(i => !SITES[i].mod).length, base(SITES).length - BOTH_OUT.sites);
 });
 test('base and market sites match the translated originals: 24 base, 12 market, 12 vaults', () => {
@@ -342,4 +346,34 @@ test('Drowned Vaults patrons score its commissions, its sites and what you leave
   const S = newGame(['A', 'B'], { vaults: true }, 5), p = S.players[0]; p.patron = 'v3'; p.stats.stashed = 4;
   const base = scorePlayer(S, 0); assert.equal(base.patron, 8);
   p.patron = 'v2'; S.plots.t1 = { site: Object.keys(SITES).find(i => SITES[i].mod === 'vaults'), owner: 0 }; assert.equal(scorePlayer(S, 0).patron, 7);
+});
+test('card-list perks: extra dockhand, scheme on scholars, adventurer each round, joining a taken location', () => {
+  const done = (S, pi, no) => S.players[pi].done.push('b' + no);
+  let S = newGame(['A', 'B'], {}, 5); let me = actor(S); done(S, me, 58); done(S, me, 46);
+  const d = S.players[me].res.dockhand; S = act(S, me, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  assert.equal(S.players[me].res.dockhand, d + 3);
+  const o = actor(S), h = S.players[me].hand.length; S = act(S, o, { spot: 'eel' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  S = act(S, me, { spot: 'lamp' }); while (S.pending) S = act(S, actor(S), { skip: true }); assert.equal(S.players[me].hand.length, h + 1);
+  // Commission 47: once per round onto a location a rival holds
+  S = newGame(['A', 'B'], {}, 5); me = actor(S); const r = 1 - me; done(S, r, 47);
+  S = act(S, me, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  assert.equal(whyNot(S, r, 'dock'), null); S = act(S, r, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  assert.deepEqual(S.occ.dock, [me, r]);
+  S = act(S, me, { spot: 'eel' }); while (S.pending) S = act(S, actor(S), { skip: true }); assert.match(whyNot(S, r, 'eel'), /taken/);
+  // Commission 52: a free choice of adventurer at the start of each round
+  S = newGame(['A', 'B'], {}, 5); me = actor(S); done(S, me, 52);
+  while (S.round < 2) { const ms = moves(S, rng(3)); S = act(S, actor(S), ms.find(x => x.skip) || ms[0]); if (S.pending?.type === 'any' && S.round === 2) break; }
+  assert.equal(S.pending?.type, 'any'); assert.equal(S.pending.p, me); assert.equal(S.pending.n, 1);
+});
+test('card-list effects: take from the commission deck, a free site from the stack, a gift to a rival', () => {
+  let S = newGame(['A', 'B'], {}, 5); const me = actor(S), p = S.players[me], r = 1 - me;
+  Object.assign(p.res, { navigator: 9, dockhand: 9, smuggler: 9, scholar: 9, gold: 30 });
+  const top = S.comDeck.at(-1), site = S.siteDeck.at(-1), rg = S.players[r].res.gold;
+  p.coms.push('b12', 'b14', 'b16');
+  S = act(S, me, { spot: 'counting' }); S = act(S, me, { card: 'b12' }); assert.ok(S.players[me].coms.includes(top));
+  while (S.pending) S = act(S, actor(S), { skip: true }); S = act(S, r, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  S = act(S, me, { spot: 'pilot' }); S = act(S, me, { card: 'b14' }); assert.equal(S.pending.type, 'buildTop'); assert.equal(S.pending.site, site);
+  S = act(S, me, { plot: S.pending.targets[0] }); assert.equal(Object.values(S.plots).find(x => x.owner === me).site, site);
+  while (S.pending) S = act(S, actor(S), { skip: true }); S = act(S, r, { spot: 'eel' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  S = act(S, me, { spot: 'lamp' }); S = act(S, me, { card: 'b16' }); S = act(S, me, { target: r }); assert.equal(S.players[r].res.gold, rg + 4);
 });

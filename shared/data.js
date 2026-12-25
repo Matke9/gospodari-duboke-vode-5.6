@@ -59,56 +59,68 @@ const c = (trade, name, cost, reward = [], perk = null, mod = null) => {
   const renown = Math.max(2, Math.round(v * 2 + (v > 8 ? 4 : 0) - opsWorth(reward) * 1.5 - (perk ? 5 : 0)));
   COMMISSIONS[(mod ? mod[0] : 'b') + Object.keys(COMMISSIONS).length] = { name, trade, cost, reward, perk, renown, mod };
 };
-c('works', 'Shore Up the Tannery Wall', { dockhand: 3, smuggler: 1 });
-c('works', 'A Roof for the Fishwives', { dockhand: 3 }, [g({ gold: 2 })]);
-c('works', 'Dredge Candle Canal', { dockhand: 2, smuggler: 2 }, [['any', 1]]);
-c('works', 'Raise the Orphanage on Stilts', { dockhand: 4, smuggler: 1, gold: 2 });
-c('works', 'New Pumps for Nettle Street', { smuggler: 2, navigator: 1 }, [['draw', 1]]);
-c('works', 'The Long Breakwater', { dockhand: 5, smuggler: 2, gold: 4 });
-c('works', 'Drawbridge Without a Keeper', { dockhand: 2, smuggler: 2, scholar: 1 }, [g({ gold: 4 })]);
-c('works', 'Found a Shipwright School', { dockhand: 3, scholar: 1, gold: 2 }, [], { on: 'dockhand', give: { gold: 1 } });
-c('works', "Masons' Standing Contract", { dockhand: 2, smuggler: 2 }, [], { on: 'build', give: { renown: 4 } });
-c('works', 'Lamps Along the Embankment', { smuggler: 1, navigator: 2 }, [g({ gold: 2 })]);
-c('salvage', 'Lift the Sunken Carillon', { smuggler: 3, dockhand: 2 });
-c('salvage', 'Anchor Chain by the Yard', { smuggler: 2 }, [g({ dockhand: 1 })]);
-c('salvage', "The Harbourmaster's Lost Safe", { smuggler: 2, scholar: 1 }, [g({ gold: 4 })]);
-c('salvage', 'Clear the Barge Graveyard', { dockhand: 2, smuggler: 2, gold: 2 }, [['any', 2]]);
-c('salvage', 'Recover the Chapel Windows', { navigator: 2, dockhand: 1 });
-c('salvage', 'Rights to the Mudflats', { smuggler: 2, gold: 4 }, [], { round: { smuggler: 1 } });
-c('salvage', 'A Fleet of Flat-Bottomed Boats', { dockhand: 3, smuggler: 1 }, [], { round: { dockhand: 1 } });
-c('salvage', 'Raise the Ferry Queen', { dockhand: 4, smuggler: 4, navigator: 1 });
-c('salvage', 'Bottles from the Smuggler Sloop', { dockhand: 2, smuggler: 1 }, [g({ navigator: 1 })]);
-c('salvage', 'Statues Under Silt Square', { smuggler: 3, navigator: 1, gold: 3 }, [['com', 1]]);
-c('trade', 'Corner the Rope Trade', { gold: 6, dockhand: 2 });
-c('trade', 'Insure the Autumn Convoy', { gold: 8 }, [['draw', 2]]);
-c('trade', 'A Stall in Every Parish', { gold: 4, dockhand: 1, smuggler: 1, navigator: 1 });
-c('trade', 'Exclusive Eel Licence', { gold: 6, scholar: 1 }, [], { round: { gold: 2 } });
-c('trade', 'Glass for the Southern Buyers', { navigator: 2, gold: 2 }, [g({ gold: 6 })]);
-c('trade', 'Float a Public Company', { gold: 12, scholar: 2 });
-c('trade', 'Settle the Dockhands Strike', { gold: 6, dockhand: 2 }, [['crew']]);
-c('trade', 'Weights and Measures', { smuggler: 2, gold: 3 }, [], { on: 'gold', give: { gold: 1 } });
-c('trade', 'Warehouse on Credit', { gold: 4, dockhand: 2 }, [['build', 'free']]);
-c('trade', 'Winter Grain Agreement', { gold: 5, dockhand: 2 }, [['any', 1]]);
-c('lore', 'Chart the New Shoals', { navigator: 2, scholar: 1 });
-c('lore', 'A Lens for the Lighthouse', { navigator: 3, smuggler: 1 });
-c('lore', 'Copy the Tide Almanacs', { scholar: 2 }, [['draw', 1]]);
-c('lore', 'Endow the Drowned Library', { scholar: 2, navigator: 1, gold: 4 });
-c('lore', 'Catalogue of Things Washed In', { scholar: 1, navigator: 1, dockhand: 1, smuggler: 1 }, [['any', 1]]);
-c('lore', 'Grand Theory of the Moon', { navigator: 3, scholar: 3 });
-c('lore', 'Night Classes for Lamplighters', { navigator: 1, gold: 3 }, [], { on: 'navigator', give: { renown: 1 } });
-c('lore', 'Printing House on Pier Nine', { scholar: 2, smuggler: 1 }, [], { on: 'scholar', give: { gold: 2 } });
-c('lore', 'Fellowship of Surveyors', { navigator: 1, scholar: 1, gold: 2 }, [], { done: 'lore', give: { renown: 3 } });
-c('lore', 'Rebuild the Tide Clock', { smuggler: 2, navigator: 2 }, [['draw', 1]]);
-c('shadow', 'Misplace a Ledger', { scholar: 1, smuggler: 1, gold: 1 });
-c('shadow', 'Buy the Night Watch', { smuggler: 1, gold: 6 }, [['draw', 1]]);
-c('shadow', 'Tunnels Beneath the Exchange', { smuggler: 3, dockhand: 1 }, [g({ gold: 4 })]);
-c('shadow', 'A Seat Nobody Voted For', { scholar: 2, smuggler: 2, gold: 4 });
-c('shadow', 'Letters Opened by Steam', { smuggler: 2, navigator: 1 }, [['draw', 2]]);
-c('shadow', 'Whisperers on Retainer', { smuggler: 2, gold: 3 }, [], { on: 'scheme', give: { renown: 3 } });
-c('shadow', 'The Masked Regatta', { dockhand: 1, smuggler: 2, navigator: 1, scholar: 1 });
-c('shadow', 'Forge the City Charter', { scholar: 3, smuggler: 2, gold: 4 });
-c('shadow', 'Keys to Every Sluice', { smuggler: 3, scholar: 1 }, [['any', 2]]);
-c('shadow', 'Friendly Customs Inspector', { smuggler: 2, gold: 2 }, [], { round: { draw: 1 } });
+// Base commissions, from the card list. Renown is printed on the card, not computed. The id is "b" + the card number.
+const bc = (no, trade, cost, renown, reward = [], perk = null) => { COMMISSIONS['b' + no] = { no, name: `Commission ${no}`, trade, cost, reward, perk, renown, mod: null }; };
+bc(10, 'trade', { navigator: 1, smuggler: 3, scholar: 1, gold: 8 }, 25);
+bc(37, 'works', { navigator: 1, dockhand: 3, smuggler: 1 }, 8, [g({ gold: 4 })]);
+bc(38, 'works', { dockhand: 9, smuggler: 2 }, 25);
+bc(58, 'works', { dockhand: 4, gold: 4 }, 6, [], { on: 'dockhand', give: { dockhand: 1 } });
+bc(49, 'trade', { smuggler: 4, scholar: 1, gold: 4 }, 10, [], { on: 'gold', give: { smuggler: 1 } });
+bc(28, 'salvage', { dockhand: 1, smuggler: 3, gold: 4 }, 10, [['draw', 1]]);
+bc(39, 'works', { navigator: 1, dockhand: 4, smuggler: 2, scholar: 1 }, 20, [g({ gold: 2 })]);
+bc(20, 'shadow', { navigator: 5, gold: 2 }, 25);
+bc(40, 'works', { navigator: 1, dockhand: 3, smuggler: 1, gold: 2 }, 11, [g({ dockhand: 2 })]);
+bc(41, 'works', { dockhand: 4, smuggler: 1, scholar: 1 }, 11, [g({ gold: 4 })]);
+bc(42, 'works', { dockhand: 4, smuggler: 1, scholar: 1, gold: 2 }, 9, [g({ navigator: 2 })]);
+bc(19, 'shadow', { navigator: 2, dockhand: 1 }, 8, [['com', 1]]);
+bc(52, 'shadow', { navigator: 2, dockhand: 1, smuggler: 1, scholar: 1 }, 0, [], { round: { any: 1 } });
+bc(21, 'shadow', { navigator: 2, dockhand: 1, smuggler: 1 }, 10, [['com', 1]]);
+bc(9, 'lore', { navigator: 1, scholar: 2 }, 8, [g({ dockhand: 1, gold: 2 })]);
+bc(22, 'shadow', { navigator: 2, dockhand: 2, smuggler: 1 }, 11, [g({ gold: 4 })]);
+bc(29, 'salvage', { dockhand: 2, smuggler: 3, gold: 2 }, 8, [['per', 'sites', { renown: 2 }]]);
+bc(50, 'trade', { navigator: 1, dockhand: 2, gold: 4 }, 8, [], { done: 'trade', give: { renown: 2 } });
+bc(30, 'salvage', { dockhand: 1, smuggler: 8, scholar: 1 }, 25);
+bc(46, 'lore', { dockhand: 1, scholar: 2, gold: 2 }, 6, [], { on: 'scholar', give: { draw: 1 } });
+bc(31, 'salvage', { navigator: 1, smuggler: 4 }, 4, [g({ navigator: 2 })]);
+bc(1, 'lore', { navigator: 1, dockhand: 1, smuggler: 2, scholar: 2, gold: 2 }, 20, [['draw', 1]]);
+bc(55, 'salvage', { navigator: 1, smuggler: 3, gold: 4 }, 6, [], { on: 'smuggler', give: { gold: 2 } });
+bc(23, 'shadow', { navigator: 2, scholar: 1 }, 10, [['com', 1]]);
+bc(24, 'shadow', { navigator: 2, scholar: 1, gold: 4 }, 6, [g({ dockhand: 6 })]);
+bc(2, 'lore', { dockhand: 2, scholar: 2, gold: 4 }, 9, [g({ navigator: 2 })]);
+bc(11, 'trade', { navigator: 1, dockhand: 2, smuggler: 2, scholar: 1, gold: 4 }, 18, [['draw', 2]]);
+bc(51, 'trade', { dockhand: 2, smuggler: 2, gold: 4 }, 6, [], { on: 'build', give: { renown: 4 } });
+bc(3, 'lore', { scholar: 5, gold: 2 }, 25);
+bc(56, 'salvage', { smuggler: 4, gold: 4 }, 8, [], { done: 'salvage', give: { renown: 2 } });
+bc(4, 'lore', { navigator: 1, dockhand: 1, scholar: 2 }, 13, [['draw', 1]]);
+bc(12, 'trade', { navigator: 1, smuggler: 3, gold: 2 }, 7, [['draw', 1], ['comTop']]);
+bc(13, 'trade', { navigator: 1, dockhand: 1, smuggler: 1, gold: 2 }, 4, [['build', 'free']]);
+bc(25, 'shadow', { navigator: 2, dockhand: 2, gold: 4 }, 12, [g({ navigator: 1, dockhand: 1 })]);
+bc(14, 'trade', { navigator: 2, smuggler: 2, gold: 4 }, 10, [['buildTop']]);
+bc(57, 'salvage', { dockhand: 1, smuggler: 4, scholar: 1 }, 0, [], { on: 'scheme', give: { renown: 2 } });
+bc(32, 'salvage', { smuggler: 4, scholar: 2, gold: 2 }, 14, [g({ dockhand: 2 }), ['play']]);
+bc(33, 'salvage', { smuggler: 3, gold: 6 }, 8, [['draw', 2]]);
+bc(53, 'shadow', { navigator: 2, gold: 4 }, 5, [], { on: 'navigator', convert: [['dockhand', 'smuggler', 'scholar'], 'navigator'] });
+bc(54, 'shadow', { navigator: 2, dockhand: 1, gold: 2 }, 8, [], { done: 'shadow', give: { renown: 2 } });
+bc(59, 'works', { navigator: 1, dockhand: 4 }, 8, [], { done: 'works', give: { renown: 2 } });
+bc(34, 'salvage', { navigator: 1, dockhand: 2, smuggler: 4, scholar: 1 }, 20, [g({ gold: 2 })]);
+bc(43, 'works', { dockhand: 4, smuggler: 2 }, 8, [g({ gold: 4 })]);
+bc(47, 'lore', { smuggler: 3, scholar: 2 }, 6, [], { join: true });
+bc(5, 'lore', { dockhand: 1, smuggler: 1, scholar: 2, gold: 4 }, 6, [g({ scholar: 3 })]);
+bc(60, 'works', { navigator: 1, dockhand: 5, smuggler: 1, scholar: 1 }, 0, [['mate']]);
+bc(26, 'shadow', { navigator: 2, dockhand: 4, gold: 4 }, 10, [g({ navigator: 3 })]);
+bc(44, 'works', { navigator: 1, dockhand: 4, scholar: 1 }, 15, [g({ gold: 2 })]);
+bc(6, 'lore', { scholar: 2, gold: 4 }, 4, [g({ scholar: 1 }), ['retrieve']]);
+bc(7, 'lore', { dockhand: 2, smuggler: 1, scholar: 2 }, 11, [g({ gold: 4 })]);
+bc(15, 'trade', { dockhand: 1, smuggler: 1, scholar: 1, gold: 4 }, 4, [g({ scholar: 2 })]);
+bc(27, 'shadow', { navigator: 2, smuggler: 3, gold: 4 }, 20);
+bc(16, 'trade', { navigator: 1, dockhand: 1, smuggler: 1, gold: 4 }, 15, [['gift', { gold: 4 }]]);
+bc(17, 'trade', { dockhand: 3, smuggler: 2, gold: 2 }, 6, [g({ gold: 6 })]);
+bc(35, 'salvage', { dockhand: 1, smuggler: 4, scholar: 1 }, 10, [g({ gold: 6 })]);
+bc(8, 'lore', { dockhand: 1, smuggler: 2, scholar: 2 }, 7, [g({ gold: 4 }), ['draw', 2]]);
+bc(48, 'lore', { navigator: 1, scholar: 2 }, 8, [], { done: 'lore', give: { renown: 2 } });
+bc(36, 'salvage', { dockhand: 1, smuggler: 2, scholar: 1, gold: 6 }, 10, [g({ smuggler: 4 })]);
+bc(18, 'trade', { navigator: 1, dockhand: 1, smuggler: 1, gold: 4 }, 9, [g({ smuggler: 4 })]);
+bc(45, 'works', { dockhand: 3, scholar: 1 }, 4, [g({ dockhand: 1, scholar: 1 })]);
 // Vaults: the larger commissions
 c('salvage', 'Drain the First Vault', { dockhand: 6, smuggler: 5, gold: 4 }, [], null, 'vaults');
 c('works', 'Iron Stair to the Seabed', { smuggler: 7, dockhand: 3 }, [g({ gold: 4 })], null, 'vaults');
@@ -171,18 +183,6 @@ c('trade', 'Pay Off the Watch', { gold: 7, navigator: 1 }, [['clear', 2]], null,
 c('salvage', 'Scuttle the Evidence Barge', { smuggler: 2, dockhand: 3 }, [['box', 1]], null, 'market');
 c('salvage', 'Strip the Customs Cutter', { smuggler: 4, dockhand: 1 }, [['any', 2], ['mark', 1]], null, 'market');
 c('salvage', 'Raid the Bonded Store', { smuggler: 3, gold: 4 }, [['mark', 1], ['com', 1]], null, 'market');
-// Base commissions added in phase 3: two per trade.
-c('works', 'Promote the Bosun', { dockhand: 2, smuggler: 1, navigator: 1, scholar: 1 }, [['mate']]);
-c('works', 'Pile-Drive the Fish Market', { dockhand: 4, navigator: 1 }, [g({ gold: 2 })]);
-c('salvage', 'Cut Loose the Rotten Pier', { dockhand: 2, smuggler: 3 }, [['draw', 1]]);
-c('salvage', 'Sift the Tide Pools', { smuggler: 2, scholar: 1, gold: 2 }, [['any', 1]]);
-c('trade', 'Buy Up the Salt Pans', { gold: 7, smuggler: 1 });
-c('trade', 'Open a Ferry Line', { gold: 5, navigator: 1, dockhand: 1 }, [g({ gold: 3 })]);
-c('lore', "Measure the Moon's Pull", { scholar: 2, navigator: 2 });
-c('lore', 'Teach the Gulls Semaphore', { navigator: 1, scholar: 1, smuggler: 1 }, [['draw', 1]]);
-c('shadow', 'Rig the Lottery', { smuggler: 2, scholar: 1, gold: 3 }, [g({ gold: 3 })]);
-c('shadow', 'Ghost on the Payroll', { smuggler: 3, gold: 2 }, [['steal', 'gold', 2]]);
-
 // Summons: obligatory commissions handed out by schemes. They block every other commission until done.
 const summons = (id, name, cost) => { COMMISSIONS[id] = { name, trade: null, cost, reward: [], perk: null, renown: 2, mod: null, summons: true }; };
 summons('s1', 'Jury Duty', { gold: 4 });
@@ -437,12 +437,15 @@ export function describe(ops) {
     levy: () => `Each rival loses up to {${a} gold}`, stealScheme: () => 'Take a random {scheme} from a rival',
     summon: () => `Give a rival the summons "${COMMISSIONS[a].name}" (${list(COMMISSIONS[a].cost)}). They must complete it before any other {com}`,
     gull: () => 'A gull steals 1 adventurer from a random player, possibly you', passHands: () => 'Everyone passes their {scheme} to the next player', random: () => `Gain ${a} random adventurers`, prank: () => `Choose a rival: ${['spin', 'goose', 'tiny'].includes(a) ? 'their ' : ''}${prankText(a, b)}`, prankAll: () => `Every rival ${prankText(a, b)}`,
+    comTop: () => 'Take the top {1 com} of the deck', buildTop: () => 'Build the top site of the stack for free', gift: () => `A rival of your choice gains ${list(a)}`,
     duel: () => `Roll a die against a rival. The winner takes up to {${a} gold} from the loser. Ties do nothing`,
   })[op]()).join('. ') + (ops.length ? '.' : '');
 }
 export function describePerk(p) {
   if (!p) return '';
-  if (p.round) return `Standing: each round, gain ${list(p.round)}.`;
+  if (p.round) return p.round.any ? `Standing: at the start of each round, gain {${p.round.any} any}.` : `Standing: each round, gain ${list(p.round)}.`;
+  if (p.join) return 'Standing: once per round, you may place a crew on a location that holds a rival\'s crew.';
+  if (p.convert) return `Standing: once per round, when you gain {1 ${p.on}} or more, you may exchange one of your ${p.convert[0].map(x => `{${x}}`).join(', ').replace(/, ([^,]*)$/, ' or $1')} for {1 ${p.convert[1]}}.`;
   const when = p.done ? `you complete another ${TRADES[p.done]} {com}` : { build: 'you build a site', scheme: 'you play {1 scheme}', stash: 'you put something on a location', mark: 'you take {1 marker}' }[p.on] || `you gain {1 ${p.on}} or more`;
   return `Standing: when ${when}, gain ${list(p.give)}.`;
 }
