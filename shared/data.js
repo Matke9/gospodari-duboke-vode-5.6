@@ -222,31 +222,31 @@ s('Tide Mill', 4, [['any', 2]], [['any', 1]]);
 s("Copyists' Loft", 8, [['copy']], { renown: 2 });
 s('Pilotage Office', 4, [['pilot']], { renown: 2 });
 // Vaults sites. A toll can also be a list of effects for the owner.
-s('Sunken Treasury', 5, [g({ gold: 5 }), ['play']], { gold: 2 }, 'vaults');
-s('Breakwater Barracks', 7, [g({ dockhand: 4 }), ['stash', { dockhand: 1 }, 2]], { dockhand: 2 }, 'vaults');
-s('Whispering Colonnade', 5, [['play'], ['play'], ['play']], [['draw', 1]], 'vaults');
-s('Drowned Chapel', 4, [g({ dockhand: 1, smuggler: 1 }), ['play']], [['choose', [[g({ dockhand: 1 })], [g({ smuggler: 1 })]]]], 'vaults');
-s("Founders' Gallery", 6, [['seed', 3, 10]], { renown: 2 }, 'vaults');
-s('Bullion Vault', 7, [g({ gold: 8 }), ['stash', { gold: 2 }, 2]], { gold: 4 }, 'vaults');
-s('Flooded Archive Room', 7, [g({ scholar: 2 }), ['stash', { scholar: 1 }]], { scholar: 1 }, 'vaults');
-s('Chartroom of the Deep', 7, [g({ navigator: 2 }), ['stash', { navigator: 1 }]], { navigator: 1 }, 'vaults');
-s("Smugglers' Grotto", 7, [g({ smuggler: 4 }), ['stash', { smuggler: 1 }, 2]], { smuggler: 2 }, 'vaults');
-s("Wreckers' Yard", 3, [g({ gold: 4 }), ['draw', 2], ['discard', 2]], [['draw', 1]], 'vaults');
-s('Lookout Bell', 3, [['any', 1], ['play']], { renown: 2 }, 'vaults');
-s('Lost Caisson', 6, [['dropCom'], g({ dockhand: 1, smuggler: 1 }), ['any', 1]], [['any', 1]], 'vaults');
-s("Lockkeeper's Cellar", 7, [g({ smuggler: 3, gold: 5 }), ['mark', 1]], { gold: 3 }, 'market');
-s('Furnace Row', 6, [g({ gold: 5 }), ['any', 1], ['mark', 1], ['com', 1]], { renown: 3 }, 'market');
-s("Trapmaker's Shop", 6, [['plant']], { renown: 2 }, 'market');
-s("Mesmerist's Parlour", 4, [['handOver'], g({ scholar: 3 }), ['mark', 1]], [], 'market');
-s('Dogfight Pit', 8, [g({ dockhand: 1, smuggler: 1, navigator: 1, scholar: 1 }), ['mark', 1]], [['any', 1]], 'market');
-s('Notary of Last Resort', 5, [['clear', 1], ['play']], [['draw', 1]], 'market');
-s('House of Second Chances', 9, [['box', 2]], { renown: 3 }, 'market');
-s('Back-Alley Shrine', 8, [['clear', 1], g({ navigator: 1 })], { navigator: 1 }, 'market');
-s('Bone Market', 6, [g({ dockhand: 3, navigator: 1 }), ['mark', 1]], { gold: 3 }, 'market');
-s("Fence's Cellar", 4, [['clear', 1], g({ gold: 1 })], { gold: 2 }, 'market');
-s('Prize Ring', 8, [g({ dockhand: 3, smuggler: 3 }), ['mark', 1]], { dockhand: 1, smuggler: 1 }, 'market');
+s('Vaults site 1', 5, [g({ gold: 5 }), ['play']], { gold: 2 }, 'vaults');
+s('Vaults site 2', 7, [g({ dockhand: 4 }), ['stash', { dockhand: 1 }, 2]], { dockhand: 2 }, 'vaults');
+s('Vaults site 3', 5, [['draw', 3]], [['draw', 1]], 'vaults');
+s('Vaults site 4', 4, [g({ dockhand: 1, smuggler: 1 }), ['play']], [['choose', [[g({ dockhand: 1 })], [g({ smuggler: 1 })]]]], 'vaults');
+s('Vaults site 5', 6, [['seed', 3, 10]], { renown: 2 }, 'vaults');
+s('Vaults site 6', 7, [g({ gold: 8 }), ['stash', { gold: 2 }, 2]], { gold: 4 }, 'vaults');
+s('Vaults site 10', 7, [g({ scholar: 2 }), ['stash', { scholar: 1 }]], { scholar: 1 }, 'vaults');
+s('Vaults site 7', 7, [g({ navigator: 2 }), ['stash', { navigator: 1 }]], { navigator: 1 }, 'vaults');
+s('Vaults site 8', 7, [g({ smuggler: 4 }), ['stash', { smuggler: 1 }, 2]], { smuggler: 2 }, 'vaults');
+s('Vaults site 12', 3, [g({ gold: 4 }), ['draw', 2], ['discard', 2]], [['draw', 1]], 'vaults');
+s('Vaults site 9', 3, [['any', 1], ['play']], { renown: 2 }, 'vaults');
+s('Vaults site 11', 6, [['dropCom'], g({ dockhand: 1, smuggler: 1 }), ['any', 1]], [['any', 1]], 'vaults');
+s('Brackwater site 1', 7, [g({ smuggler: 3, gold: 5 }), ['mark', 1]], { gold: 3 }, 'market');
+s('Brackwater site 7', 6, [g({ gold: 5 }), ['any', 1], ['mark', 1], ['com', 1]], { renown: 3 }, 'market');
+s('Brackwater site 2', 6, [['plant']], { renown: 2 }, 'market');
+s('Brackwater site 8', 4, [['handOver'], g({ scholar: 3 }), ['mark', 1]], [], 'market');
+s('Brackwater site 9', 8, [g({ dockhand: 1, smuggler: 1, navigator: 1, scholar: 1 }), ['mark', 1]], [['any', 1]], 'market');
+s('Brackwater site 10', 5, [['clearCost', 1], ['draw', 1]], [['draw', 1]], 'market');
+s('Brackwater site 4', 9, [['box', 2]], { renown: 3 }, 'market');
+s('Brackwater site 5', 8, [['clearCost', 1], g({ navigator: 1 })], { navigator: 1 }, 'market');
+s('Brackwater site 6', 6, [g({ dockhand: 3, navigator: 1 }), ['mark', 1]], { gold: 3 }, 'market');
+s('Brackwater site 12', 4, [['clearCost', 1], g({ gold: 1 })], { gold: 2 }, 'market');
+s('Brackwater site 11', 8, [g({ dockhand: 3, smuggler: 3 }), ['mark', 1]], { dockhand: 1, smuggler: 1 }, 'market');
 // Gains a marker from the track when built and at the start of every round.
-s('Tally House', 3, [['collect']], { renown: 2 }, 'market');
+s('Brackwater site 3', 3, [['collect']], { renown: 2 }, 'market');
 
 // ---------- Schemes (one copy of each). Every one changes the game state ----------
 export const SCHEMES = {};
@@ -405,7 +405,7 @@ export function describe(ops) {
     stash: () => `Put ${list(a)} on ${b > 1 ? `each of ${b} different locations` : 'a location'} for whoever goes there next`, claim: () => 'Take everything put on one location',
     choose: () => a.map(o => describe(o).replace(/\.$/, '')).join(', or '), discard: () => `Discard {${a} scheme}`, dropCom: () => 'Discard {1 com} you hold (not a summons)',
     seed: () => `Pay {${a} any}, putting each on a different location for whoever goes there next. Gain {${b} renown}`,
-    refresh: () => 'Replace all {com} on offer', mark: () => `Take {${a} marker}`, clear: () => `Return up to {${a} marker} to the track`, giveMark: () => 'Pass {1 marker} to a rival',
+    refresh: () => 'Replace all {com} on offer', mark: () => `Take {${a} marker}`, clear: () => `Return up to {${a} marker} to the track`, clearCost: () => `Return {${a} marker} to the track`, giveMark: () => 'Pass {1 marker} to a rival',
     box: () => `Send up to {${a} marker} of yours out of the game (they still count against everyone)`,
     pilot: () => 'Engage the Harbour Pilot: next round you place it before anyone else', mate: () => 'Gain the First Mate: one more crew, starting now, for the rest of the game',
     pile: () => 'Take everything piled on this site', plant: () => 'Put {1 marker} of yours on a location for whoever goes there next',

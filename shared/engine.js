@@ -109,6 +109,7 @@ function opsBlock(S, pi, ops) {
     if (op === 'play' && p.hand.length < plays) return plays > 1 ? `You need ${plays} schemes` : 'You have no schemes';
     if (op === 'build' && !canBuild(S, pi, gold, a)) return sitesOf(S, pi) >= MAX_SITES ? `You already own ${MAX_SITES} sites` : 'You cannot afford any site';
     if (op === 'seed' && goodsOf(p) < a) return `Needs ${a} adventurers`;
+    if (op === 'clearCost' && p.markers < a) return `Needs ${a} marker${a > 1 ? 's' : ''} to return`;
     if (op === 'dropCom' && !p.coms.some(i => !COMMISSIONS[i].summons)) return 'You hold no commission to discard';
     if (op === 'copy' && !copyable(S).length) return 'Nothing to copy yet';
   }
@@ -215,6 +216,7 @@ function exec(S, pi, [op, a, b, c]) {
     case 'seed': if (goodsOf(p) >= a) ask(S, pi, 'seed', { left: a, used: [], renown: b, targets: stashSpots(S) }); break;
     case 'claim': { const t = Object.keys(S.stash); if (t.length) ask(S, pi, 'claim', { targets: t }); break; }
     case 'mark': takeMarks(S, pi, a); break;
+    case 'clearCost':
     case 'clear': { const n = Math.min(a, p.markers); p.markers -= n; p.stats.cleared += n; if (n) log(S, pi, `returns {${n} marker} to the track`); break; }
     case 'box': { const n = Math.min(a, p.markers); p.markers -= n; S.boxed += n; p.stats.cleared += n; if (n) log(S, pi, `sends {${n} marker} out of the game`); break; }
     case 'pilot': // an engaged pilot waiting for next round cannot be taken; one already out this round is called off its location
@@ -269,8 +271,8 @@ function exec(S, pi, [op, a, b, c]) {
     case 'mate': if (!S.players.some(x => x.mate)) { p.mate = true; p.crew++; log(S, pi, 'gains the First Mate, an extra crew for the rest of the game'); } break;
     case 'collect': {
       const n = S.heap[a] || 0; delete S.heap[a];
-      if (!n) { log(S, pi, 'finds no markers on the Tally House'); break; }
-      p.markers += n; log(S, pi, `takes {${n} marker} from the Tally House`); perks(S, pi, 'mark');
+      if (!n) { log(S, pi, 'finds no markers on the site'); break; }
+      p.markers += n; log(S, pi, `takes {${n} marker} from the site`); perks(S, pi, 'mark');
       push(S, pi, Array.from({ length: n }, () => ['reassign']), true); break;
     }
     case 'reassign': { const t = recallable(S, pi); if (t.length) ask(S, pi, 'reassign', { targets: t, optional: true }); break; }

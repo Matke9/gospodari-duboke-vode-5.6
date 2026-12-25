@@ -217,7 +217,7 @@ test('the First Mate is one more crew at once and every round after', () => {
   } finally { delete COMMISSIONS[id]; }
 });
 test('the Tally House starts with a marker, gains one each round, and calls crews back to the pool', () => {
-  const th = Object.keys(SITES).find(i => SITES[i].name === 'Tally House'); assert.equal(SITES[th].cost, 3);
+  const th = Object.keys(SITES).find(i => SITES[i].name === 'Brackwater site 3'); assert.equal(SITES[th].cost, 3);
   let S = newGame(['A', 'B'], { market: true }, 5); const me = actor(S); S.players[me].res.gold = 10; S.siteRow[0] = th;
   S = act(S, me, { spot: 'survey' }); S = act(S, me, { index: 0, plot: 't1' }); assert.equal(S.heap.t1, 1);
   while (S.round < 2) { const ms = moves(S, rng(5)).filter(x => x.spot !== 't1'); S = act(S, actor(S), ms.find(x => x.skip) || ms[0]); }
@@ -243,7 +243,7 @@ test('the Drowned Vaults: 30 commissions, 25 schemes, 12 sites, and its three lo
 test('vaults site effects: seeding three locations, discarding schemes and commissions, owner choices', () => {
   const site = name => Object.keys(SITES).find(i => SITES[i].name === name);
   let S = newGame(['A', 'B'], { vaults: true }, 5); const me = actor(S), o = 1 - me, p = S.players[me]; Object.assign(p.res, { dockhand: 3, smuggler: 0 });
-  S.plots.t1 = { site: site("Founders' Gallery"), owner: o }; S.plots.t2 = { site: site("Wreckers' Yard"), owner: o }; S.plots.t3 = { site: site('Lost Caisson'), owner: o }; S.plots.t4 = { site: site('Drowned Chapel'), owner: o };
+  S.plots.t1 = { site: site('Vaults site 5'), owner: o }; S.plots.t2 = { site: site('Vaults site 12'), owner: o }; S.plots.t3 = { site: site('Vaults site 11'), owner: o }; S.plots.t4 = { site: site('Vaults site 4'), owner: o };
   const r = p.res.renown; S = act(S, me, { spot: 't1' }); assert.equal(S.pending.type, 'seed');
   for (const spot of ['dock', 'eel', 'pilot']) S = act(S, me, { good: 'dockhand', spot });
   assert.throws(() => act(S, me, { good: 'dockhand', spot: 'dock' }), RuleError);
@@ -301,7 +301,7 @@ test('piled sites fill when built and every round; the visitor takes it all', ()
 });
 test('restricted choices, quick completion, returned adventurers going to the owner', () => {
   let S = newGame(['A', 'B'], { market: true }, 5); const me = actor(S), o = 1 - me, p = S.players[me];
-  S.plots.t1 = { site: siteId('Observatory'), owner: o }; S.plots.t2 = { site: siteId('Public Gardens'), owner: o }; S.plots.t3 = { site: siteId("Mesmerist's Parlour"), owner: o };
+  S.plots.t1 = { site: siteId('Observatory'), owner: o }; S.plots.t2 = { site: siteId('Public Gardens'), owner: o }; S.plots.t3 = { site: siteId('Brackwater site 8'), owner: o };
   S = act(S, me, { spot: 't1' }); assert.deepEqual(S.pending.only, ['navigator', 'scholar']);
   assert.throws(() => act(S, me, { goods: { dockhand: 2 } }), RuleError); S = act(S, me, { goods: { scholar: 2 } });
   while (S.pending) S = act(S, actor(S), { skip: true });
@@ -317,7 +317,7 @@ test('restricted choices, quick completion, returned adventurers going to the ow
 });
 test('a planted marker goes to the next visitor and still counts off the track', () => {
   let S = newGame(['A', 'B'], { market: true }, 5); const me = actor(S), o = 1 - me; S.players[me].markers = 1;
-  S.plots.t1 = { site: siteId("Trapmaker's Shop"), owner: o };
+  S.plots.t1 = { site: siteId('Brackwater site 2'), owner: o };
   const total = markTotal(S); S = act(S, me, { spot: 't1' }); S = act(S, me, { spot: 'eel' });
   assert.equal(S.players[me].markers, 0); assert.equal(markTotal(S), total); while (S.pending) S = act(S, actor(S), { skip: true });
   S = act(S, o, { spot: 'eel' }); assert.equal(S.players[o].markers, 1); assert.equal(markTotal(S), total);
