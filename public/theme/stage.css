@@ -184,7 +184,7 @@
 .loc.bare .ttlbar{height:auto;min-height:var(--th);top:0;align-items:flex-start;padding-top:4px}.loc.bare .ttlbar .n{line-height:.95}
 .loc.bare .strip{top:auto;height:calc(var(--rw-icon) + 8px)}.loc.bare .rws{inset:0 4px 2px 18px}
 .offers .cd .h,.offers .cd .tr,.offers .cd .tr+span{font-size:max(var(--fs-card),var(--fl))}
-.offers .cd .h b{min-width:0;overflow-wrap:anywhere}.world.cramped .offers .cd{line-height:1.02;padding:5px 8px}
+.offers .cd .h{gap:12px;align-items:flex-start}.offers .cd .h b{min-width:0;overflow-wrap:break-word}.world.cramped .offers .cd{line-height:1.02;padding:5px 8px}
 .loc .rw{min-width:0;flex-shrink:1}.loc .rw .rt{overflow-wrap:anywhere}
 .world.cramped .loc .rw .rt{font-size:max(var(--fs-loc-strip),var(--fl) * .86);line-height:.95} /* short phrases ("Build a site"); full text in the tooltip */
 .world.cramped .offers .cd small,.world.cramped .offers .cd br{display:none} /* full cards stay in the Supply, players and offers drawer */
