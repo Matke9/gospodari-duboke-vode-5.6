@@ -2,15 +2,15 @@
 // so what a card says and what the engine does cannot drift apart.
 export const GOODS = ['dockhand', 'smuggler', 'navigator', 'scholar']; // the four adventurer types
 export const COMMON = ['dockhand', 'smuggler'], SCARCE = ['navigator', 'scholar'];
-export const TRADES = { works: 'Works', salvage: 'Salvage', trade: 'Trade', lore: 'Lore', shadow: 'Shadow' };
+export const TRADES = { works: 'Piety', salvage: 'Warfare', trade: 'Commerce', lore: 'Arcana', shadow: 'Skullduggery' }; // keys stay as saved; values are the quest types shown
 export const HOUSES = ['Heron', 'Otter', 'Pike', 'Cormorant', 'Eel', 'Crab', 'Swan', 'Newt']; // one per piece a player can pick
 export const TIMERS = [0, 30, 60, 90, 120, 180]; // seconds per turn, 0 is off
-export const ROWS = { com: 4, site: 3 }; // commissions and sites on display
+export const ROWS = { com: 4, site: 3 }; // quests and sites on display
 export const HARBOUR = ['q1', 'q2', 'q3']; // berths fill in this order
 // Markers: a limited supply on a track. Once it is empty, each marker you should take costs EMPTY_TRACK renown at once.
 export const TRACK = 25, EMPTY_TRACK = 10;
 export const MODULES = {
-  vaults: { name: 'The Drowned Vaults', text: 'A separate board, larger commissions and three patrons. Its sites leave adventurers or gold on locations for whoever goes there next, and play more schemes.' },
+  vaults: { name: 'The Drowned Vaults', text: 'A separate board, larger quests and three patrons. Its sites leave adventurers or gold on locations for whoever goes there next, and play more intrigue cards.' },
   market: { name: 'The Brackwater Market', text: 'A separate board of rich deals that hand you markers. The supply of markers is limited, and every marker taken from it makes each marker cost more at the end.' },
 };
 // The sixth seat and the long game come with the expansion, so they need at least one module.
@@ -19,9 +19,9 @@ export const expansion = o => !!(o.vaults || o.market);
 // ---------- Locations: each holds one crew. Boards: city, vaults, market ----------
 const g = o => ['gain', o];
 export const SPOTS = {
-  purse:    { name: "Purser's Desk", group: 'Commission Hall', x: 560, y: 240, ops: [['com', 1], g({ gold: 2 })] },
-  stair:    { name: 'Back Stair', group: 'Commission Hall', x: 780, y: 240, ops: [['com', 1], ['draw', 1]] },
-  notice:   { name: 'Notice Board', group: 'Commission Hall', x: 1000, y: 240, ops: [['refresh'], ['com', 1]] },
+  purse:    { name: "Purser's Desk", group: 'Quest Hall', x: 560, y: 240, ops: [['com', 1], g({ gold: 2 })] },
+  stair:    { name: 'Back Stair', group: 'Quest Hall', x: 780, y: 240, ops: [['com', 1], ['draw', 1]] },
+  notice:   { name: 'Notice Board', group: 'Quest Hall', x: 1000, y: 240, ops: [['refresh'], ['com', 1]] },
   bell:     { name: 'Bell Tower', x: 1250, y: 240, ops: [['first'], ['draw', 1]] },
   dock:     { name: "Dockers' Gate", x: 560, y: 400, ops: [g({ dockhand: 2 })] },
   eel:      { name: 'Eel Stairs', x: 780, y: 400, ops: [g({ smuggler: 2 })] },
@@ -49,7 +49,7 @@ for (let i = 0; i < 24; i++) PLOTS['o' + (i + 1)] = { x: 300 + (i % 6) * 230, y:
 export const MAX_SITES = 9; // nobody may own more sites than this
 export const BOARDS = { city: { x: 300, y: 0, w: 1400, h: 1090 }, market: { x: 10, y: 230, w: 250, h: 570 }, vaults: { x: 1740, y: 230, w: 250, h: 570 } };
 
-// ---------- Commissions ----------
+// ---------- Quests ----------
 const WORTH = { dockhand: 1, smuggler: 1, navigator: 2, scholar: 2, gold: 0.5, renown: 0.5 };
 const worth = o => Object.entries(o).reduce((n, [k, v]) => n + WORTH[k] * v, 0);
 const opsWorth = ops => ops.reduce((n, [k, a, b]) => n + (k === 'gain' ? worth(a) : k === 'any' ? a * 1.5 : k === 'mark' ? -2.5 * a : k === 'clear' || k === 'box' ? 1.5 * a : k === 'stash' || k === 'pile' || k === 'plant' || k === 'handOver' ? 0 : k === 'build' ? 3 : k === 'crew' ? 3 : k === 'mate' ? 6 : k === 'steal' ? (a === 'goods' ? b : worth({ [a]: b })) : a || 1), 0);
@@ -109,7 +109,7 @@ c('shadow', 'The Masked Regatta', { dockhand: 1, smuggler: 2, navigator: 1, scho
 c('shadow', 'Forge the City Charter', { scholar: 3, smuggler: 2, gold: 4 });
 c('shadow', 'Keys to Every Sluice', { smuggler: 3, scholar: 1 }, [['any', 2]]);
 c('shadow', 'Friendly Customs Inspector', { smuggler: 2, gold: 2 }, [], { round: { draw: 1 } });
-// Vaults: the larger commissions
+// Vaults: the larger quests
 c('salvage', 'Drain the First Vault', { dockhand: 6, smuggler: 5, gold: 4 }, [], null, 'vaults');
 c('works', 'Iron Stair to the Seabed', { smuggler: 7, dockhand: 3 }, [g({ gold: 4 })], null, 'vaults');
 c('lore', 'Read the Flooded Archive', { scholar: 4, navigator: 3 }, [['draw', 2]], null, 'vaults');
@@ -171,7 +171,7 @@ c('trade', 'Pay Off the Watch', { gold: 7, navigator: 1 }, [['clear', 2]], null,
 c('salvage', 'Scuttle the Evidence Barge', { smuggler: 2, dockhand: 3 }, [['box', 1]], null, 'market');
 c('salvage', 'Strip the Customs Cutter', { smuggler: 4, dockhand: 1 }, [['any', 2], ['mark', 1]], null, 'market');
 c('salvage', 'Raid the Bonded Store', { smuggler: 3, gold: 4 }, [['mark', 1], ['com', 1]], null, 'market');
-// Base commissions added in phase 3: two per trade.
+// Base quests added in phase 3: two per trade.
 c('works', 'Promote the Bosun', { dockhand: 2, smuggler: 1, navigator: 1, scholar: 1 }, [['mate']]);
 c('works', 'Pile-Drive the Fish Market', { dockhand: 4, navigator: 1 }, [g({ gold: 2 })]);
 c('salvage', 'Cut Loose the Rotten Pier', { dockhand: 2, smuggler: 3 }, [['draw', 1]]);
@@ -183,7 +183,7 @@ c('lore', 'Teach the Gulls Semaphore', { navigator: 1, scholar: 1, smuggler: 1 }
 c('shadow', 'Rig the Lottery', { smuggler: 2, scholar: 1, gold: 3 }, [g({ gold: 3 })]);
 c('shadow', 'Ghost on the Payroll', { smuggler: 3, gold: 2 }, [['steal', 'gold', 2]]);
 
-// Summons: obligatory commissions handed out by schemes. They block every other commission until done.
+// Summons: obligatory quests handed out by intrigue cards. They block every other quest until done.
 const summons = (id, name, cost) => { COMMISSIONS[id] = { name, trade: null, cost, reward: [], perk: null, renown: 2, mod: null, summons: true }; };
 summons('s1', 'Jury Duty', { gold: 4 });
 summons('s2', 'Sandbag Rota', { dockhand: 2 });
@@ -192,7 +192,7 @@ summons('s4', 'Mandatory Bell Polishing', { smuggler: 2 });
 summons('s5', "Host the Mayor's Nephew", { gold: 2, navigator: 1 });
 summons('s6', 'Apologise to the Seagulls', { dockhand: 1, smuggler: 1, gold: 1 });
 
-// ---------- Sites players can build. Flexible adventurers come mostly from here and from schemes ----------
+// ---------- Sites players can build. Flexible adventurers come mostly from here and from intrigue cards ----------
 export const SITES = {};
 const s = (name, cost, ops, toll, mod = null) => { SITES[(mod ? mod[0] : 'b') + Object.keys(SITES).length] = { name, cost, ops, toll, mod }; };
 // Base sites. `pile` is put on the site when it is built and again at the start of every round; its visitor takes it all.
@@ -248,7 +248,7 @@ s('Prize Ring', 8, [g({ dockhand: 3, smuggler: 3 }), ['mark', 1]], { dockhand: 1
 // Gains a marker from the track when built and at the start of every round.
 s('Tally House', 3, [['collect']], { renown: 2 }, 'market');
 
-// ---------- Schemes (one copy of each). Every one changes the game state ----------
+// ---------- Intrigue cards (one copy of each). Every one changes the game state ----------
 export const SCHEMES = {};
 // Luck and chaos: serious mode leaves these out.
 export const SILLY = ['Seagull Incident', 'Pass to the Left', 'Mystery Crate', 'Duel at an Inconvenient Hour'];
@@ -339,7 +339,7 @@ k('Final Notice', [['summon', 's3'], g({ gold: 2 })]);
 k('Community Spirit', [['summon', 's4'], g({ gold: 2 })]);
 k('He Will Only Stay a Week', [['summon', 's5'], g({ gold: 2 })]);
 k('They Remember Faces', [['summon', 's6'], g({ gold: 2 })]);
-// Base schemes added in phase 3.
+// Base intrigue cards added in phase 3.
 k('Press Gang', [['crew'], g({ dockhand: 1 })]);
 k('Rainy-Day Fund', [g({ gold: 3 }), ['any', 1]]);
 k('Calling In a Favour', [['com', 1], ['draw', 1]]);
@@ -401,7 +401,7 @@ export const PATRONS = {
   v2: vp('Kesh the Diver', 'Has not surfaced since spring', ['vsite', 7]),
   v3: vp('The Salvage Factor', 'Pays for what you leave behind', ['stashed', 2]),
 };
-export const RULE_TEXT = { works: 'Works {com}', salvage: 'Salvage {com}', trade: 'Trade {com}', lore: 'Lore {com}', shadow: 'Shadow {com}', sites: 'site you own',
+export const RULE_TEXT = { works: 'Piety {com}', salvage: 'Warfare {com}', trade: 'Commerce {com}', lore: 'Arcana {com}', shadow: 'Skullduggery {com}', sites: 'site you own',
   cleared: '{marker} you discarded or sent out of the game', held: '{marker} you hold at the end', mcom: 'Brackwater Market {com} you completed', msite: 'Brackwater Market site you own',
   schemes: '{scheme} you played', mvisit: 'crew you sent to a Brackwater Market location',
   vcom: 'Drowned Vaults {com} you completed', vsite: 'Drowned Vaults site you own', stashed: 'adventurer, {gold} pile or {marker} you left on a location' };
@@ -432,7 +432,7 @@ export function describe(ops) {
     pile: () => 'Take everything piled on this site', plant: () => 'Put {1 marker} of yours on a location for whoever goes there next',
     handOver: () => 'Return {1 any}; the owner gains it', 
     collect: () => 'Take every {marker} on this site. For each one, you may take back one of your crews placed this round to use again',
-    per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', built: 'site in play', done: '{com} you have completed', kinds: 'different trade you have completed' }[a]}`,
+    per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', built: 'site in play', done: '{com} you have completed', kinds: 'different quest type you have completed' }[a]}`,
     under: () => `Gain {${b} any}, or {${a} any} if nobody has less renown than you`, retrieve: () => 'Take back a crew you placed this round (not one in the harbour)',
     levy: () => `Each rival loses up to {${a} gold}`, stealScheme: () => 'Take a random {scheme} from a rival',
     summon: () => `Give a rival the summons "${COMMISSIONS[a].name}" (${list(COMMISSIONS[a].cost)}). They must complete it before any other {com}`,

@@ -44,7 +44,7 @@ export const ICONS = {
     <path d="M12 14.2L10.9 16.4H13.1Z" style="fill:var(--c-ink)"/>
     <path class="ink-fine" d="M10 18.6V21.6M14 18.6V21.6"/>
     <path class="ink" fill="none" d="M12 2.2C6.8 2.2 3.4 5.8 3.4 10.4c0 2.8 1.3 4.6 3.1 5.7V20.2c0 .9.7 1.6 1.6 1.6h7.8c.9 0 1.6-.7 1.6-1.6V16.1c1.8-1.1 3.1-2.9 3.1-5.7C20.6 5.8 17.2 2.2 12 2.2Z"/>` },
-  commission: { label: 'commission', body: `
+  commission: { label: 'quest', body: `
     <path d="M6.5 1.8H19.5L20.8 3.1V20.9L19.5 22.2H6.5L5.2 20.9V3.1Z" ${f('--c-parchment')}/>
     <path d="M14.2 1.8H19.5L20.8 3.1V20.9L19.5 22.2H14.2Z" ${f('--c-parchment-dim')} opacity=".7"/>
     <path class="ink-fine" d="M8 6H18M8 9H18M8 12H15" style="stroke-opacity:.7"/>
@@ -52,7 +52,7 @@ export const ICONS = {
     <path d="M11.4 16.3a1.9 1.9 0 0 1 1.7-1.2" fill="none" stroke="#E36A74" stroke-width="1" stroke-linecap="round"/>
     <circle class="ink-fine" cx="13" cy="17.4" r="3.3"/>
     <path class="ink" fill="none" d="M6.5 1.8H19.5L20.8 3.1V20.9L19.5 22.2H6.5L5.2 20.9V3.1Z"/>` },
-  scheme: { label: 'scheme', body: `
+  scheme: { label: 'intrigue card', body: `
     <path d="M6.5 1.8H19.5L20.8 3.1V20.9L19.5 22.2H6.5L5.2 20.9V3.1Z" ${f('--c-slate')}/>
     <path d="M6.3 3.4V20.6M6.6 2.9H18.8" stroke="var(--c-slate-light)" stroke-width="1"/>
     <path d="M7.6 4H18.4V20H7.6Z" fill="none" stroke="var(--c-gold)" stroke-width="1"/>
