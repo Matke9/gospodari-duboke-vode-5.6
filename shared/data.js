@@ -184,13 +184,13 @@ c('salvage', 'Scuttle the Evidence Barge', { smuggler: 2, dockhand: 3 }, [['box'
 c('salvage', 'Strip the Customs Cutter', { smuggler: 4, dockhand: 1 }, [['any', 2], ['mark', 1]], null, 'market');
 c('salvage', 'Raid the Bonded Store', { smuggler: 3, gold: 4 }, [['mark', 1], ['com', 1]], null, 'market');
 // Summons: obligatory commissions handed out by schemes. They block every other commission until done.
-const summons = (id, name, cost) => { COMMISSIONS[id] = { name, trade: null, cost, reward: [], perk: null, renown: 2, mod: null, summons: true }; };
-summons('s1', 'Jury Duty', { gold: 4 });
-summons('s2', 'Sandbag Rota', { dockhand: 2 });
-summons('s3', 'Overdue Library Books', { scholar: 1 });
-summons('s4', 'Mandatory Bell Polishing', { smuggler: 2 });
-summons('s5', "Host the Mayor's Nephew", { gold: 2, navigator: 1 });
-summons('s6', 'Apologise to the Seagulls', { dockhand: 1, smuggler: 1, gold: 1 });
+const summons = (no, cost, renown) => { COMMISSIONS['s' + no] = { no, name: `Summons ${no}`, trade: null, cost, reward: [], perk: null, renown, mod: null, summons: true }; };
+summons(45, { dockhand: 2, scholar: 1 }, 2);
+summons(46, { dockhand: 1, smuggler: 1, scholar: 1 }, 2);
+summons(47, { navigator: 1, dockhand: 1, scholar: 1 }, 4);
+summons(48, { navigator: 2, dockhand: 1 }, 4);
+summons(49, { navigator: 1, smuggler: 2 }, 2);
+summons(50, { navigator: 1, dockhand: 1, smuggler: 1 }, 2);
 
 // ---------- Sites players can build. Flexible adventurers come mostly from here and from schemes ----------
 export const SITES = {};
@@ -250,29 +250,39 @@ s('Tally House', 3, [['collect']], { renown: 2 }, 'market');
 
 // ---------- Schemes (one copy of each). Every one changes the game state ----------
 export const SCHEMES = {};
-// Luck and chaos: serious mode leaves these out.
-export const SILLY = ['Seagull Incident', 'Pass to the Left', 'Mystery Crate', 'Duel at an Inconvenient Hour'];
-const k = (name, ops, mod = null) => { SCHEMES[(mod ? mod[0] : 'b') + Object.keys(SCHEMES).length] = { name, ops, mod }; };
-k('Skeleton Crew', [['crew']]);
-k('Friends at the Sawmill', [g({ dockhand: 3 })]);
-k('Fell Off a Barge', [g({ smuggler: 3 })]);
-k('Careless Glazier', [g({ navigator: 1, gold: 2 })]);
-k('Midnight Stationers', [g({ scholar: 1, gold: 2 })]);
-k('Generous Accounting', [g({ gold: 5 })]);
-k('Round of Drinks', [['any', 2], ['others', { gold: 1 }]]);
-k('Festival of Lanterns', [g({ renown: 4 }), ['others', { renown: 1 }]]);
-k('Light Fingers', [['steal', 'gold', 3]]);
-k('Borrowed Without Asking', [['steal', 'goods', 2]]);
-k('Barricade', [['block'], g({ gold: 2 })]);
-k('Bribe the Lockkeeper', [['block'], ['any', 1]]);
-k('One More Signature', [['finish'], g({ gold: 2 })]);
-k('Friend in the Hall', [['com', 1], ['any', 1]]);
-k('Forged Permit', [['build', 'free']]);
-k('Impersonate a Clerk', [['copy']]);
-k('Barter Fever', [['swap', 3], g({ renown: 2 })]);
-k('Pamphlet War', [['steal', 'renown', 2], ['draw', 1]]);
-k('Open House', [g({ gold: 4, renown: 2 }), ['others', { gold: 2 }]]);
-k('Patience Rewarded', [['draw', 2], g({ gold: 2 })]);
+// Luck and chaos: serious mode leaves these out. The card list has none at the moment; serious mode still turns pranks off.
+export const SILLY = [];
+const k = (name, ops, mod = null) => { const id = (mod ? mod[0] : 'b') + Object.keys(SCHEMES).length; if (SCHEMES[id]) throw new Error('Duplicate scheme id ' + id); SCHEMES[id] = { name, ops, mod }; };
+// Base schemes, from the card list. One id per copy: "b" + the card number. Cards printed as a range ("Scheme 1-2") are copies of one scheme.
+const bk = (name, nos, ops) => { for (const no of nos) SCHEMES['b' + no] = { no, name, ops, mod: null }; };
+const rng = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+bk('Scheme 13', [13], [['harbourBack', 2]]);
+bk('Scheme 1-2', rng(1, 2), [['tax', 'dockhand', { dockhand: 1 }]]);
+bk('Scheme 3-4', rng(3, 4), [['tax', 'scholar', { draw: 1 }]]);
+bk('Scheme 5-6', rng(5, 6), [['tax', 'smuggler', { gold: 2 }]]);
+bk('Scheme 14-16', rng(14, 16), [['draft']]);
+bk('Scheme 7-8', rng(7, 8), [['copy', { gold: 2 }]]);
+bk('Scheme 17-18', rng(17, 18), [['any', 2], ['othersAny', 1]]);
+bk('Scheme 19-20', rng(19, 20), [['choose', [[g({ gold: 4 })], [g({ dockhand: 2 })], [g({ smuggler: 2 })], [g({ scholar: 1 })], [g({ navigator: 1 })]]]]);
+bk('Scheme 21', [21], [['dropFor', 6, 3]]);
+bk('Scheme 22-23', rng(22, 23), [g({ dockhand: 2 }), ['gift', { dockhand: 1 }]]);
+bk('Scheme 24-25', rng(24, 25), [g({ smuggler: 2 }), ['gift', { smuggler: 1 }]]);
+bk('Scheme 9-10', rng(9, 10), [['stealOne']]);
+bk('Scheme 26-27', rng(26, 27), [g({ navigator: 2 }), ['gift', { navigator: 1 }]]);
+bk('Scheme 28-29', rng(28, 29), [g({ scholar: 2 }), ['gift', { scholar: 1 }]]);
+bk('Scheme 11-12', rng(11, 12), [['tax', 'navigator', { renown: 2 }]]);
+bk('Scheme 30', [30], [['raze']]);
+bk('Scheme 31-32', rng(31, 32), [['retrieve']]);
+bk('Scheme 33', [33], [g({ smuggler: 2 }), ['offer', { smuggler: 1 }, { renown: 3 }]]);
+bk('Scheme 34', [34], [g({ dockhand: 2 }), ['offer', { dockhand: 1 }, { renown: 3 }]]);
+bk('Scheme 35', [35], [g({ scholar: 1 }), ['offer', { scholar: 1 }, { renown: 5 }]]);
+bk('Scheme 36-37', rng(36, 37), [['rowSite']]);
+bk('Scheme 38-39', rng(38, 39), [['seekAny']]);
+bk('Scheme 40-41', rng(40, 41), [g({ gold: 4 }), ['gift', { gold: 2 }]]);
+bk('Scheme 42', [42], [g({ navigator: 1 }), ['offer', { navigator: 1 }, { renown: 5 }]]);
+bk('Scheme 43-44', rng(43, 44), [g({ gold: 4 }), ['offer', { gold: 4 }, { renown: 4 }]]);
+// Summons cards sit in the scheme deck; playing one serves that summons to a rival.
+for (const no of rng(45, 50)) bk(`Summons ${no}`, [no], [['summon', 's' + no]]);
 k('Hold Your Breath', [['any', 2], ['stash', { gold: 2 }]], 'vaults');
 k("Diver's Share", [g({ smuggler: 2, renown: 2 })], 'vaults');
 k('Claim Jumper', [['claim']], 'vaults');
@@ -323,37 +333,6 @@ k('Debt Collector', [['levy', 2], ['mark', 1]], 'market');
 k('Sell Your Silence', [['giveMark'], g({ gold: 3 })], 'market');
 k('Night Market Bargain', [['payAny', 1], ['any', 3], ['mark', 1]], 'market');
 k('Borrowed Crew', [['crew'], ['mark', 1]], 'market');
-k('Underwriter', [['per', 'sites', { gold: 3 }], g({ gold: 2 })]);
-k('Reputation Precedes You', [['per', 'done', { renown: 1 }], g({ gold: 2 })]);
-k('Underdog Fund', [['under', 3, 2]]);
-k('Trade Secrets', [['draw', 3]]);
-k('Change of Plan', [['retrieve']]);
-k('New Broom', [['refresh'], ['com', 1], g({ gold: 2 })]);
-k('Flood Levy', [['levy', 2], ['any', 1]]);
-k('Pickpocketed Notebook', [['stealScheme'], g({ gold: 2 })]);
-k('Early Tide, Early Worm', [['first'], g({ gold: 4 })]);
-k('Matching Funds', [['per', 'kinds', { gold: 2 }], ['any', 1]]);
-k('You Have Been Selected', [['summon', 's1'], g({ gold: 2 })]);
-k('Neighbourhood Volunteer', [['summon', 's2'], g({ gold: 2 })]);
-k('Final Notice', [['summon', 's3'], g({ gold: 2 })]);
-k('Community Spirit', [['summon', 's4'], g({ gold: 2 })]);
-k('He Will Only Stay a Week', [['summon', 's5'], g({ gold: 2 })]);
-k('They Remember Faces', [['summon', 's6'], g({ gold: 2 })]);
-// Base schemes added in phase 3.
-k('Press Gang', [['crew'], g({ dockhand: 1 })]);
-k('Rainy-Day Fund', [g({ gold: 3 }), ['any', 1]]);
-k('Calling In a Favour', [['com', 1], ['draw', 1]]);
-k('Customs Seizure', [['steal', 'goods', 1], g({ gold: 2 })]);
-k('Rush Job', [['finish'], ['any', 1]]);
-k('Bargain Bricks', [['build', 2], g({ gold: 1 })]);
-k('Second Opinion', [['swap', 2], ['any', 1]]);
-k('Cousin in the Navy', [g({ navigator: 2 })]);
-k('Night School', [g({ navigator: 1, scholar: 1 })]);
-k('Harbour Dues', [['levy', 1], g({ gold: 3 })]);
-k('Seagull Incident', [['gull'], g({ renown: 2 })]);
-k('Pass to the Left', [['passHands'], ['draw', 1]]);
-k('Mystery Crate', [['random', 3]]);
-k('Duel at an Inconvenient Hour', [['duel', 4], g({ gold: 1 })]);
 // Pranks: a lobby option. They change what somebody sees, never what is legal.
 k('Dizzy Spell', [['prank', 'spin'], ['any', 1]]);
 k('Honk', [['prank', 'goose'], ['any', 1]]);
@@ -378,17 +357,17 @@ export const PATRON_PER_COM = 4, PATRON_PER_SITE = 6;
 const pt = (name, line, a, b) => ({ name, line, rules: b ? [[a, PATRON_PER_COM], [b, PATRON_PER_COM]] : [[a, PATRON_PER_SITE]] });
 const mp = (name, line, ...rules) => ({ name, line, rules, mod: 'market' }), vp = (name, line, ...rules) => ({ name, line, rules, mod: 'vaults' });
 export const PATRONS = {
-  p1: pt('Odile Marsh', 'Engineer of the Upper Locks', 'works', 'salvage'),
-  p2: pt('Captain Brannoch', 'Retired, allegedly', 'salvage', 'shadow'),
-  p3: pt('Tamsin Vell', 'Banker to both sides', 'trade', 'shadow'),
-  p4: pt('Doctor Ansgar Lume', 'Keeper of the tide tables', 'lore', 'works'),
-  p5: pt('The Widow Carrow', 'Knows where you live', 'shadow', 'lore'),
-  p6: pt('Ferro Quill', 'Architect with opinions', 'sites'),
-  p7: pt('Sister Philomel', 'Friend to every parish', 'works', 'trade'),
-  p8: pt('Lord Ashgrove', 'Thinks small is vulgar', 'trade', 'lore'),
-  p9: pt('Minnow', 'Nobody saw them come in', 'shadow', 'works'),
-  p10: pt('Ismay Thorne', 'Collects favours that last', 'salvage', 'lore'),
-  p11: pt('Old Peregrin', 'Quantity has a quality', 'salvage', 'trade'),
+  p1: pt('Patron 1', '', 'works', 'salvage'),
+  p2: pt('Patron 2', '', 'works', 'trade'),
+  p3: pt('Patron 3', '', 'works', 'shadow'),
+  p4: pt('Patron 4', '', 'works', 'lore'),
+  p5: pt('Patron 5', '', 'salvage', 'trade'),
+  p6: pt('Patron 6', '', 'salvage', 'shadow'),
+  p7: pt('Patron 7', '', 'salvage', 'lore'),
+  p8: pt('Patron 8', '', 'trade', 'shadow'),
+  p9: pt('Patron 9', '', 'trade', 'lore'),
+  p10: pt('Patron 10', '', 'shadow', 'lore'),
+  p11: pt('Patron 11', '', 'sites'),
   // The Brackwater Market adds six.
   m1: mp('Magistrate Ondine Graff', 'Hangs nobody on a Sunday', ['cleared', 3]),
   m2: mp('Bastien Rook', 'Never asks twice', ['held', 3]),
@@ -421,7 +400,7 @@ export function describe(ops) {
     draw: () => `Draw {${a} scheme}`, com: () => `Take {${a} com}${b ? `. You may complete it at once for {${b} renown} more` : ''}`, play: () => 'Play {1 scheme}',
     build: () => a === 'free' ? 'Build a site for free' : a ? `Build a site for up to {${a} gold} less` : 'Build a site', first: () => 'Go first next round',
     others: () => `Each rival gains ${list(a)}`, steal: () => a === 'goods' ? `Take up to ${b} adventurers from a rival` : `Take up to {${b} ${a}} from a rival`,
-    block: () => 'Close an empty location this round', copy: () => 'Use an occupied location',
+    block: () => 'Close an empty location this round', copy: () => a ? `Pay ${list(a)} to use a location that holds a rival's crew, as if you had placed a crew there` : 'Use an occupied location',
     crew: () => 'Gain an extra crew this round', finish: () => 'You may complete {1 com}', swap: () => `Swap up to ${a} adventurers for others`,
     stash: () => `Put ${list(a)} on ${b > 1 ? `each of ${b} different locations` : 'a location'} for whoever goes there next`, claim: () => 'Take everything put on one location',
     choose: () => a.map(o => describe(o).replace(/\.$/, '')).join(', or '), discard: () => `Discard {${a} scheme}`, dropCom: () => 'Discard {1 com} you hold (not a summons)',
@@ -437,6 +416,16 @@ export function describe(ops) {
     levy: () => `Each rival loses up to {${a} gold}`, stealScheme: () => 'Take a random {scheme} from a rival',
     summon: () => `Give a rival the summons "${COMMISSIONS[a].name}" (${list(COMMISSIONS[a].cost)}). They must complete it before any other {com}`,
     gull: () => 'A gull steals 1 adventurer from a random player, possibly you', passHands: () => 'Everyone passes their {scheme} to the next player', random: () => `Gain ${a} random adventurers`, prank: () => `Choose a rival: ${['spin', 'goose', 'tiny'].includes(a) ? 'their ' : ''}${prankText(a, b)}`, prankAll: () => `Every rival ${prankText(a, b)}`,
+    harbourBack: () => `Return 1 of your crews at Whisper Harbour to your pool, then place ${a} crews at once`, place: () => 'Place a crew at once',
+    tax: () => `Each rival returns {1 ${a}} to the supply. For each who cannot, gain ${list(b)}`,
+    draft: () => 'Draw as many {com} from the deck as there are players. Keep 1 and pass the rest to your left; each player in turn keeps 1 and passes the rest on',
+    othersAny: () => `Each rival gains {${a} any}`, stealOne: () => 'Take {1 any} from a rival',
+    dropFor: () => `Discard {1 com} you hold (a summons too) to gain {${a} renown}. Each rival may discard one to gain {${b} renown}`,
+    raze: () => 'Discard a site you own that has no crew on it, then build a site from the row for free',
+    offer: () => `Each rival may, once, give you ${list(a)} to gain ${list(b)}`,
+    rowSite: () => 'Place 1 of your unplaced crews on a site in the row and use it as if you owned it',
+    seekAny: () => 'Choose a trade. Reveal {com} from the deck until one of that trade; keep it and discard the rest',
+    seek: () => `Reveal {com} until a ${TRADES[a]} one; keep it and discard the rest`,
     comTop: () => 'Take the top {1 com} of the deck', buildTop: () => 'Build the top site of the stack for free', gift: () => `A rival of your choice gains ${list(a)}`,
     duel: () => `Roll a die against a rival. The winner takes up to {${a} gold} from the loser. Ties do nothing`,
   })[op]()).join('. ') + (ops.length ? '.' : '');
