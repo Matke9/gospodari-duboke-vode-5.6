@@ -33,7 +33,7 @@ test('random games finish legally in every configuration', () => {
     const exp = vaults || market; if (long && !exp) continue;
     for (let n = 2; n <= (exp ? 6 : 5); n++) for (let s = 1; s <= 5; s++) play(n, { vaults, market, long, sixth: exp }, s * 7919 + n).seen.forEach(x => seen.add(x));
   }
-  for (const x of ['any', 'block', 'build', 'buildTop', 'choose', 'claim', 'com', 'convert', 'copy', 'draft', 'dropCom', 'finish', 'gift', 'giveMark', 'harbourBack', 'offer', 'payAny', 'place', 'play', 'raze', 'retrieve', 'rowSite', 'stash', 'steal', 'stealOne', 'summon', 'swap']) assert.ok(seen.has(x), x);
+  for (const x of ['any', 'build', 'buildTop', 'choose', 'com', 'convert', 'copy', 'draft', 'dropCom', 'finish', 'gift', 'giveFor', 'harbourBack', 'maybe', 'mug', 'offer', 'passSummons', 'payAny', 'place', 'play', 'raze', 'refund', 'retrieve', 'rowSite', 'seize', 'shove', 'shoveTo', 'spy', 'stash', 'stealMix', 'stealOne', 'summon']) assert.ok(seen.has(x), x);
 });
 test('sixth seat and long game need a module', () => {
   assert.throws(() => newGame(['A', 'B', 'C', 'D', 'E', 'F'], { sixth: true }, 1), RuleError);
@@ -89,13 +89,13 @@ test('unbuilt sites gain renown each round, the first included, and pay it to th
   assert.equal(S.players[me].res.renown, before + 3); assert.equal(S.plots.t1.site, id); assert.equal(siteRenown(S, id), 0);
 });
 test('resources put on a location go to the next visitor, even onto an occupied one', () => {
-  let S = newGame(['A', 'B'], { vaults: true }, 5); const me = actor(S), p = S.players[me]; p.hand.unshift(scheme('Hidden Cache'));
+  let S = newGame(['A', 'B'], { vaults: true }, 5); const me = actor(S), p = S.players[me]; p.hand.unshift(scheme('Vaults scheme 19'));
   S = act(S, me, { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
-  const o = actor(S); S.players[o].hand.unshift(scheme('Hidden Cache'));
-  S = act(S, o, { spot: 'q1' }); S = act(S, o, { card: scheme('Hidden Cache') }); assert.equal(S.pending.type, 'stash'); assert.ok(S.pending.targets.includes('dock'), 'occupied locations can hold resources');
-  S = act(S, o, { spot: 'counting' }); assert.deepEqual(S.stash.counting, { gold: 3 }); while (S.pending) S = act(S, actor(S), { skip: true });
+  const o = actor(S); S.players[o].hand.unshift(scheme('Vaults scheme 19'));
+  S = act(S, o, { spot: 'q1' }); S = act(S, o, { card: scheme('Vaults scheme 19') }); assert.equal(S.pending.type, 'stash'); assert.ok(S.pending.targets.includes('dock'), 'occupied locations can hold resources');
+  S = act(S, o, { spot: 'counting' }); assert.deepEqual(S.stash.counting, { gold: 2 }); S = act(S, o, { spot: 'eel' }); while (S.pending) S = act(S, actor(S), { skip: true });
   const t = actor(S), gold = S.players[t].res.gold; S = act(S, t, { spot: 'counting' });
-  assert.equal(S.players[t].res.gold, gold + 7); assert.ok(!S.stash.counting);
+  assert.equal(S.players[t].res.gold, gold + 6); assert.ok(!S.stash.counting);
 });
 test('marker penalty rises with every marker off the track and stops at 9', () => {
   assert.deepEqual([0, 1, 3, 4, 6, 7, 10, 22, 25, 30].map(markRate), [0, 1, 1, 2, 2, 3, 4, 8, 9, 9]);
@@ -106,9 +106,9 @@ test('leftovers score 1 per adventurer and 1 per 2 gold; ties go to most gold', 
   const S = newGame(['A', 'B'], {}, 5); Object.assign(S.players[0].res, { dockhand: 2, scholar: 1, gold: 5, renown: 0 });
   const r = scorePlayer(S, 0); assert.equal(r.adventurers, 3); assert.equal(r.gold, 2);
 });
-test('patrons score two trades at 4 each, or sites at 6; the market adds six of its own', () => {
+test('patrons score two trades at 4 each, or sites at 6; each module adds three of its own', () => {
   const kinds = Object.values(PATRONS).filter(p => !p.mod).map(p => p.rules.map(r => r.join(':')).join(' '));
-  assert.equal(Object.values(PATRONS).filter(p => p.mod === 'market').length, 6);
+  assert.equal(Object.values(PATRONS).filter(p => p.mod === 'market').length, 3);
   const dealt = o => { const ids = new Set(); for (let s = 1; s < 40; s++) newGame(['A', 'B', 'C', 'D', 'E'], o, s).players.forEach(p => ids.add(p.patron)); return [...ids]; };
   assert.ok(!dealt({}).some(i => PATRONS[i].mod)); assert.ok(dealt({ market: true }).some(i => PATRONS[i].mod === 'market'));
   assert.equal(Object.values(PATRONS).filter(p => p.mod === 'vaults').length, 3); assert.ok(dealt({ vaults: true }).some(i => PATRONS[i].mod === 'vaults')); assert.ok(!dealt({ vaults: true }).some(i => PATRONS[i].mod === 'market'));
@@ -232,7 +232,7 @@ test('the Tally House starts with a marker, gains one each round, and calls crew
 });
 
 test('the Drowned Vaults: 30 commissions, 25 schemes, 12 sites, and its three locations', () => {
-  const n = (o, m) => Object.values(o).filter(x => x.mod === m).length;
+  const n = (o, m) => Object.values(o).filter(x => x.mod === m && !x.summons).length;
   assert.equal(n(COMMISSIONS, 'vaults'), 30); assert.equal(n(SCHEMES, 'vaults'), 25); assert.equal(n(SITES, 'vaults'), 12);
   assert.deepEqual(SPOTS.salvors.ops, [['draw', 2]]); assert.deepEqual(SPOTS.bellDive.ops, [['com', 1], ['play']]);
   let S = newGame(['A', 'B'], { vaults: true }, 5); const me = actor(S); S.players[me].hand = [];
@@ -329,7 +329,7 @@ test('the copying site only uses a location a rival occupies', () => {
 });
 
 test('Brackwater Market: 30 commissions and 25 schemes', () => {
-  const n = (o, m) => Object.values(o).filter(x => x.mod === m).length;
+  const n = (o, m) => Object.values(o).filter(x => x.mod === m && !x.summons).length;
   assert.equal(n(COMMISSIONS, 'market'), 30); assert.equal(n(SCHEMES, 'market'), 25);
 });
 test('adventurers are limited: 25 of each, 45 with a module; gains stop at what is left', () => {
@@ -344,10 +344,13 @@ test('adventurers are limited: 25 of each, 45 with a module; gains stop at what 
   assert.throws(() => act(S, o, { goods: { dockhand: 1, scholar: 1 } }), RuleError);
   S = act(S, o, { goods: { scholar: 1 } }); assert.equal(supplyLeft(S).scholar, 0);
 });
-test('Drowned Vaults patrons score its commissions, its sites and what you leave on locations', () => {
-  const S = newGame(['A', 'B'], { vaults: true }, 5), p = S.players[0]; p.patron = 'v3'; p.stats.stashed = 4;
-  const base = scorePlayer(S, 0); assert.equal(base.patron, 8);
-  p.patron = 'v2'; S.plots.t1 = { site: Object.keys(SITES).find(i => SITES[i].mod === 'vaults'), owner: 0 }; assert.equal(scorePlayer(S, 0).patron, 7);
+test('module patrons: completed commissions, big ones, the best trade, module cards, markers held', () => {
+  const S = newGame(['A', 'B'], { vaults: true, market: true }, 5), p = S.players[0]; p.done = ['v17', 'v3', 'b10', 'm7', 'm12'];
+  p.patron = 'v1'; assert.equal(scorePlayer(S, 0).patron, 15);
+  p.patron = 'v3'; assert.equal(scorePlayer(S, 0).patron, 20); // 40, 25, 16 and 18 renown count; 6 does not
+  p.patron = 'v2'; S.plots.t1 = { site: Object.keys(SITES).find(i => SITES[i].mod === 'vaults'), owner: 0 }; assert.equal(scorePlayer(S, 0).patron, 12);
+  p.patron = 'm1'; assert.equal(scorePlayer(S, 0).patron, 12); // trade: Commission 10 and Brackwater commission 7
+  p.patron = 'm2'; assert.equal(scorePlayer(S, 0).patron, 8); p.patron = 'm3'; p.markers = 2; assert.equal(scorePlayer(S, 0).patron, 8);
 });
 test('card-list perks: extra dockhand, scheme on scholars, adventurer each round, joining a taken location', () => {
   const done = (S, pi, no) => S.players[pi].done.push('b' + no);
@@ -443,7 +446,7 @@ test('module perks: location bonuses, taking a trade, the Bell Tower, extra play
   const trade = Object.keys(COMMISSIONS).find(i => COMMISSIONS[i].trade === 'trade' && !COMMISSIONS[i].summons); S.comRow[0] = trade; const g = S.players[me].res.gold;
   S = act(S, me, { spot: 'stair' }); S = act(S, me, { index: 0 }); assert.equal(S.players[me].res.gold, g + 4);
   // Brackwater commission 22: up to 2 more schemes at the harbour, and a marker for it
-  S = newGame(['A', 'B'], { market: true }, 5); me = actor(S); S.players[me].done = ['m22']; S.players[me].hand.push(scheme('Scheme 31-32'), scheme('Scheme 31-32'));
+  S = newGame(['A', 'B'], { market: true }, 5); me = actor(S); S.players[me].done = ['m22']; S.players[me].hand = [scheme('Scheme 1-2'), 'b31', 'b32'];
   S = act(S, me, { spot: 'q1' }); S = act(S, me, { card: S.players[me].hand.find(i => SCHEMES[i].ops[0][0] === 'tax') || S.players[me].hand[0] });
   while (S.pending && S.pending.type !== 'play') S = act(S, actor(S), moves(S).find(x => x.skip) || moves(S)[0]);
   assert.ok(S.pending?.optional); const m0 = S.players[me].markers; S = act(S, me, { card: S.players[me].hand[0] }); assert.equal(S.players[me].markers, m0 + 1);
@@ -453,4 +456,25 @@ test('module perks: location bonuses, taking a trade, the Bell Tower, extra play
   S = act(S, me, { row: i }); assert.equal(S.players[me].crew, crew - 1);
   while (S.pending) S = act(S, actor(S), moves(S).find(x => x.skip) || moves(S)[0]); S = act(S, actor(S), { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
   assert.ok(!moves(S).some(x => x.row !== undefined));
+});
+test('module schemes: shared deals, markers for the rich, immunity, a scheme handed over, summons rewards', () => {
+  const play = (S, pi, id) => { S.players[pi].hand.unshift(id); S = act(S, pi, { spot: 'q1' }); return act(S, pi, { card: id }); };
+  // Brackwater scheme 7: the rival may take 4 gold and a marker
+  let S = newGame(['A', 'B'], { market: true }, 5), me = actor(S), r = 1 - me; const g = S.players[r].res.gold;
+  S = play(S, me, 'm7'); assert.equal(S.players[me].markers, 1); assert.equal(S.pending.type, 'maybe'); assert.equal(S.pending.p, r);
+  S = act(S, r, { option: 0 }); assert.equal(S.players[r].res.gold, g + 4); assert.equal(S.players[r].markers, 1);
+  // Brackwater scheme 3-4: a rival with more markers takes another; Vaults scheme 14 stops it
+  S = newGame(['A', 'B'], { market: true, vaults: true }, 5); me = actor(S); r = 1 - me; S.players[r].markers = 2;
+  S = play(S, me, 'm3'); assert.equal(S.players[r].markers, 3);
+  S = newGame(['A', 'B'], { market: true, vaults: true }, 5); me = actor(S); r = 1 - me; S.players[r].markers = 2; S.players[r].immune = true;
+  S = play(S, me, 'm3'); assert.equal(S.players[r].markers, 2);
+  S = newGame(['A', 'B'], { vaults: true }, 5); me = actor(S); S.players[me].coms.push('s45'); S = play(S, me, 'v14');
+  assert.ok(S.players[me].immune); assert.ok(!S.players[me].coms.includes('s45')); assert.equal(view(S, 1 - me).players[me].patron, S.players[me].patron);
+  // Vaults scheme 4: the scheme goes to the robbed rival
+  S = newGame(['A', 'B'], { vaults: true }, 5); me = actor(S); r = 1 - me; Object.assign(S.players[r].res, { scholar: 1, gold: 5 });
+  S = play(S, me, 'v4'); S = act(S, me, { target: r, good: 'scholar' }); assert.equal(S.players[me].res.scholar, 1); assert.equal(S.players[r].res.gold, 3); assert.ok(S.players[r].hand.includes('v4'));
+  // Brackwater summons 24: only for a rival with a marker, and it clears one on completion
+  S = newGame(['A', 'B'], { market: true }, 5); me = actor(S); r = 1 - me; S = play(S, me, 'm24'); assert.notEqual(S.pending?.type, 'summon');
+  S = newGame(['A', 'B'], { market: true }, 5); me = actor(S); r = 1 - me; S.players[r].markers = 1; S = play(S, me, 'm24'); S = act(S, me, { target: r });
+  assert.ok(S.players[r].coms.includes('ms24'));
 });

@@ -204,6 +204,8 @@ function draw(S, pi, n) {
 }
 const ask = (S, p, type, extra = {}) => { S.pending = { p, type, ...extra }; };
 const rivals = (S, pi, f) => S.players.map((_, i) => i).filter(i => i !== pi && f(S.players[i]));
+// Rivals a harmful scheme or a summons can reach: Vaults scheme 14 protects its player for the rest of the game.
+const victims = (S, pi, f = () => true) => rivals(S, pi, x => !x.immune && f(x));
 function refresh(S) { S.comDeck = shuffle(S, [...S.comDeck, ...S.comRow]); S.comRow = S.comDeck.splice(0, ROWS.com); }
 
 function exec(S, pi, [op, a, b, c, d]) {
@@ -225,7 +227,7 @@ function exec(S, pi, [op, a, b, c, d]) {
     case 'others': S.players.forEach((_, i) => { if (i !== pi) gain(S, i, a, true); }); log(S, pi, `lets each rival gain ${list(a)}`); break;
     case 'steal': { const t = rivals(S, pi, x => (a === 'goods' ? goodsOf(x) : x.res[a]) > 0); if (t.length) ask(S, pi, 'steal', { what: a, n: b, targets: t }); break; }
     case 'block': { const t = emptySpots(S).filter(i => !S.blocked.includes(i)); if (t.length) ask(S, pi, 'block', { targets: t }); break; }
-    case 'copy': { const t = copyable(S, pi); if (t.length && (!a || canPay(p, a))) ask(S, pi, 'copy', { targets: t, fee: a || null }); else if (a) log(S, pi, t.length ? `cannot pay ${list(a)}` : 'finds no location to use'); break; }
+    case 'copy': { const t = copyable(S, pi).filter(i => b !== 'moreMarks' || S.occ[i].some(x => x !== pi && S.players[x].markers > p.markers)); if (t.length && (!a || canPay(p, a))) ask(S, pi, 'copy', { targets: t, fee: a || null }); else if (a) log(S, pi, t.length ? `cannot pay ${list(a)}` : 'finds no location to use'); break; }
     case 'crew': p.crew++; log(S, pi, 'hires an extra crew'); break;
     case 'finish': if (canComplete(S, pi).length) ask(S, pi, 'finish', { optional: true }); break;
     case 'swap': if (goodsOf(p)) ask(S, pi, 'swap', { n: Math.min(a, goodsOf(p)), optional: true }); break;
@@ -249,7 +251,7 @@ function exec(S, pi, [op, a, b, c, d]) {
     }
     case 'place': if (p.crew > 0 && spotsOpen(S, pi)) ask(S, pi, 'place', { left: a || 1 }); break;
     case 'tax': {
-      let miss = 0; for (const i of rivals(S, pi, () => true)) { const v = S.players[i]; if (v.res[a] > 0) { v.res[a]--; log(S, i, `returns {1 ${a}} to the supply`); } else miss++; }
+      let miss = 0; for (const i of victims(S, pi)) { const v = S.players[i]; if (v.res[a] > 0) { v.res[a]--; log(S, i, `returns {1 ${a}} to the supply`); } else miss++; }
       if (!miss) break; const { draw: d, ...rest } = b, got = Object.fromEntries(Object.entries(rest).map(([x, v]) => [x, v * miss]));
       if (Object.keys(got).length) log(S, pi, `gains ${list(gain(S, pi, got))}`); if (d) draw(S, pi, d * miss); break;
     }
@@ -259,13 +261,16 @@ function exec(S, pi, [op, a, b, c, d]) {
     }
     case 'othersAny': for (const i of rivals(S, pi, () => true).reverse()) push(S, i, [['anyQuiet', a]], true); break;
     case 'anyQuiet': { const av = supplyLeft(S); if (GOODS.some(x => av[x] > 0)) ask(S, pi, 'any', { n: a, quiet: true }); break; }
-    case 'stealOne': { const options = rivals(S, pi, () => true).flatMap(i => GOODS.filter(x => S.players[i].res[x] > 0).map(good => [i, good])); if (options.length) ask(S, pi, 'stealOne', { options }); break; }
+    case 'stealOne': { const options = victims(S, pi).flatMap(i => GOODS.filter(x => S.players[i].res[x] > 0).map(good => [i, good])); if (options.length) ask(S, pi, 'stealOne', { options }); break; }
     case 'dropFor': {
       for (const i of rivals(S, pi, () => true).reverse()) push(S, i, [['dropOffer', b]], true);
       if (p.coms.length) ask(S, pi, 'dropCom', { targets: [...p.coms], renown: a }); break;
     }
     case 'dropOffer': if (p.coms.length) ask(S, pi, 'dropCom', { targets: [...p.coms], renown: a, optional: true }); break;
-    case 'raze': { const t = Object.keys(S.plots).filter(i => S.plots[i].owner === pi && !S.occ[i]?.length); if (t.length) ask(S, pi, 'raze', { targets: t }); else log(S, pi, 'has no empty site to discard'); break; }
+    case 'raze': { // a === 'any': any site, paying its cost to its owner
+      const ok = i => { const x = S.plots[i]; return !S.occ[i]?.length && (x.owner === pi || a === 'any' && !S.players[x.owner].immune && p.res.gold >= SITES[x.site].cost); };
+      const t = Object.keys(S.plots).filter(ok); if (t.length) ask(S, pi, 'raze', { targets: t }); else log(S, pi, 'has no site to discard'); break;
+    }
     case 'offer': for (const i of rivals(S, pi, x => canPay(x, a)).reverse()) push(S, i, [['offerAsk', pi, a, b]], true); break;
     case 'offerAsk': if (canPay(p, b)) ask(S, pi, 'offer', { to: a, give: b, get: c, optional: true }); break;
     case 'rowSite': {
@@ -279,7 +284,7 @@ function exec(S, pi, [op, a, b, c, d]) {
     }
     case 'maybe': {
       const [ops, cost, perk, kind] = [a, b, c, d];
-      if (cost && !canPay(p, cost)) break; if (perk && usedPerk(S, p, perk, kind)) break; if (ops[0][0] === 'clear' && !p.markers) break;
+      if (cost && !canPay(p, cost)) break; if (perk && usedPerk(S, p, perk, kind)) break; if (ops.some(o => o[0] === 'clear') && !p.markers) break;
       ask(S, pi, 'maybe', { ops, cost: cost || null, perk: perk || null, kind: kind || null, optional: true }); break;
     }
     case 'morePlay': if (p.hand.length) { if (a > 1) push(S, pi, [['morePlay', a - 1, b]], true); ask(S, pi, 'play', { optional: true, more: true, marked: !!b }); } break;
@@ -294,6 +299,31 @@ function exec(S, pi, [op, a, b, c, d]) {
     case 'comPay': ask(S, pi, 'payAny', { n: Math.min(a, goodsOf(p)), com: b }); break;
     case 'spentBonus': for (const [x, v] of Object.entries(COMMISSIONS[a].spent)) { const k = (S.spent || {})[x] || 0; if (!k) continue; const { draw: d, ...rest } = v; if (Object.keys(rest).length) log(S, pi, `gains ${list(gain(S, pi, Object.fromEntries(Object.entries(rest).map(([y, n]) => [y, n * k])), true))}`); if (d) draw(S, pi, d * k); } break;
     case 'refund': { const from = GOODS.filter(x => (S.spent || {})[x] > 0); if (from.length) ask(S, pi, 'refund', { from, optional: true }); break; }
+    case 'spy': { const t = victims(S, pi); if (t.length) ask(S, pi, 'spy', { n: a, targets: t }); break; }
+    case 'othersMaybe': for (const i of rivals(S, pi, () => true).reverse()) push(S, i, [['maybe', a, b || null]], true); break;
+    case 'fee': if (canPay(p, a)) { for (const x in a) p.res[x] -= a[x]; log(S, pi, `pays ${list(a)}`); push(S, pi, b, true); } else log(S, pi, `cannot pay ${list(a)}`); break;
+    case 'markRich': for (const i of victims(S, pi, x => x.markers > p.markers)) takeMarks(S, i, a); break;
+    case 'passSummons': { const options = p.coms.filter(i => COMMISSIONS[i].summons).flatMap(card => victims(S, pi, x => x.markers > 0).map(i => [card, i])); if (options.length) ask(S, pi, 'passSummons', { options }); break; }
+    case 'seize': { const t = Object.keys(S.plots).filter(i => S.plots[i].owner !== pi && !S.players[S.plots[i].owner].immune); if (t.length && sitesOf(S, pi) < MAX_SITES) ask(S, pi, 'seize', { targets: t }); break; }
+    case 'ifLeast': if (rivals(S, pi, () => true).every(i => S.players[i].markers > p.markers)) log(S, pi, `gains ${list(gain(S, pi, a, true))}`); else log(S, pi, 'does not hold the fewest markers'); break;
+    case 'boxTrack': { const n = Math.min(a, trackLeft(S)); S.boxed += n; if (n) log(S, pi, `sends {${n} marker} from the track out of the game`); break; }
+    case 'giveFor': if (canPay(p, a)) ask(S, pi, 'giveFor', { give: a, get: b, targets: rivals(S, pi, () => true) }); break;
+    case 'stealMix': {
+      const options = victims(S, pi).flatMap(i => { const v = S.players[i], seen = new Set(); return a.map(c => Object.fromEntries(Object.entries(c).map(([x, n]) => [x, Math.min(n, v.res[x])]).filter(([, n]) => n > 0)))
+        .filter(o => Object.keys(o).length && !seen.has(JSON.stringify(o)) && seen.add(JSON.stringify(o))).map(o => [i, o]); });
+      if (options.length) ask(S, pi, 'stealMix', { options }); break;
+    }
+    case 'mug': { const options = victims(S, pi).flatMap(i => { const has = GOODS.filter(x => S.players[i].res[x] > 0); return has.length ? has.map(x => [i, x]) : [[i, null]]; }); if (options.length) ask(S, pi, 'mug', { options, n: a, card: b }); break; }
+    case 'othersDraw': for (const i of rivals(S, pi, () => true)) draw(S, i, a); break;
+    case 'shove': {
+      const from = allSpots(S).filter(i => i !== S.pilot.spot && !inHarbour(spotInfo(S, i)) && S.occ[i]?.some(x => x !== pi && !S.players[x].immune));
+      const to = emptySpots(S).filter(i => !S.blocked.includes(i) && !inHarbour(spotInfo(S, i)));
+      if (from.length && to.length) ask(S, pi, 'shove', { targets: from }); break;
+    }
+    case 'immune': {
+      p.immune = true; p.revealed = true; const due = p.coms.filter(i => COMMISSIONS[i].summons); p.coms = p.coms.filter(i => !COMMISSIONS[i].summons);
+      log(S, pi, `reveals their patron, ${PATRONS[p.patron].name}${due.length ? `, discards ${due.length} summons` : ''}, and can no longer be harmed by rivals' schemes or summons`); break;
+    }
     case 'comTop': if (S.comDeck.length) { const id = S.comDeck.pop(); p.coms.push(id); log(S, pi, `takes the commission "${COMMISSIONS[id].name}" from the deck`); tookCom(S, pi, id); } else log(S, pi, 'finds the commission deck empty'); break;
     case 'buildTop': {
       if (!S.siteDeck.length) { log(S, pi, 'finds the site stack empty'); break; }
@@ -323,7 +353,7 @@ function exec(S, pi, [op, a, b, c, d]) {
     case 'refresh': refresh(S); log(S, pi, 'replaces the commissions on offer'); break;
     case 'levy': for (const i of rivals(S, pi, () => true)) S.players[i].res.gold -= Math.min(a, S.players[i].res.gold); log(S, pi, `makes each rival lose up to {${a} gold}`); break;
     case 'stealScheme': { const t = rivals(S, pi, x => x.hand.length > 0); if (t.length) ask(S, pi, 'stealScheme', { targets: t }); break; }
-    case 'summon': ask(S, pi, 'summon', { card: a, targets: rivals(S, pi, () => true) }); break;
+    case 'summon': { const t = victims(S, pi, x => !COMMISSIONS[a].needMark || x.markers > 0); if (t.length) ask(S, pi, 'summon', { card: a, targets: t }); else log(S, pi, 'finds nobody to serve the summons'); break; }
     case 'prank': ask(S, pi, 'prank', { prank: a, turns: b ?? null, targets: rivals(S, pi, () => true) }); break;
     case 'prankAll': for (const i of rivals(S, pi, () => true)) addPrank(S, pi, i, a, b); log(S, pi, 'plays a prank on every rival'); break;
     case 'gull': { const i = rnd(S, S.players.length), x = takeGood(S, S.players[i]); log(S, null, `A gull swoops at ${S.players[i].name} and ${x ? `leaves with {1 ${x}}` : 'finds nobody worth carrying off'}.`); break; }
@@ -369,7 +399,8 @@ export function scorePlayer(S, pi) {
   const p = S.players[pi], done = p.done.map(i => COMMISSIONS[i]), mine = Object.values(S.plots).filter(x => x.owner === pi);
   const count = r => ({ sites: mine.length, msite: mine.filter(x => SITES[x.site].mod === 'market').length, mcom: done.filter(x => x.mod === 'market').length,
     vsite: mine.filter(x => SITES[x.site].mod === 'vaults').length, vcom: done.filter(x => x.mod === 'vaults').length, stashed: p.stats.stashed || 0,
-    cleared: p.stats.cleared, held: p.markers, schemes: p.stats.schemes, mvisit: p.stats.mvisits })[r] ?? done.filter(x => x.trade === r).length;
+    cleared: p.stats.cleared, held: p.markers, schemes: p.stats.schemes, mvisit: p.stats.mvisits, done: done.length, big: done.filter(x => x.renown >= 10).length,
+    bestTrade: Math.max(...Object.keys(TRADES).map(t => done.filter(x => x.trade === t).length)) })[r] ?? done.filter(x => x.trade === r).length;
   const patron = PATRONS[p.patron].rules.reduce((n, [r, v]) => n + v * count(r), 0);
   const adventurers = goodsOf(p), gold = Math.floor(p.res.gold / 2), markers = -p.markers * markRate(markTotal(S));
   return { renown: p.res.renown, patron, adventurers, gold, markers, total: p.res.renown + patron + adventurers + gold + markers };
@@ -429,7 +460,7 @@ function resolve(S, pi, m) {
     case 'giveMark': need(q.targets.includes(m.target), 'Choose a rival'); S.pending = null; p.markers--; S.players[m.target].markers++; log(S, pi, `passes {1 marker} to ${S.players[m.target].name}`); break;
     case 'block': need(q.targets.includes(m.spot), 'Choose an empty location'); S.pending = null; S.blocked.push(m.spot); log(S, pi, `closes ${spotInfo(S, m.spot).name}`); break;
     case 'stash': {
-      need(q.targets.includes(m.spot), 'Choose a location'); S.pending = null; const st = (S.stash[m.spot] ||= {}), put = fromSupply(S, pi, q.what);
+      need(q.targets.includes(m.spot), 'Choose a location'); S.pending = null; const st = (S.stash[m.spot] ||= {}), put = fromSupply(S, pi, q.what); if (put.marker) put.marker = Math.min(put.marker, trackLeft(S));
       for (const [x, n] of Object.entries(put)) st[x] = (st[x] || 0) + n; p.stats.stashed++;
       log(S, pi, `puts ${list(put)} on ${spotInfo(S, m.spot).name}`); perks(S, pi, 'stash');
       if (q.left > 1) push(S, pi, [['stash', q.what, q.left - 1, [...q.used, m.spot]]], true); break;
@@ -488,7 +519,8 @@ function resolve(S, pi, m) {
       v.res[m.good]--; gain(S, pi, { [m.good]: 1 }, true); log(S, pi, `takes {1 ${m.good}} from ${v.name}`); break;
     }
     case 'raze': {
-      need(q.targets.includes(m.spot), 'Choose one of your sites with no crew on it'); const name = spotInfo(S, m.spot).name; S.pending = null;
+      need(q.targets.includes(m.spot), 'Choose a site with no crew on it'); const name = spotInfo(S, m.spot).name, x = S.plots[m.spot]; S.pending = null;
+      if (x.owner !== pi) { const c = SITES[x.site].cost; p.res.gold -= c; S.players[x.owner].res.gold += c; log(S, pi, `pays {${c} gold} to ${S.players[x.owner].name}`); }
       delete S.plots[m.spot]; delete S.pile[m.spot]; delete S.heap[m.spot]; delete S.stash[m.spot]; // what lay there goes back to the supply and the track
       log(S, pi, `discards ${name}`); push(S, pi, [['build', 'free']], true); break;
     }
@@ -501,9 +533,34 @@ function resolve(S, pi, m) {
       log(S, pi, `sends a crew to ${st.name} in the site row`);
       push(S, pi, rowOps(id), true); break;
     }
+    case 'spy': {
+      need(q.targets.includes(m.target), 'Choose a rival'); const v = S.players[m.target], n = Math.min(q.n, v.res.gold); S.pending = null;
+      v.res.gold -= n; p.res.gold += n; p.peek = [...new Set([...(p.peek || []), m.target])]; log(S, pi, `takes {${n} gold} from ${v.name} and looks at their patron`); break;
+    }
+    case 'passSummons': { const o = q.options[m.option]; need(o, 'Choose a summons and a rival'); const [card, i] = o; S.pending = null; p.coms.splice(p.coms.indexOf(card), 1); S.players[i].coms.push(card); log(S, pi, `passes the summons "${COMMISSIONS[card].name}" to ${S.players[i].name}`); break; }
+    case 'seize': { need(q.targets.includes(m.spot), "Choose a rival's site"); const x = S.plots[m.spot], was = S.players[x.owner].name; S.pending = null; x.owner = pi; log(S, pi, `takes ${SITES[x.site].name} from ${was}`); break; }
+    case 'giveFor': {
+      need(q.targets.includes(m.target), 'Choose a rival'); const v = S.players[m.target]; S.pending = null;
+      for (const x in q.give) { p.res[x] -= q.give[x]; v.res[x] += q.give[x]; } gain(S, pi, q.get, true); log(S, pi, `gives ${list(q.give)} to ${v.name} and gains ${list(q.get)}`); break;
+    }
+    case 'stealMix': { const o = q.options[m.option]; need(o, 'Choose what to take'); const [i, take] = o, v = S.players[i]; S.pending = null; for (const x in take) { v.res[x] -= take[x]; p.res[x] += take[x]; } log(S, pi, `takes ${list(take)} from ${v.name}`); break; }
+    case 'mug': {
+      need(q.options.some(([i, x]) => i === m.target && x === (m.good ?? null)), 'Choose a rival and an adventurer they hold'); const v = S.players[m.target], n = Math.min(q.n, v.res.gold); S.pending = null;
+      if (m.good) { v.res[m.good]--; p.res[m.good]++; } v.res.gold -= n; p.res.gold += n; log(S, pi, `takes ${m.good ? `{1 ${m.good}} and ` : ''}{${n} gold} from ${v.name}`);
+      const d = S.schemeDiscard.lastIndexOf(q.card); if (d >= 0) { S.schemeDiscard.splice(d, 1); v.hand.push(q.card); log(S, pi, `gives ${v.name} the scheme`); } break;
+    }
+    case 'shove': {
+      need(q.targets.includes(m.spot), "Choose a location with a rival's crew"); const who = S.occ[m.spot].find(x => x !== pi && !S.players[x].immune);
+      S.pending = { p: pi, type: 'shoveTo', from: m.spot, who, targets: emptySpots(S).filter(i => !S.blocked.includes(i) && !inHarbour(spotInfo(S, i))) }; break;
+    }
+    case 'shoveTo': {
+      need(q.targets.includes(m.spot), 'Choose an unoccupied location'); const occ = S.occ[q.from], sp = spotInfo(S, m.spot); S.pending = null;
+      occ.splice(occ.indexOf(q.who), 1); S.occ[m.spot] = [q.who]; log(S, pi, `moves ${S.players[q.who].name}'s crew from ${spotInfo(S, q.from).name} to ${sp.name}`);
+      if (!opsBlock(S, q.who, sp.ops)) push(S, q.who, [['maybe', here(sp.ops, m.spot)]], true); break;
+    }
     case 'maybe': {
-      need(m.option === 0, 'Accept or skip'); S.pending = null; if (q.cost) { for (const x in q.cost) p.res[x] -= q.cost[x]; log(S, pi, `pays ${list(q.cost)}`); }
-      if (q.perk) usePerk(S, p, q.perk, q.kind || 'round'); push(S, pi, q.ops, true); break;
+      need(m.option === 0, 'Accept or skip'); S.pending = null; const { any, ...fixed } = q.cost || {}; if (Object.keys(fixed).length) { for (const x in fixed) p.res[x] -= fixed[x]; log(S, pi, `pays ${list(fixed)}`); }
+      if (q.perk) usePerk(S, p, q.perk, q.kind || 'round'); push(S, pi, [...(any ? [['payAny', any]] : []), ...q.ops], true); break;
     }
     case 'refund': { need(q.from.includes(m.good), 'Choose one of the kinds you spent'); S.pending = null; S.spent[m.good]--; log(S, pi, `takes back ${list(gain(S, pi, { [m.good]: 1 }, true))}`); break; }
     case 'buildTop': {
@@ -524,7 +581,7 @@ function resolve(S, pi, m) {
       S.spent = {}; for (const y in x.cost) if (y !== 'any') { p.res[y] -= x.cost[y]; if (GOODS.includes(y)) S.spent[y] = x.cost[y]; } S.pending = null; p.res.renown += x.renown;
       if (held) p.coms.splice(p.coms.indexOf(id), 1); else { S.comRow.splice(S.comRow.indexOf(id), 1); if (S.comDeck.length) S.comRow.push(S.comDeck.pop()); } // completed straight from the row
       if (q.bonus) p.res.renown += q.bonus; log(S, pi, `completes "${x.name}" for {${x.renown + (q.bonus || 0)} renown}`);
-      if (x.summons) break; // gone for good, and never counts as a completed commission
+      if (x.summons) { push(S, pi, x.reward, true); break; } // gone for good, and never counts as a completed commission
       for (const d of p.done) { const k = COMMISSIONS[d].perk; if (k?.done === x.trade) gain(S, pi, k.give, true); }
       const refund = hasPerk(p, k => k.refund); p.done.push(id);
       push(S, pi, [...(x.cost.any ? [['comPay', x.cost.any, id]] : []), ...(x.spent ? [['spentBonus', id]] : []), ...(refund ? [['refund']] : []), ...x.reward], true); break;
@@ -588,9 +645,9 @@ export function moves(S, rand = Math.random) {
     choose: () => q.options.map((_, option) => ({ option })), discard: () => p.hand.map(card => ({ card })), dropCom: () => q.targets.map(card => ({ card })),
     seed: () => GOODS.filter(x => p.res[x] > 0).flatMap(good => q.targets.filter(i => !q.used.includes(i)).map(spot => ({ good, spot }))),
     buildTop: () => q.targets.map(plot => ({ plot })), place: () => allSpots(S).filter(i => !whyNot(S, pi, i)).map(spot => ({ spot })),
-    draft: () => q.cards.map(card => ({ card })), maybe: () => [{ option: 0 }], refund: () => q.from.map(good => ({ good })), stealOne: () => q.options.map(([target, good]) => ({ target, good })), offer: () => [{ option: 0 }], rowSite: () => q.targets.map(index => ({ index })), convert: () => q.from.map(good => ({ good })),
-    ...Object.fromEntries(['steal', 'stealScheme', 'summon', 'prank', 'duel', 'giveMark', 'gift'].map(x => [x, () => q.targets.map(target => ({ target }))])),
-    ...Object.fromEntries(['retrieve', 'reassign', 'block', 'copy', 'stash', 'claim', 'plant', 'harbourBack', 'raze'].map(x => [x, () => q.targets.map(spot => ({ spot }))])),
+    draft: () => q.cards.map(card => ({ card })), passSummons: () => q.options.map((_, option) => ({ option })), stealMix: () => q.options.map((_, option) => ({ option })), mug: () => q.options.map(([target, good]) => good ? { target, good } : { target }), maybe: () => [{ option: 0 }], refund: () => q.from.map(good => ({ good })), stealOne: () => q.options.map(([target, good]) => ({ target, good })), offer: () => [{ option: 0 }], rowSite: () => q.targets.map(index => ({ index })), convert: () => q.from.map(good => ({ good })),
+    ...Object.fromEntries(['steal', 'stealScheme', 'summon', 'prank', 'duel', 'giveMark', 'gift', 'spy', 'giveFor'].map(x => [x, () => q.targets.map(target => ({ target }))])),
+    ...Object.fromEntries(['retrieve', 'reassign', 'block', 'copy', 'stash', 'claim', 'plant', 'harbourBack', 'raze', 'seize', 'shove', 'shoveTo'].map(x => [x, () => q.targets.map(spot => ({ spot }))])),
   }[q.type]();
   if (q.optional) out.push({ skip: true });
   return out;
@@ -611,5 +668,5 @@ export function view(S, pi) {
   const { seed, comDeck, siteDeck, schemeDeck, schemeDiscard, queue, ...open } = S, over = S.step === 'over';
   return { ...open, me: pi, decks: { com: comDeck.length, site: siteDeck.length, scheme: schemeDeck.length },
     pending: S.pending && (S.pending.p === pi ? S.pending : { p: S.pending.p, type: S.pending.type }),
-    players: S.players.map((p, i) => i === pi || over ? { ...p, handCount: p.hand.length } : { ...p, hand: null, handCount: p.hand.length, patron: null }) };
+    players: S.players.map((p, i) => i === pi || over ? { ...p, handCount: p.hand.length } : { ...p, hand: null, handCount: p.hand.length, patron: p.revealed || S.players[pi]?.peek?.includes(i) ? p.patron : null }) };
 }
