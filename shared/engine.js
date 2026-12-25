@@ -71,7 +71,8 @@ export function spotInfo(S, id) {
 export const allSpots = S => [...Object.keys(SPOTS).filter(i => spotInfo(S, i)), ...Object.keys(S.plots)];
 const hasPerk = (p, f) => p.done.some(i => COMMISSIONS[i].perk && f(COMMISSIONS[i].perk));
 const goodsOf = p => GOODS.reduce((n, x) => n + p.res[x], 0);
-export const canPay = (p, cost) => Object.entries(cost).every(([x, n]) => p.res[x] >= n);
+// `any` in a cost is adventurers of any kind, on top of the named ones.
+export const canPay = (p, cost) => Object.entries(cost).every(([x, n]) => x === 'any' || p.res[x] >= n) && (!cost.any || GOODS.reduce((t, x) => t + p.res[x] - (cost[x] || 0), 0) >= cost.any);
 // Spaces on the board first; once they are all built on, the next space beyond the walls.
 const freePlots = S => { const all = Object.keys(PLOTS).filter(i => !S.plots[i]), board = all.filter(i => !PLOTS[i].extra); return board.length ? board : all.slice(0, 1); };
 export const sitesOf = (S, pi) => Object.values(S.plots).filter(x => x.owner === pi).length;
@@ -115,11 +116,12 @@ function opsBlock(S, pi, ops) {
   }
   return null;
 }
-const canPlace = (S, pi) => allSpots(S).some(i => !whyNot(S, pi, i));
+const spotsOpen = (S, pi) => allSpots(S).some(i => !whyNot(S, pi, i));
+const canPlace = (S, pi) => spotsOpen(S, pi) || rowPlaces(S, pi).length > 0;
 // A summons has to be completed before anything else.
 export function canComplete(S, pi) {
   const p = S.players[pi], due = p.coms.filter(i => COMMISSIONS[i].summons);
-  return (due.length ? due : p.coms).filter(i => canPay(p, COMMISSIONS[i].cost));
+  return (due.length ? due : [...p.coms, ...(hasPerk(p, k => k.rowFinish) ? S.comRow : [])]).filter(i => canPay(p, COMMISSIONS[i].cost));
 }
 const retrievable = (S, pi) => allSpots(S).filter(i => S.occ[i]?.includes(pi) && !inHarbour(spotInfo(S, i)) && i !== S.pilot.spot);
 // The Tally House can call back any of your crews placed this round, the harbour included (that crew is then not reassigned).
@@ -144,14 +146,32 @@ function perks(S, pi, event) {
   const p = S.players[pi];
   for (const id of p.done) {
     const k = COMMISSIONS[id].perk; if (k?.on !== event) continue;
+    if (k.ownTurn && S.turn !== pi) continue;
+    if (k.once && usedPerk(S, p, id, k.once)) continue;
+    if (k.once && !k.maybe) usePerk(S, p, id, k.once);
     if (k.give) { const { draw: d, ...rest } = k.give; if (Object.keys(rest).length) gain(S, pi, rest, true); if (d) draw(S, pi, d); }
+    if (k.ops) push(S, pi, k.ops, true);
+    if (k.maybe) push(S, pi, [['maybe', k.maybe, null, id, k.once]], true);
     // Once per round: may exchange one adventurer of yours for one of the kind just gained.
     if (k.convert && !usedPerk(S, p, id)) push(S, pi, [['convert', k.convert, id]], true);
   }
 }
 // Once-per-round perks remember the round they were last used in.
-const usedPerk = (S, p, id) => (p.once || {})[id] === S.round;
-const usePerk = (S, p, id) => { (p.once ||= {})[id] = S.round; };
+const perkKey = (S, kind) => kind === 'turn' ? 't' + (S.turnNo || 0) : S.round;
+const usedPerk = (S, p, id, kind = 'round') => (p.once || {})[id] === perkKey(S, kind);
+const usePerk = (S, p, id, kind = 'round') => { (p.once ||= {})[id] = perkKey(S, kind); };
+// Taking a commission of a trade can pay out through a perk.
+function tookCom(S, pi, id) {
+  for (const d of S.players[pi].done) { const k = COMMISSIONS[d].perk; if (k?.took && k.took === COMMISSIONS[id].trade) { gain(S, pi, k.give, true); log(S, pi, `gains ${list(k.give)} from "${COMMISSIONS[d].name}"`); } }
+}
+// A site's effects when used from the row: a pile it would have is taken as if it had just been built.
+const rowOps = id => SITES[id].ops.map(o => o[0] === 'pile' ? ['gain', SITES[id].pile] : o);
+// The sites on offer pi may send a crew to through a once-per-round perk.
+export function rowPlaces(S, pi) {
+  const p = S.players[pi], id = p.done.find(i => COMMISSIONS[i].perk?.rowPlace && !usedPerk(S, p, i));
+  if (id === undefined || p.crew <= 0 || S.pilotDue || S.pending) return [];
+  return S.siteRow.map((_, i) => i).filter(i => !opsBlock(S, pi, SITES[S.siteRow[i]].ops));
+}
 // The completed commission whose once-per-round perk lets pi place on a location an opponent holds, if it is unused this round.
 const joinPerk = (S, pi) => { const p = S.players[pi]; return p.done.find(i => COMMISSIONS[i].perk?.join && !usedPerk(S, p, i)) ?? null; };
 // Adventurers are limited: those held by players, left on locations or piled on sites are not in the supply.
@@ -186,7 +206,7 @@ const ask = (S, p, type, extra = {}) => { S.pending = { p, type, ...extra }; };
 const rivals = (S, pi, f) => S.players.map((_, i) => i).filter(i => i !== pi && f(S.players[i]));
 function refresh(S) { S.comDeck = shuffle(S, [...S.comDeck, ...S.comRow]); S.comRow = S.comDeck.splice(0, ROWS.com); }
 
-function exec(S, pi, [op, a, b, c]) {
+function exec(S, pi, [op, a, b, c, d]) {
   const p = S.players[pi];
   switch (op) {
     case 'gain': { const got = gain(S, pi, a, b === 'perk'); log(S, pi, `gains ${list(got)}`); break; }
@@ -217,7 +237,7 @@ function exec(S, pi, [op, a, b, c]) {
     case 'claim': { const t = Object.keys(S.stash); if (t.length) ask(S, pi, 'claim', { targets: t }); break; }
     case 'mark': takeMarks(S, pi, a); break;
     case 'clearCost':
-    case 'clear': { const n = Math.min(a, p.markers); p.markers -= n; p.stats.cleared += n; if (n) log(S, pi, `returns {${n} marker} to the track`); break; }
+    case 'clear': { const n = Math.min(a, p.markers); p.markers -= n; p.stats.cleared += n; if (n) { log(S, pi, `returns {${n} marker} to the track`); perks(S, pi, 'clear'); } break; }
     case 'box': { const n = Math.min(a, p.markers); p.markers -= n; S.boxed += n; p.stats.cleared += n; if (n) log(S, pi, `sends {${n} marker} out of the game`); break; }
     case 'pilot': // an engaged pilot waiting for next round cannot be taken; one already out this round is called off its location
       if (S.pilot.next !== null) { log(S, pi, 'finds the Harbour Pilot already engaged'); break; }
@@ -227,7 +247,7 @@ function exec(S, pi, [op, a, b, c]) {
       const t = HARBOUR.filter(i => spotInfo(S, i) && S.occ[i]?.includes(pi) && i !== S.pilot.spot);
       if (t.length) ask(S, pi, 'harbourBack', { targets: t, n: a }); else log(S, pi, 'has no crew at Whisper Harbour'); break;
     }
-    case 'place': if (p.crew > 0 && canPlace(S, pi)) ask(S, pi, 'place', { left: a || 1 }); break;
+    case 'place': if (p.crew > 0 && spotsOpen(S, pi)) ask(S, pi, 'place', { left: a || 1 }); break;
     case 'tax': {
       let miss = 0; for (const i of rivals(S, pi, () => true)) { const v = S.players[i]; if (v.res[a] > 0) { v.res[a]--; log(S, i, `returns {1 ${a}} to the supply`); } else miss++; }
       if (!miss) break; const { draw: d, ...rest } = b, got = Object.fromEntries(Object.entries(rest).map(([x, v]) => [x, v * miss]));
@@ -255,9 +275,26 @@ function exec(S, pi, [op, a, b, c]) {
     case 'seekAny': ask(S, pi, 'choose', { options: Object.keys(TRADES).map(t => [['seek', t]]) }); break;
     case 'seek': {
       let got = null, n = 0; while (S.comDeck.length) { const id = S.comDeck.pop(); if (COMMISSIONS[id].trade === a) { got = id; break; } S.comDiscard.push(id); n++; }
-      if (got) p.coms.push(got); log(S, pi, `reveals ${n + (got ? 1 : 0)} commission${n + (got ? 1 : 0) === 1 ? '' : 's'}${got ? ` and keeps "${COMMISSIONS[got].name}"` : ` without finding a ${TRADES[a]} one`}`); break;
+      if (got) { p.coms.push(got); tookCom(S, pi, got); } log(S, pi, `reveals ${n + (got ? 1 : 0)} commission${n + (got ? 1 : 0) === 1 ? '' : 's'}${got ? ` and keeps "${COMMISSIONS[got].name}"` : ` without finding a ${TRADES[a]} one`}`); break;
     }
-    case 'comTop': if (S.comDeck.length) { const id = S.comDeck.pop(); p.coms.push(id); log(S, pi, `takes the commission "${COMMISSIONS[id].name}" from the deck`); } else log(S, pi, 'finds the commission deck empty'); break;
+    case 'maybe': {
+      const [ops, cost, perk, kind] = [a, b, c, d];
+      if (cost && !canPay(p, cost)) break; if (perk && usedPerk(S, p, perk, kind)) break; if (ops[0][0] === 'clear' && !p.markers) break;
+      ask(S, pi, 'maybe', { ops, cost: cost || null, perk: perk || null, kind: kind || null, optional: true }); break;
+    }
+    case 'morePlay': if (p.hand.length) { if (a > 1) push(S, pi, [['morePlay', a - 1, b]], true); ask(S, pi, 'play', { optional: true, more: true, marked: !!b }); } break;
+    case 'drawPlay': { if (a > 1) push(S, pi, [['drawPlay', a - 1]], true); const h = p.hand.length; draw(S, pi, 1); if (p.hand.length > h) ask(S, pi, 'play', { optional: true, only: p.hand.at(-1) }); break; }
+    case 'othersPay': for (const i of rivals(S, pi, x => goodsOf(x) > 0).reverse()) push(S, i, [['payAny', a]], true); break;
+    case 'comAll': {
+      const got = S.comRow.splice(0); p.coms.push(...got); while (S.comRow.length < ROWS.com && S.comDeck.length) S.comRow.push(S.comDeck.pop());
+      if (got.length) log(S, pi, `takes every commission on offer (${got.length})`); for (const id of got) tookCom(S, pi, id); break;
+    }
+    case 'buildRow': push(S, pi, S.siteRow.map(id => ['buildRowOne', id]), true); break;
+    case 'buildRowOne': if (S.siteRow.includes(a) && freePlots(S).length && sitesOf(S, pi) < MAX_SITES) ask(S, pi, 'buildTop', { site: a, from: 'row', targets: freePlots(S) }); break;
+    case 'comPay': ask(S, pi, 'payAny', { n: Math.min(a, goodsOf(p)), com: b }); break;
+    case 'spentBonus': for (const [x, v] of Object.entries(COMMISSIONS[a].spent)) { const k = (S.spent || {})[x] || 0; if (!k) continue; const { draw: d, ...rest } = v; if (Object.keys(rest).length) log(S, pi, `gains ${list(gain(S, pi, Object.fromEntries(Object.entries(rest).map(([y, n]) => [y, n * k])), true))}`); if (d) draw(S, pi, d * k); } break;
+    case 'refund': { const from = GOODS.filter(x => (S.spent || {})[x] > 0); if (from.length) ask(S, pi, 'refund', { from, optional: true }); break; }
+    case 'comTop': if (S.comDeck.length) { const id = S.comDeck.pop(); p.coms.push(id); log(S, pi, `takes the commission "${COMMISSIONS[id].name}" from the deck`); tookCom(S, pi, id); } else log(S, pi, 'finds the commission deck empty'); break;
     case 'buildTop': {
       if (!S.siteDeck.length) { log(S, pi, 'finds the site stack empty'); break; }
       if (sitesOf(S, pi) >= MAX_SITES || !freePlots(S).length) { log(S, pi, 'cannot build'); break; }
@@ -282,7 +319,7 @@ function exec(S, pi, [op, a, b, c]) {
       if (n) { const got = Object.fromEntries(Object.entries(b).map(([x, v]) => [x, v * n])); log(S, pi, `gains ${list(gain(S, pi, got))}`); } break;
     }
     case 'under': ask(S, pi, 'any', { n: S.players.some(x => x.res.renown < p.res.renown) ? b : a }); break;
-    case 'retrieve': { const t = retrievable(S, pi); if (t.length) ask(S, pi, 'retrieve', { targets: t }); break; }
+    case 'retrieve': { const t = retrievable(S, pi); if (t.length) ask(S, pi, 'retrieve', a ? { targets: t, left: a, optional: true } : { targets: t }); break; }
     case 'refresh': refresh(S); log(S, pi, 'replaces the commissions on offer'); break;
     case 'levy': for (const i of rivals(S, pi, () => true)) S.players[i].res.gold -= Math.min(a, S.players[i].res.gold); log(S, pi, `makes each rival lose up to {${a} gold}`); break;
     case 'stealScheme': { const t = rivals(S, pi, x => x.hand.length > 0); if (t.length) ask(S, pi, 'stealScheme', { targets: t }); break; }
@@ -359,17 +396,18 @@ function resolve(S, pi, m) {
   if (m.skip) { need(q.optional, 'This choice cannot be skipped'); S.pending = null; return; }
   switch (q.type) {
     case 'any': { const av = supplyLeft(S), only = q.only || GOODS, o = goodsArg(m.goods, Math.min(q.n, only.reduce((n, x) => n + Math.max(0, av[x]), 0))); need(Object.keys(o).every(x => o[x] <= av[x]), 'The supply does not have that many'); if (q.only) need(Object.keys(o).every(x => q.only.includes(x)), `Choose only ${q.only.join(' or ')}`); S.pending = null; gain(S, pi, o, !!q.quiet); log(S, pi, `gains ${list(o)}`); break; }
-    case 'payAny': { const o = goodsArg(m.goods, q.n); need(canPay(p, o), 'You do not have those adventurers'); S.pending = null; for (const x in o) p.res[x] -= o[x]; log(S, pi, `pays ${list(o)}`); if (q.to != null) { gain(S, q.to, o, true); log(S, q.to, `gains ${list(o)}`); } break; }
+    case 'payAny': { const o = goodsArg(m.goods, q.n); need(canPay(p, o), 'You do not have those adventurers'); S.pending = null; for (const x in o) p.res[x] -= o[x]; log(S, pi, `pays ${list(o)}`); if (q.com) for (const x in o) S.spent[x] = (S.spent[x] || 0) + o[x]; if (q.to != null) { gain(S, q.to, o, true); log(S, q.to, `gains ${list(o)}`); } break; }
     case 'swap': {
       const give = goodsArg(m.give, q.n, false), get = goodsArg(m.goods, sum(give)), av = supplyLeft(S); need(Object.keys(get).every(x => get[x] <= av[x] + (give[x] || 0)), 'The supply does not have that many'); need(sum(give) > 0, 'Choose adventurers to swap'); need(canPay(p, give), 'You do not have those adventurers');
       S.pending = null; for (const x in give) p.res[x] -= give[x]; gain(S, pi, get, true); log(S, pi, `swaps ${list(give)} for ${list(get)}`); break;
     }
     case 'com': {
       const id = fromRow(S.comRow, m.index); p.coms.push(id); if (S.comDeck.length) S.comRow.push(S.comDeck.pop());
-      S.pending = null; log(S, pi, `takes the commission "${COMMISSIONS[id].name}"`); if (q.left > 1) push(S, pi, [['com', q.left - 1, q.quick]], true); else if (q.quick) push(S, pi, [['quick', id, q.quick]], true); break;
+      S.pending = null; log(S, pi, `takes the commission "${COMMISSIONS[id].name}"`); tookCom(S, pi, id); if (q.left > 1) push(S, pi, [['com', q.left - 1, q.quick]], true); else if (q.quick) push(S, pi, [['quick', id, q.quick]], true); break;
     }
     case 'play': {
-      const i = p.hand.indexOf(m.card); need(i >= 0, 'That scheme is not in your hand'); p.hand.splice(i, 1); S.schemeDiscard.push(m.card); p.stats.schemes++;
+      const i = p.hand.indexOf(m.card); need(i >= 0, 'That scheme is not in your hand'); if (q.only) need(m.card === q.only, 'Only the scheme just drawn'); p.hand.splice(i, 1); S.schemeDiscard.push(m.card); p.stats.schemes++;
+      if (q.more && !q.marked) { takeMarks(S, pi, 1); const c = S.queue.find(x => x.p === pi && x.op[0] === 'morePlay'); if (c) c.op[2] = true; }
       S.pending = null; log(S, pi, `plays the scheme "${SCHEMES[m.card].name}"`); perks(S, pi, 'scheme'); push(S, pi, SCHEMES[m.card].ops, true); break;
     }
     case 'build': {
@@ -419,7 +457,7 @@ function resolve(S, pi, m) {
       if (q.fee) { for (const x in q.fee) p.res[x] -= q.fee[x]; log(S, pi, `pays ${list(q.fee)}`); }
       if (cost && !canPay(p, cost)) log(S, pi, `copies ${sp.name} but cannot pay`); else { log(S, pi, `copies ${sp.name}`); push(S, pi, here(ops, m.spot), true); } break;
     }
-    case 'retrieve': { need(q.targets.includes(m.spot), 'Choose one of your crews'); const occ = S.occ[m.spot]; S.pending = null; occ.splice(occ.lastIndexOf(pi), 1); p.crew++; log(S, pi, `takes back a crew from ${spotInfo(S, m.spot).name}`); break; }
+    case 'retrieve': { need(q.targets.includes(m.spot), 'Choose one of your crews'); const occ = S.occ[m.spot]; S.pending = null; occ.splice(occ.lastIndexOf(pi), 1); p.crew++; log(S, pi, `takes back a crew from ${spotInfo(S, m.spot).name}`); if (q.left > 1) push(S, pi, [['retrieve', q.left - 1]], true); break; }
     case 'reassign': {
       need(q.targets.includes(m.spot), 'Choose one of your crews'); const occ = S.occ[m.spot]; S.pending = null; occ.splice(occ.lastIndexOf(pi), 1); p.crew++;
       const r = S.recallQ.findIndex(x => x.p === pi && x.spot === m.spot); if (r >= 0) S.recallQ.splice(r, 1); // called back from the harbour: no reassignment
@@ -442,7 +480,7 @@ function resolve(S, pi, m) {
       if (q.left > 1) push(S, pi, [['place', q.left - 1]], true); placeCrew(S, pi, m.spot, true); break;
     }
     case 'draft': {
-      need(q.cards.includes(m.card), 'Choose one of the commissions'); const rest = q.cards.filter(i => i !== m.card); p.coms.push(m.card); log(S, pi, `keeps the commission "${COMMISSIONS[m.card].name}"`);
+      need(q.cards.includes(m.card), 'Choose one of the commissions'); const rest = q.cards.filter(i => i !== m.card); p.coms.push(m.card); log(S, pi, `keeps the commission "${COMMISSIONS[m.card].name}"`); tookCom(S, pi, m.card);
       S.pending = rest.length ? { p: (pi + 1) % S.players.length, type: 'draft', cards: rest } : null; break;
     }
     case 'stealOne': {
@@ -461,13 +499,20 @@ function resolve(S, pi, m) {
     case 'rowSite': {
       need(q.targets.includes(m.index) && p.crew > 0, 'Choose a site in the row'); const id = S.siteRow[m.index], st = SITES[id]; S.pending = null; p.crew--;
       log(S, pi, `sends a crew to ${st.name} in the site row`);
-      push(S, pi, st.ops.map(o => o[0] === 'pile' ? ['gain', st.pile] : o), true); break;
+      push(S, pi, rowOps(id), true); break;
     }
+    case 'maybe': {
+      need(m.option === 0, 'Accept or skip'); S.pending = null; if (q.cost) { for (const x in q.cost) p.res[x] -= q.cost[x]; log(S, pi, `pays ${list(q.cost)}`); }
+      if (q.perk) usePerk(S, p, q.perk, q.kind || 'round'); push(S, pi, q.ops, true); break;
+    }
+    case 'refund': { need(q.from.includes(m.good), 'Choose one of the kinds you spent'); S.pending = null; S.spent[m.good]--; log(S, pi, `takes back ${list(gain(S, pi, { [m.good]: 1 }, true))}`); break; }
     case 'buildTop': {
-      need(q.targets.includes(m.plot), 'Choose an empty building space'); const id = S.siteDeck.pop(); S.pending = null;
-      S.plots[m.plot] = { site: id, owner: pi };
+      need(q.targets.includes(m.plot), 'Choose an empty building space'); let id, r = 0;
+      if (q.from === 'row') { const i = S.siteRow.indexOf(q.site); need(i >= 0, 'That site is no longer on offer'); id = q.site; S.siteRow.splice(i, 1); r = siteRenown(S, id); delete S.siteBonus[id]; if (S.siteDeck.length) S.siteRow.push(S.siteDeck.pop()); }
+      else id = S.siteDeck.pop();
+      S.pending = null; S.plots[m.plot] = { site: id, owner: pi }; if (r) gain(S, pi, { renown: r }, true);
       if (SITES[id].ops.some(o => o[0] === 'collect') && trackLeft(S) > 0) S.heap[m.plot] = 1;
-      addPile(S, m.plot, id); log(S, pi, `builds ${SITES[id].name} from the top of the stack for free`); perks(S, pi, 'build'); break;
+      addPile(S, m.plot, id); log(S, pi, `builds ${SITES[id].name} for free${q.from === 'row' ? '' : ' from the top of the stack'}${r ? ` and gains {${r} renown}` : ''}`); perks(S, pi, 'build'); break;
     }
     case 'gift': need(q.targets.includes(m.target), 'Choose a rival'); S.pending = null; gain(S, m.target, q.what, true); log(S, pi, `lets ${S.players[m.target].name} gain ${list(q.what)}`); break;
     case 'convert': {
@@ -475,12 +520,14 @@ function resolve(S, pi, m) {
       S.pending = null; usePerk(S, p, q.perk); p.res[m.good]--; p.res[q.to]++; log(S, pi, `exchanges {1 ${m.good}} for {1 ${q.to}}`); break;
     }
     case 'finish': {
-      const id = m.card; need(p.coms.includes(id), 'You do not hold that commission'); if (q.only) need(id === q.only, 'Only the commission just taken'); const x = COMMISSIONS[id]; need(canPay(p, x.cost), 'You cannot pay for that yet'); need(canComplete(S, pi).includes(id), 'Complete your summons first');
-      for (const y in x.cost) p.res[y] -= x.cost[y]; S.pending = null; p.coms.splice(p.coms.indexOf(id), 1); p.res.renown += x.renown;
+      const id = m.card, held = p.coms.includes(id); need(held || S.comRow.includes(id) && hasPerk(p, k => k.rowFinish), 'You do not hold that commission'); if (q.only) need(id === q.only, 'Only the commission just taken'); const x = COMMISSIONS[id]; need(canPay(p, x.cost), 'You cannot pay for that yet'); need(canComplete(S, pi).includes(id), 'Complete your summons first');
+      S.spent = {}; for (const y in x.cost) if (y !== 'any') { p.res[y] -= x.cost[y]; if (GOODS.includes(y)) S.spent[y] = x.cost[y]; } S.pending = null; p.res.renown += x.renown;
+      if (held) p.coms.splice(p.coms.indexOf(id), 1); else { S.comRow.splice(S.comRow.indexOf(id), 1); if (S.comDeck.length) S.comRow.push(S.comDeck.pop()); } // completed straight from the row
       if (q.bonus) p.res.renown += q.bonus; log(S, pi, `completes "${x.name}" for {${x.renown + (q.bonus || 0)} renown}`);
       if (x.summons) break; // gone for good, and never counts as a completed commission
       for (const d of p.done) { const k = COMMISSIONS[d].perk; if (k?.done === x.trade) gain(S, pi, k.give, true); }
-      p.done.push(id); push(S, pi, x.reward, true); break;
+      const refund = hasPerk(p, k => k.refund); p.done.push(id);
+      push(S, pi, [...(x.cost.any ? [['comPay', x.cost.any, id]] : []), ...(x.spent ? [['spentBonus', id]] : []), ...(refund ? [['refund']] : []), ...x.reward], true); break;
     }
   }
 }
@@ -490,14 +537,23 @@ const here = (ops, spot) => ops.map(o => ['collect', 'pile', 'handOver'].include
 
 // Puts a crew (or the Harbour Pilot) on a location and queues what it does. `now` runs it before anything else still queued.
 function placeCrew(T, pi, id, now = false) {
-  const p = T.players[pi], spot = spotInfo(T, id);
+  const p = T.players[pi], spot = spotInfo(T, id), crew = !(T.pilotDue && !now);
   if (T.occ[id]?.length) usePerk(T, p, joinPerk(T, pi)); // only possible through a once-per-round perk
   T.occ[id] = [...(T.occ[id] || []), pi]; if (spot.module === 'market') p.stats.mvisits++;
   if (T.pilotDue && !now) { T.pilotDue = false; T.afterPilot = true; T.pilot.spot = id; log(T, pi, `sends the Harbour Pilot to ${spot.name}`); }
   else { p.crew--; if (inHarbour(spot)) T.recallQ.push({ p: pi, spot: id }); log(T, pi, `sends a crew to ${spot.name}`); }
   const found = T.stash[id]; if (found) { delete T.stash[id]; takeStash(T, pi, found); }
-  const items = here(spot.ops, id).map(op => ({ p: pi, op }));
-  if (spot.owner !== undefined && spot.owner !== pi) items.push(...(Array.isArray(spot.toll) ? spot.toll : [['gain', spot.toll, 'perk']]).map(op => ({ p: spot.owner, op })));
+  const items = here(spot.ops, id).map(op => ({ p: pi, op })), toll = t => Array.isArray(t) ? t : [['gain', t, 'perk']];
+  // Perks that answer a crew being placed (the Harbour Pilot is not a crew).
+  if (crew) for (const d of p.done) {
+    const k = COMMISSIONS[d].perk; if (!k) continue;
+    if (k.spot === id) items.push({ p: pi, op: ['maybe', k.maybe] });
+    if (k.harbour && inHarbour(spot)) items.push({ p: pi, op: ['morePlay', k.harbour, false] });
+    if (k.ownToll && spot.owner === pi) items.push(...toll(spot.toll).map(op => ({ p: pi, op })));
+    if (k.playDraw && spot.ops.some(o => o[0] === 'play')) items.push({ p: pi, op: ['drawPlay', 1] });
+  }
+  if (id === 'bell') T.players.forEach((x, j) => { for (const d of x.done) { const b = COMMISSIONS[d].perk?.bell; if (!b) continue; gain(T, j, b, true); if (j !== pi) gain(T, pi, b, true); log(T, j, `gains ${list(b)}${j !== pi ? `, and so does ${p.name}` : ''}, from "${COMMISSIONS[d].name}"`); } });
+  if (spot.owner !== undefined && spot.owner !== pi) items.push(...toll(spot.toll).map(op => ({ p: spot.owner, op })));
   if (now) T.queue.unshift(...items); else T.queue.push(...items);
 }
 
@@ -509,8 +565,10 @@ export function act(S, pi, m) { // throws RuleError and leaves S untouched on an
   const T = structuredClone(S);
   if (T.pending) resolve(T, pi, m);
   else {
-    const why = whyNot(T, pi, m.spot); need(!why, why);
-    T.step = 'acting'; placeCrew(T, pi, m.spot);
+    if (m.row !== undefined) { // a once-per-round perk: a crew on a site on offer, used as if owned
+      need(rowPlaces(T, pi).includes(m.row), 'You cannot use that site now'); const p = T.players[pi], perk = p.done.find(i => COMMISSIONS[i].perk?.rowPlace && !usedPerk(T, p, i)), id = T.siteRow[m.row];
+      usePerk(T, p, perk); p.crew--; T.step = 'acting'; log(T, pi, `sends a crew to ${SITES[id].name} on offer`); push(T, pi, rowOps(id));
+    } else { const why = whyNot(T, pi, m.spot); need(!why, why); T.step = 'acting'; placeCrew(T, pi, m.spot); }
     push(T, pi, [['finish']]);
   }
   run(T);
@@ -521,16 +579,16 @@ export function act(S, pi, m) { // throws RuleError and leaves S untouched on an
 export function moves(S, rand = Math.random) {
   const pi = actor(S); if (pi === null) return [];
   const p = S.players[pi], q = S.pending;
-  if (!q) return allSpots(S).filter(i => !whyNot(S, pi, i)).map(spot => ({ spot }));
+  if (!q) return [...allSpots(S).filter(i => !whyNot(S, pi, i)).map(spot => ({ spot })), ...rowPlaces(S, pi).map(row => ({ row }))];
   const pick = (n, from, only = GOODS) => { const o = {}; for (let i = 0; i < n; i++) { const c = only.filter(x => !from || from[x] > (o[x] || 0)); const x = c[Math.floor(rand() * c.length)]; o[x] = (o[x] || 0) + 1; } return o; };
   const av = supplyLeft(S), only = (q?.type === 'any' && q.only) || GOODS, n = q?.type === 'any' ? Math.min(q.n, only.reduce((t, x) => t + Math.max(0, av[x]), 0)) : 0;
   const out = { any: () => [{ goods: pick(n, av, only) }], payAny: () => [{ goods: pick(q.n, p.res) }], swap: () => { const give = pick(q.n, p.res), room = Object.fromEntries(GOODS.map(x => [x, Math.max(0, av[x]) + (give[x] || 0)])); return [{ give, goods: pick(q.n, room) }]; },
-    com: () => S.comRow.map((_, index) => ({ index })), play: () => p.hand.map(card => ({ card })), finish: () => (q.only ? [q.only] : canComplete(S, pi)).map(card => ({ card })),
+    com: () => S.comRow.map((_, index) => ({ index })), play: () => (q.only ? [q.only] : p.hand).map(card => ({ card })), finish: () => (q.only ? [q.only] : canComplete(S, pi)).map(card => ({ card })),
     build: () => S.siteRow.flatMap((id, index) => buildCost(S, id, q.off) <= p.res.gold ? freePlots(S).map(plot => ({ index, plot })) : []),
     choose: () => q.options.map((_, option) => ({ option })), discard: () => p.hand.map(card => ({ card })), dropCom: () => q.targets.map(card => ({ card })),
     seed: () => GOODS.filter(x => p.res[x] > 0).flatMap(good => q.targets.filter(i => !q.used.includes(i)).map(spot => ({ good, spot }))),
     buildTop: () => q.targets.map(plot => ({ plot })), place: () => allSpots(S).filter(i => !whyNot(S, pi, i)).map(spot => ({ spot })),
-    draft: () => q.cards.map(card => ({ card })), stealOne: () => q.options.map(([target, good]) => ({ target, good })), offer: () => [{ option: 0 }], rowSite: () => q.targets.map(index => ({ index })), convert: () => q.from.map(good => ({ good })),
+    draft: () => q.cards.map(card => ({ card })), maybe: () => [{ option: 0 }], refund: () => q.from.map(good => ({ good })), stealOne: () => q.options.map(([target, good]) => ({ target, good })), offer: () => [{ option: 0 }], rowSite: () => q.targets.map(index => ({ index })), convert: () => q.from.map(good => ({ good })),
     ...Object.fromEntries(['steal', 'stealScheme', 'summon', 'prank', 'duel', 'giveMark', 'gift'].map(x => [x, () => q.targets.map(target => ({ target }))])),
     ...Object.fromEntries(['retrieve', 'reassign', 'block', 'copy', 'stash', 'claim', 'plant', 'harbourBack', 'raze'].map(x => [x, () => q.targets.map(spot => ({ spot }))])),
   }[q.type]();
@@ -542,7 +600,7 @@ export function moves(S, rand = Math.random) {
 export function timeout(S, rand = Math.random) {
   const no = S.turnNo, pi = actor(S); let T = structuredClone(S); log(T, pi, 'ran out of time');
   for (let i = 0; i < 100 && T.turnNo === no && actor(T) !== null; i++) {
-    const all = moves(T, rand), calm = all.filter(m => m.skip || (!T.pending && !spotInfo(T, m.spot).ops.some(o => ['play', 'build', 'mark', 'pay', 'payAny'].includes(o[0]))));
+    const all = moves(T, rand), calm = all.filter(m => m.skip || (!T.pending && m.spot && !spotInfo(T, m.spot).ops.some(o => ['play', 'build', 'mark', 'pay', 'payAny'].includes(o[0]))));
     const from = calm.length ? calm : all; T = act(T, actor(T), from[Math.floor(rand() * from.length)]);
   }
   return T;

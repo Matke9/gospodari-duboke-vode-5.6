@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { newGame, act, moves, actor, view, RuleError, whyNot, scorePlayer, siteRenown, CREW, timeout } from '../shared/engine.js';
+import { newGame, act, moves, actor, view, RuleError, whyNot, scorePlayer, siteRenown, CREW, timeout, canComplete } from '../shared/engine.js';
 import { COMMISSIONS, SITES, SCHEMES, PATRONS, SPOTS, PLOTS, describe, describePerk, describePatron, markRate, SILLY, isPrank, TRACK, EMPTY_TRACK } from '../shared/data.js';
 import { markTotal, trackLeft, buildCost, sitesOf, BOTH_OUT, supplyLeft, supplyCap } from '../shared/engine.js';
 import { MAX_SITES } from '../shared/data.js';
@@ -190,7 +190,7 @@ test('the marker track: limited supply, returned or sent away, and 10 renown per
   const T = newGame(['A', 'B'], { market: true }, 5); T.players[0].markers = 6;
   const r1 = scorePlayer(T, 0).markers; assert.equal(r1, -12);
   T.players[0].markers = 3; T.boxed = 3; assert.equal(scorePlayer(T, 0).markers, -6); T.boxed = 0; assert.equal(scorePlayer(T, 0).markers, -3);
-  for (const n of ['Turn Informant', 'Buy Back Your Good Name']) assert.equal(Object.values(COMMISSIONS).find(c => c.name === n).reward[0][0], 'box');
+  assert.deepEqual(COMMISSIONS.m18.reward, [['box', 3]]); // Brackwater commission 18 boxes markers from your supply
 });
 test('the Harbour Pilot goes out before anyone else next round; from the harbour it is not reassigned', () => {
   let S = newGame(['A', 'B', 'C'], {}, 5); const me = actor(S), office = Object.keys(SITES).find(i => SITES[i].name === 'Pilotage Office');
@@ -413,3 +413,44 @@ test('card-list schemes: tax, offers, draft, harbour return, discard for renown,
 });
 import { TRADES } from '../shared/data.js';
 function TRADES_ORDER() { return TRADES; }
+test('module commissions: costs in any adventurer, spent bonuses, row completion, refunds, optional payments', () => {
+  const rich = p => Object.assign(p.res, { navigator: 9, dockhand: 9, smuggler: 9, scholar: 9, gold: 30 });
+  // Vaults commission 12: 4 of any kind, 2 renown per navigator spent
+  let S = newGame(['A', 'B'], { vaults: true }, 5), me = actor(S), p = S.players[me]; rich(p); p.coms = ['v12'];
+  S = act(S, me, { spot: 'counting' }); S = act(S, me, { card: 'v12' }); assert.equal(S.pending.type, 'payAny'); assert.equal(S.pending.n, 4);
+  S = act(S, me, { goods: { navigator: 3, smuggler: 1 } }); assert.equal(S.players[me].res.navigator, 6); assert.equal(S.players[me].res.renown, 15 + 6);
+  // Vaults commission 25: complete one on offer; Vaults commission 30: take an adventurer back
+  S = newGame(['A', 'B'], { vaults: true }, 5); me = actor(S); p = S.players[me]; rich(p); p.done = ['v25', 'v30']; p.coms = [];
+  const row = S.comRow[0], cost = COMMISSIONS[row].cost; S = act(S, me, { spot: 'counting' }); assert.ok(S.pending.type === 'finish' && canComplete(S, me).includes(row));
+  S = act(S, me, { card: row }); assert.ok(!S.comRow.includes(row)); assert.equal(S.comRow.length, 4); assert.ok(S.players[me].done.includes(row));
+  if (S.pending?.type === 'payAny') S = act(S, me, moves(S, rng(1))[0]);
+  assert.equal(S.pending.type, 'refund'); const k = S.pending.from[0], before = S.players[me].res[k]; S = act(S, me, { good: k }); assert.equal(S.players[me].res[k], before + 1);
+  // Vaults commission 19: optional payment of 4 dockhands for 10 renown
+  S = newGame(['A', 'B'], { vaults: true }, 5); me = actor(S); p = S.players[me]; rich(p); p.coms = ['v19'];
+  S = act(S, me, { spot: 'counting' }); S = act(S, me, { card: 'v19' }); assert.equal(S.pending.type, 'maybe'); const dk = S.players[me].res.dockhand;
+  S = act(S, me, { option: 0 }); assert.equal(S.players[me].res.dockhand, dk - 4); assert.equal(S.players[me].res.renown, 20);
+});
+test('module perks: location bonuses, taking a trade, the Bell Tower, extra plays at the harbour, a site on offer', () => {
+  // Brackwater commission 27 at Eel Stairs; Vaults commission 24 on taking a Trade commission
+  let S = newGame(['A', 'B'], { market: true, vaults: true }, 5), me = actor(S), r = 1 - me; S.players[me].done = ['m27', 'v24'];
+  const sm = S.players[me].res.smuggler; S = act(S, me, { spot: 'eel' }); assert.equal(S.pending.type, 'maybe'); S = act(S, me, { option: 0 });
+  assert.equal(S.players[me].res.smuggler, sm + 4); assert.equal(S.players[me].markers, 1);
+  while (S.pending) S = act(S, actor(S), { skip: true });
+  // Brackwater commission 30: both the owner and whoever takes the Bell Tower gain a dockhand
+  S.players[me].done.push('m30'); const d0 = S.players[me].res.dockhand, d1 = S.players[r].res.dockhand;
+  S = act(S, r, { spot: 'bell' }); assert.equal(S.players[me].res.dockhand, d0 + 1); assert.equal(S.players[r].res.dockhand, d1 + 1);
+  while (S.pending) S = act(S, actor(S), { skip: true });
+  const trade = Object.keys(COMMISSIONS).find(i => COMMISSIONS[i].trade === 'trade' && !COMMISSIONS[i].summons); S.comRow[0] = trade; const g = S.players[me].res.gold;
+  S = act(S, me, { spot: 'stair' }); S = act(S, me, { index: 0 }); assert.equal(S.players[me].res.gold, g + 4);
+  // Brackwater commission 22: up to 2 more schemes at the harbour, and a marker for it
+  S = newGame(['A', 'B'], { market: true }, 5); me = actor(S); S.players[me].done = ['m22']; S.players[me].hand.push(scheme('Scheme 31-32'), scheme('Scheme 31-32'));
+  S = act(S, me, { spot: 'q1' }); S = act(S, me, { card: S.players[me].hand.find(i => SCHEMES[i].ops[0][0] === 'tax') || S.players[me].hand[0] });
+  while (S.pending && S.pending.type !== 'play') S = act(S, actor(S), moves(S).find(x => x.skip) || moves(S)[0]);
+  assert.ok(S.pending?.optional); const m0 = S.players[me].markers; S = act(S, me, { card: S.players[me].hand[0] }); assert.equal(S.players[me].markers, m0 + 1);
+  // Vaults commission 23: once per round, a crew on a site on offer
+  S = newGame(['A', 'B'], { vaults: true }, 5); me = actor(S); S.players[me].done = ['v23']; S.players[me].res.gold = 20;
+  assert.ok(moves(S).some(x => x.row !== undefined)); const crew = S.players[me].crew, i = moves(S).find(x => x.row !== undefined).row;
+  S = act(S, me, { row: i }); assert.equal(S.players[me].crew, crew - 1);
+  while (S.pending) S = act(S, actor(S), moves(S).find(x => x.skip) || moves(S)[0]); S = act(S, actor(S), { spot: 'dock' }); while (S.pending) S = act(S, actor(S), { skip: true });
+  assert.ok(!moves(S).some(x => x.row !== undefined));
+});
