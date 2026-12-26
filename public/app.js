@@ -13,8 +13,8 @@ const cube = (fill, edge) => `<path d="M10 1.500l7.400 4.250v8.500L10 18.500l-7.
 const SHAPES = {
   dockhand: cube('#e0701a', '#14262e'),
   smuggler: cube('#14262e', '#fff'),
-  navigator: cube('#7c3a93', '#14262e'),
-  scholar: cube('#fff', '#14262e'),
+  navigator: cube('#fff', '#14262e'),
+  scholar: cube('#7c3a93', '#14262e'),
   gold: '<path d="M4.500 2.500h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2v-11a2 2 0 0 1 2-2zM10 7.300a2.700 2.700 0 1 0 0 5.400 2.700 2.700 0 1 0 0-5.400z" fill="#f1c84b" fill-rule="evenodd" stroke="#14262e"/>',
   renown: '<path d="M1 10l4.500-6h9l4.500 6-4.500 6h-9z" fill="#b5124f" stroke="#14262e"/><path d="M5.500 4l2.500 6h4l2.500-6M8 10l-2.500 6M12 10l2.500 6M1 10h7M12 10h7" fill="none" stroke="#f3a6c0" stroke-width=".8"/>',
   com: '<rect x="4" y="1.500" width="12" height="17" rx="1.500" fill="#c8211b" stroke="#1f8a3a" stroke-width="1.800"/><text x="10" y="14" text-anchor="middle" font-family="Arial, sans-serif" font-size="10" font-weight="700" fill="#fff">Q</text>',
@@ -26,7 +26,7 @@ const LABEL = { any: 'adventurers of your choice', dockhand: 'dockhands', smuggl
 const NAME = k => k[0].toUpperCase() + k.slice(1) + 's';
 const icon = (k, n = '') => `<span class="i">${n}<svg viewBox="0 0 20 20" role="img" aria-label="${LABEL[k] || k}"><title>${LABEL[k] || k}</title>${SHAPES[k]}</svg></span>`;
 // Board and HUD icons use the same symbols as the text: theme names map onto SHAPES. Only "refresh" has no SHAPES counterpart.
-const T2S = { orange: 'dockhand', black: 'smuggler', purple: 'navigator', white: 'scholar', coin: 'gold', gem: 'renown', marker: 'marker', commission: 'com', scheme: 'scheme', any: 'any' };
+const T2S = { orange: 'dockhand', black: 'smuggler', white: 'navigator', purple: 'scholar', coin: 'gold', gem: 'renown', marker: 'marker', commission: 'com', scheme: 'scheme', any: 'any' };
 const ticon = (name, o = {}) => { const k = T2S[name]; if (!k) return themeIcon(name, o); const l = esc(o.title || LABEL[k] || k); return `<svg class="ico ico-${name} ${o.cls || ''}" viewBox="0 0 20 20" role="img" aria-label="${l}"><title>${l}</title>${SHAPES[k]}</svg>`; };
 const vp = t => t.replace(/\{[^}]*\}|\b([Rr])enown\b/g, (m, r) => r ? (r === 'R' ? 'Victory points' : 'victory points') : m); // display name only; data keeps renown
 const rich = t => vp(esc(t)).replace(/\{(?:(\d+) )?(\w+)\}/g, (m, n, k) => SHAPES[k] ? icon(k, n) : m);
@@ -200,7 +200,7 @@ function edgeTracks() {
 }
 // ---------- location plaque: crew socket, title bar, reward strip ----------
 // Game data keys to the theme's icons.
-const TICON = { dockhand: 'orange', smuggler: 'black', navigator: 'purple', scholar: 'white', gold: 'coin', renown: 'gem', com: 'commission', scheme: 'scheme', any: 'any', marker: 'marker' };
+const TICON = { dockhand: 'orange', smuggler: 'black', navigator: 'white', scholar: 'purple', gold: 'coin', renown: 'gem', com: 'commission', scheme: 'scheme', any: 'any', marker: 'marker' };
 // One reward: the icon repeated up to 4 times; above 4, the number and one icon.
 const rIcons = (k, n = 1) => TICON[k] ? (n > 4 ? `<b class="rn">${n}</b>${ticon(TICON[k])}` : ticon(TICON[k]).repeat(n)) : null;
 // Each effect as icons where icons can say it; null where they cannot (then the strip shows short text).

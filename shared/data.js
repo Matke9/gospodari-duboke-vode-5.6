@@ -2,7 +2,7 @@
 // so what a card says and what the engine does cannot drift apart.
 export const GOODS = ['dockhand', 'smuggler', 'navigator', 'scholar']; // the four adventurer types
 export const COMMON = ['dockhand', 'smuggler'], SCARCE = ['navigator', 'scholar'];
-export const TRADES = { works: 'Piety', salvage: 'Warfare', trade: 'Commerce', lore: 'Arcana', shadow: 'Skullduggery' }; // keys stay as saved; values are the quest types shown
+export const TRADES = { works: 'Warfare', salvage: 'Skullduggery', trade: 'Commerce', lore: 'Arcana', shadow: 'Piety' }; // keys stay as saved; values are the quest types shown
 export const HOUSES = ['Heron', 'Otter', 'Pike', 'Cormorant', 'Eel', 'Crab', 'Swan', 'Newt']; // one per piece a player can pick
 export const TIMERS = [0, 30, 60, 90, 120, 180]; // seconds per turn, 0 is off
 export const ROWS = { com: 4, site: 3 }; // quests and sites on display
@@ -385,7 +385,7 @@ export const PATRONS = {
   v2: vp('Vaults patron 2', '', ['vcom', 4], ['vsite', 4]),
   v3: vp('Vaults patron 3', '', ['big', 5]),
 };
-export const RULE_TEXT = { works: 'Piety {com}', salvage: 'Warfare {com}', trade: 'Commerce {com}', lore: 'Arcana {com}', shadow: 'Skullduggery {com}', sites: 'site you own',
+export const RULE_TEXT = { works: 'Warfare {com}', salvage: 'Skullduggery {com}', trade: 'Commerce {com}', lore: 'Arcana {com}', shadow: 'Piety {com}', sites: 'site you own',
   cleared: '{marker} you discarded or sent out of the game', held: '{marker} you hold at the end', mcom: 'Brackwater Market {com} you completed', msite: 'Brackwater Market site you own',
   schemes: '{scheme} you played', mvisit: 'crew you sent to a Brackwater Market location',
   vcom: 'Drowned Vaults {com} you completed', vsite: 'Drowned Vaults site you own', stashed: 'adventurer, {gold} pile or {marker} you left on a location',
