@@ -6,6 +6,7 @@ import { rowPlaces, spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor,
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const store = { get(k) { try { return JSON.parse(localStorage.getItem('floodmark.' + k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem('floodmark.' + k, JSON.stringify(v)); } catch { /* storage may be blocked */ } } };
+let soundOn = store.get('sound') ?? true, wasMine = false, lastActor = null, flagTimer, blinkTimer;
 let ws, room = null, G = null, tab = 'mine', sel = null, mix = {}, give = {}, site = null, seedGood = null, askKey = '', opened = false, resultsShown = false, drawerOpen = store.get('drawer') ?? true;
 
 // ---------- icons: adventurers are cubes drawn as a hexagon with three edges meeting in the middle ----------
@@ -53,6 +54,32 @@ function tick() { // the server decides; this only shows it
 }
 setInterval(tick, 250);
 function toast(t) { const e = $('#toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastTimer); toastTimer = setTimeout(() => e.classList.remove('on'), 3500); }
+// ---------- turn signal: a chime, a banner over the board, and a blinking tab title while the window is in the background ----------
+const CHIME = [[659, 0], [988, .14]], CHIME_LEN = .5; // notes (Hz, start in seconds) and how long each rings
+let audio;
+function chime() {
+  if (!soundOn) return;
+  try {
+    audio ??= new AudioContext(); if (audio.state === 'suspended') audio.resume();
+    const t0 = audio.currentTime + .02;
+    for (const [f, at] of CHIME) {
+      const o = audio.createOscillator(), g = audio.createGain(); o.type = 'triangle'; o.frequency.value = f;
+      g.gain.setValueAtTime(0, t0 + at); g.gain.linearRampToValueAtTime(.22, t0 + at + .015); g.gain.exponentialRampToValueAtTime(.001, t0 + at + CHIME_LEN);
+      o.connect(g).connect(audio.destination); o.start(t0 + at); o.stop(t0 + at + CHIME_LEN + .05);
+    }
+  } catch { /* audio may be unavailable */ }
+}
+// Browsers only allow sound after the first click or key press on the page, so the audio is unlocked then.
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { if (soundOn && !audio) try { audio = new AudioContext(); } catch { /* no audio */ } }, { once: true, capture: true });
+function turnSignal() {
+  chime();
+  const t = $('.table'); if (!t) return;
+  let f = t.querySelector('.turnflag'); if (!f) { f = document.createElement('div'); f.className = 'turnflag'; f.setAttribute('role', 'status'); t.append(f); }
+  f.textContent = G.pending ? 'Your turn: make a choice' : 'Your turn'; f.classList.remove('on'); void f.offsetWidth; f.classList.add('on');
+  clearTimeout(flagTimer); flagTimer = setTimeout(() => f.classList.remove('on'), ms('--t-turnflag'));
+  clearInterval(blinkTimer); let n = 0;
+  if (document.hidden) blinkTimer = setInterval(() => { if (!document.hidden || !G || !myTurn()) { clearInterval(blinkTimer); if (G) document.title = `${myTurn() ? 'Your turn: ' : ''}${G.players[G.me].name}, Floodmark`; return; } document.title = n++ % 2 ? `Your turn: ${G.players[G.me].name}, Floodmark` : '>>> YOUR TURN <<<'; }, 1000);
+}
 function send(o) { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); else toast('Reconnecting. Try again in a moment'); }
 const move = m => send({ t: 'move', move: m });
 function connect() {
@@ -218,13 +245,13 @@ function opIcons([op, a, b]) {
   }
   return null;
 }
-const SHORT = { play: 'Play', first: 'First next round', build: 'Build a site' };
+const SHORT = { play: 'Play', first: 'First next round', build: 'Build a site', pile: 'Take the pile' };
 const rewardStrip = ops => ops.map(o => { const i = opIcons(o); return `<span class="rw">${i ?? (o[0] === 'play' ? `<span class="rt">Play</span>${ticon('scheme')}` : `<span class="rt">${SHORT[o[0]] ?? rich(describe([o]).replace(/\.$/, ''))}</span>`)}</span>`; }).join('');
 // Card text with icons spelled out, for accessible names.
 const plain = t => t.replace(/\{(?:(\d+) )?(\w+)\}/g, (m, n, k) => `${n ? n + ' ' : ''}${LABEL[k] || k}`);
-const LOC_SOCKET = .74, LOC_TITLE = .52, LOC_TITLE_BARE = .36; // bare: a space drawn on a group plaque, with no plates of its own // socket width and title-bar height, as parts of the plaque height
+const LOC_SOCKET = .74, LOC_TITLE = .52, LOC_TITLE_BARE = .36, LOC_TITLE_SITE = .57; // bare: a space drawn on a group plaque, with no plates of its own // socket width and title-bar height, as parts of the plaque height
 function locPlaque(id, s, box, st) {
-  const [, , w, hh] = box, sw = st.berth ? w : Math.round(hh * LOC_SOCKET), th = Math.round(hh * (st.bare ? LOC_TITLE_BARE : LOC_TITLE)), rx = sw - 8, name = spotName(id, s), full = describe(s.ops);
+  const [, , w, hh] = box, sw = st.berth ? w : Math.round(hh * LOC_SOCKET), th = Math.round(hh * (st.bare ? LOC_TITLE_BARE : s.owner !== undefined ? LOC_TITLE_SITE : LOC_TITLE)), rx = sw - 8, name = spotName(id, s), full = describe(s.ops);
   const who = st.occ.map(i => G.players[i].name), seat = st.occ.length ? room.seats[st.occ[0]] : null;
   const label = `${name.replace(/&#\d+;/g, "'")}. ${st.shut ? 'Closed this round. ' : ''}${plain(full)}${who.length ? ` Occupied by ${who.join(' and ')}.` : ''}${s.owner !== undefined ? ` Owner: ${G.players[s.owner].name}.` : ''}`;
   const num = st.berth ? `<span class="num">${['I', 'II', 'III'][+id.slice(1) - 1]}</span>` : '';
@@ -328,7 +355,7 @@ function body() {
   if (tab === 'mine') { const pa = PATRONS[me.patron], sc = scorePlayer(G, G.me), av = supplyLeft(G);
     return `${resRow(me)}<p class="muted">In the supply: ${GOODS.map(x => icon(x, av[x])).join(' ')}</p>${G.opts.market ? markNote() : ''}<p class="muted">${me.crew} crew left, ${me.hand.length} intrigue card${me.hand.length === 1 ? '' : 's'}${me.mate ? ', you have the First Mate' : ''}${G.pilot?.next === G.me ? ', you have engaged the Harbour Pilot' : ''}.</p>`
       + `<h3>Quests in hand</h3>${ready(me.coms) || '<p class="muted">None. Visit the Quest Hall to take one.</p>'}`
-      + `<h3>Your patron (${me.revealed ? 'revealed' : 'secret'})</h3><div class="cd ksch patron"><b>${esc(pa.name)}</b>${pa.line ? ` <span class="muted">${esc(pa.line)}</span>` : ''}<br>${patronText(pa)}<br><small>If the game ended now you would score ${sc.total}, with ${sc.patron} from your patron.</small></div>`
+      + `<h3>Your patron (${me.revealed ? 'revealed' : 'secret'})</h3><div class="cd ksch patron"><b>${esc(pa.name)}</b>${pa.line ? ` <span class="muted">${esc(pa.line)}</span>` : ''}<br>${patronText(pa)}<br><small>If the game ended now you would score ${sc.total}: ${sc.renown} victory points, ${sc.patron} from your patron, ${sc.adventurers} for adventurers, ${sc.gold} for gold${G.opts.market ? `, ${sc.markers || 0} for ${me.markers} marker${me.markers === 1 ? '' : 's'} held` : ''}.</small></div>`
       + `<h3>Completed</h3>${me.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
   if (/^p\d+$/.test(tab)) { const i = +tab.slice(1), p = G.players[i];
     return `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${nm(i)}</b><span class="muted">House ${HOUSES[room.seats[i].color]}${room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} intrigue card${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed${p.mate ? ', has the First Mate' : ''}${G.pilot?.next === i ? ', has engaged the Harbour Pilot' : ''}.</p></div>`
@@ -414,7 +441,7 @@ function render() {
     app.innerHTML = `<div class="table"><div class="mapback" aria-hidden="true" style="background-image:url(${ART.images[1920]})"></div><div class="maplayer" aria-hidden="true"><img class="art" alt="" draggable="false" decoding="async" src="${ART.images[1920]}" style="${at([ART.x, ART.y, ART.w, ART.h])}"></div><section class="map" aria-label="City board"><div class="world"></div></section><div class="hudtop"><header class="bar"></header><nav class="who" aria-label="Players"></nav><div class="hudr"></div></div><aside class="left" aria-label="Sites and chat"><section class="lsites"></section>${feedBox()}</aside><div class="edgetrk"></div><div class="zoom"><button class="brass" data-a="zin" aria-label="Zoom in">+</button><button class="brass" data-a="zout" aria-label="Zoom out">-</button><button class="brass fit" data-a="fit">Fit</button></div><aside class="side" id="panel"><div class="now"></div><div class="tabs" role="tablist"></div><div class="body"></div>${feedBox()}</aside><footer class="hand" aria-label="Your intrigue cards"></footer></div>`; bindMap($('.map'));
   }
   $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span>${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `<span class="st">Extra crew from round ${EXTRA_CREW_ROUND}</span>` : ''}`;
-  $('.hudr').innerHTML = `<span class="clock" aria-label="Time left this turn" hidden></span><button class="brass" data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button><button class="brass" data-a="rules">Rules</button><button class="brass" data-a="leave">Leave</button>`; tick();
+  $('.hudr').innerHTML = `<span class="clock" aria-label="Time left this turn" hidden></span><button class="brass" data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button><button class="brass" data-a="sound" aria-pressed="${soundOn}" title="Chime when it is your turn">${soundOn ? 'Sound on' : 'Sound off'}</button><button class="brass" data-a="rules">Rules</button><button class="brass" data-a="leave">Leave</button>`; tick();
   $('.world').innerHTML = nodes(); $('.edgetrk').innerHTML = edgeTracks();
   $('.lsites').innerHTML = `<h3>Sites to build</h3>${pend()?.type === 'build' && myTurn() ? `<p class="hint">${site === null ? 'Click a site, then an empty building space on the map.' : 'Now click an empty building space on the map.'}</p>` : ''}${siteRow()}`;
   $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt() + prankNote();
@@ -429,6 +456,8 @@ function render() {
   $('.hand').classList.toggle('pick', ['play', 'discard'].includes(pend()?.type)); $('.hand').innerHTML = `<h3>${pend()?.type === 'play' ? 'Play one of these' : pend()?.type === 'discard' ? 'Discard one' : 'Your intrigue cards'}</h3>${G.players[G.me].hand.map(id => schemeCard(id, `data-a="scheme" data-id="${id}"`)).join('') || '<p class="muted">None. The Bell Tower and the Back Stair let you draw one.</p>'}`;
   if (!opened) { opened = true; cam.fitted = true; } frameStage(); motion();
   document.querySelectorAll('.feedlist').forEach(e => { const end = e.scrollHeight - e.scrollTop - e.clientHeight < 60; e.innerHTML = feed(); if (end) e.scrollTop = e.scrollHeight; });
+  const mine = myTurn() && G.step !== 'over'; if (mine && !wasMine) turnSignal(); wasMine = mine;
+  const now = G.step === 'over' ? null : actor(G); if (now !== lastActor && now !== null) $('.who .chip.on')?.classList.add('flash'); lastActor = now; // whoever's turn it is now: their chip flashes for everyone
   if (G.step === 'over' && !resultsShown) { resultsShown = true; results(); } if (G.step !== 'over' && resultsShown) { resultsShown = false; dlg.close(); }
 }
 
@@ -439,6 +468,7 @@ const actions = {
   leave: () => { dlg.innerHTML = `<h2>Leave room ${room.code}?</h2><p>Your seat is kept. To come back, enter the room code ${room.code} on the start screen or open the invite link.${G && G.step !== 'over' ? ' Until then you show as offline, and the host can play simple steps for you when it is your turn.' : ''}</p><div class="row" style="margin-top:16px"><button class="btn go" data-a="leaveok">Leave</button><button class="btn" data-a="close">Stay</button></div>`; if (!dlg.open) dlg.showModal(); },
   leaveok: () => { leftCode = room.code; dlg.close(); room = G = null; ends = null; resultsShown = false; opened = false; askKey = ''; history.replaceState(null, '', '/'); ws.close(); door(); },
   invite: async () => { const u = location.origin + '/?room=' + room.code; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { toast(u); } },
+  sound: () => { soundOn = !soundOn; store.set('sound', soundOn); if (soundOn) chime(); render(); },
   zin: () => centre(ZOOM.step), zout: () => centre(1 / ZOOM.step), fit: () => fit(true), drawer: () => { drawerOpen = !drawerOpen; store.set('drawer', drawerOpen); cam.fitted = true; render(); }, tab: d => { tab = d.k; if (!drawerOpen) { drawerOpen = true; store.set('drawer', true); cam.fitted = true; } render(); $('.body').scrollTop = 0; if (tab === 'log') { const f = $('.side .feedlist'); f.scrollTop = f.scrollHeight; } },
   spot: d => { const q = pend(); if (q) { if (targetable(d.id)) move(q.type === 'seed' ? { spot: d.id, good: seedGood } : { spot: d.id }); else if (q.type === 'seed' && !seedGood) toast('Choose an adventurer first'); return; } sel = sel === d.id ? null : d.id; render(); },
   scheme: d => {
