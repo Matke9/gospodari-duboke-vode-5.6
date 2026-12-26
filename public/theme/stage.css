@@ -87,7 +87,7 @@
 /* plaques and insets */
 .plaque,.inset{position:absolute;pointer-events:none}
 .plaque .ttl{position:absolute;left:0;right:0;top:9px;text-align:center;font:var(--fw-display) var(--fs-plaque-title)/1 var(--font-display);color:var(--c-ink)}
-.inset .art{position:absolute;inset:0;width:100%;height:100%;filter:drop-shadow(5px 8px 8px rgba(20,12,6,.5))}
+.maplayer .insetart{position:absolute;display:block;max-width:none;user-select:none;filter:drop-shadow(5px 8px 8px rgba(20,12,6,.5))} /* module inset artwork, in the map layer so it is not rebuilt with the board */
 .inset .nameplate{position:absolute;left:50%;top:-14px;transform:translateX(-50%);white-space:nowrap;padding:7px 28px 8px;font:var(--fw-display) var(--fs-region)/1 var(--font-display);color:var(--c-gold-pale);text-shadow:0 -1px 0 #000,0 1px 0 rgba(255,255,255,.12);background:linear-gradient(180deg,var(--c-metal-light) 0,var(--c-metal) 18%,var(--c-metal-dark) 100%);border:2px solid var(--c-ink);border-radius:3px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),inset 0 -2px 0 rgba(0,0,0,.45),0 4px 8px rgba(20,12,6,.5);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px)}
 
 /* locations */
