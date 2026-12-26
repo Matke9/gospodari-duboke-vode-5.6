@@ -44,7 +44,7 @@ export const LOC = {
 export const LANDMARK = {
   dock: [398, 320, 136, 158], // dock gatehouse, for Dockers' Gate
   counting: [816, 500, 190, 185], // domed counting house
-  bell: [1330, 476, 112, 190], // bell tower; brief: y 456, moved down 20 to clear the Commission Hall plaque
+  bell: [1330, 476, 112, 190], // bell tower; brief: y 456, moved down 20 to clear the Quest Hall plaque
   eel: [1786, 312, 138, 162], // stairway quay, for Eel Stairs
   pilot: [398, 612, 116, 180], // pilot's house
   lamp: [1560, 782, 210, 188], // lamp academy
@@ -53,7 +53,7 @@ export const LANDMARK = {
 
 // Plaque title band, and inner padding, for plaques that hold locations.
 export const PLAQUE = { title: 40, pad: 12, gap: 10 };
-// Commission Hall: a wide plaque with pointed ends; its name sits along the bottom.
+// Quest Hall: a wide plaque with pointed ends; its name sits along the bottom.
 export const HALL = { point: 44, padX: 56, top: 14, title: 40, gap: 10 };
 
 // n locations side by side inside a plaque. top and bottom: space kept above and below them; padX: at each end.
@@ -87,7 +87,7 @@ export const MARKER_TILES = (() => {
 // Round track: eight chipped stone tiles in a row filling BOX.roundTrack; its label and the extra-crew badge sit just below it.
 export const ROUND_TRACK = { tileW: 100, tileH: 84, gap: 8 };
 
-// Commission cards on offer: a row of four inside BOX.comCards. The hall plaque covers their lower edge.
+// Quest cards on offer: a row of four inside BOX.comCards. The hall plaque covers their lower edge.
 export const COM_GAP = 10;
 
 

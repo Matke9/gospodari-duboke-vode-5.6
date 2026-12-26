@@ -2,15 +2,15 @@
 // so what a card says and what the engine does cannot drift apart.
 export const GOODS = ['dockhand', 'smuggler', 'navigator', 'scholar']; // the four adventurer types
 export const COMMON = ['dockhand', 'smuggler'], SCARCE = ['navigator', 'scholar'];
-export const TRADES = { works: 'Works', salvage: 'Salvage', trade: 'Trade', lore: 'Lore', shadow: 'Shadow' };
+export const TRADES = { works: 'Piety', salvage: 'Warfare', trade: 'Commerce', lore: 'Arcana', shadow: 'Skullduggery' }; // keys stay as saved; values are the quest types shown
 export const HOUSES = ['Heron', 'Otter', 'Pike', 'Cormorant', 'Eel', 'Crab', 'Swan', 'Newt']; // one per piece a player can pick
 export const TIMERS = [0, 30, 60, 90, 120, 180]; // seconds per turn, 0 is off
-export const ROWS = { com: 4, site: 3 }; // commissions and sites on display
+export const ROWS = { com: 4, site: 3 }; // quests and sites on display
 export const HARBOUR = ['q1', 'q2', 'q3']; // berths fill in this order
 // Markers: a limited supply on a track. Once it is empty, each marker you should take costs EMPTY_TRACK renown at once.
 export const TRACK = 25, EMPTY_TRACK = 10;
 export const MODULES = {
-  vaults: { name: 'The Drowned Vaults', text: 'A separate board, larger commissions and three patrons. Its sites leave adventurers or gold on locations for whoever goes there next, and draw and play more schemes.' },
+  vaults: { name: 'The Drowned Vaults', text: 'A separate board, larger quests and three patrons. Its sites leave adventurers or gold on locations for whoever goes there next, and draw and play more intrigue cards.' },
   market: { name: 'The Brackwater Market', text: 'A separate board of rich deals that hand you markers. The supply of markers is limited, and every marker taken from it makes each marker cost more at the end.' },
 };
 // The sixth seat and the long game come with the expansion, so they need at least one module.
@@ -19,9 +19,9 @@ export const expansion = o => !!(o.vaults || o.market);
 // ---------- Locations: each holds one crew. Boards: city, vaults, market ----------
 const g = o => ['gain', o];
 export const SPOTS = {
-  purse:    { name: "Purser's Desk", group: 'Commission Hall', x: 560, y: 240, ops: [['com', 1], g({ gold: 2 })] },
-  stair:    { name: 'Back Stair', group: 'Commission Hall', x: 780, y: 240, ops: [['com', 1], ['draw', 1]] },
-  notice:   { name: 'Notice Board', group: 'Commission Hall', x: 1000, y: 240, ops: [['refresh'], ['com', 1]] },
+  purse:    { name: "Purser's Desk", group: 'Quest Hall', x: 560, y: 240, ops: [['com', 1], g({ gold: 2 })] },
+  stair:    { name: 'Back Stair', group: 'Quest Hall', x: 780, y: 240, ops: [['com', 1], ['draw', 1]] },
+  notice:   { name: 'Notice Board', group: 'Quest Hall', x: 1000, y: 240, ops: [['refresh'], ['com', 1]] },
   bell:     { name: 'Bell Tower', x: 1250, y: 240, ops: [['first'], ['draw', 1]] },
   dock:     { name: "Dockers' Gate", x: 560, y: 400, ops: [g({ dockhand: 2 })] },
   eel:      { name: 'Eel Stairs', x: 780, y: 400, ops: [g({ smuggler: 2 })] },
@@ -49,7 +49,7 @@ for (let i = 0; i < 24; i++) PLOTS['o' + (i + 1)] = { x: 300 + (i % 6) * 230, y:
 export const MAX_SITES = 9; // nobody may own more sites than this
 export const BOARDS = { city: { x: 300, y: 0, w: 1400, h: 1090 }, market: { x: 10, y: 230, w: 250, h: 570 }, vaults: { x: 1740, y: 230, w: 250, h: 570 } };
 
-// ---------- Commissions ----------
+// ---------- Quests ----------
 const WORTH = { dockhand: 1, smuggler: 1, navigator: 2, scholar: 2, gold: 0.5, renown: 0.5 };
 const worth = o => Object.entries(o).reduce((n, [k, v]) => n + WORTH[k] * v, 0);
 const opsWorth = ops => ops.reduce((n, [k, a, b]) => n + (k === 'gain' ? worth(a) : k === 'any' ? a * 1.5 : k === 'mark' ? -2.5 * a : k === 'clear' || k === 'box' ? 1.5 * a : k === 'stash' || k === 'pile' || k === 'plant' || k === 'handOver' ? 0 : k === 'build' ? 3 : k === 'crew' ? 3 : k === 'mate' ? 6 : k === 'steal' ? (a === 'goods' ? b : worth({ [a]: b })) : a || 1), 0);
@@ -59,7 +59,7 @@ const c = (trade, name, cost, reward = [], perk = null, mod = null) => {
   const renown = Math.max(2, Math.round(v * 2 + (v > 8 ? 4 : 0) - opsWorth(reward) * 1.5 - (perk ? 5 : 0)));
   COMMISSIONS[(mod ? mod[0] : 'b') + Object.keys(COMMISSIONS).length] = { name, trade, cost, reward, perk, renown, mod };
 };
-// Base commissions, from the card list. Renown is printed on the card, not computed. The id is "b" + the card number.
+// Base quests, from the card list. Renown is printed on the card, not computed. The id is "b" + the card number.
 const bc = (no, trade, cost, renown, reward = [], perk = null) => { COMMISSIONS['b' + no] = { no, name: `Commission ${no}`, trade, cost, reward, perk, renown, mod: null }; };
 bc(10, 'trade', { navigator: 1, smuggler: 3, scholar: 1, gold: 8 }, 25);
 bc(37, 'works', { navigator: 1, dockhand: 3, smuggler: 1 }, 8, [g({ gold: 4 })]);
@@ -121,7 +121,7 @@ bc(48, 'lore', { navigator: 1, scholar: 2 }, 8, [], { done: 'lore', give: { reno
 bc(36, 'salvage', { dockhand: 1, smuggler: 2, scholar: 1, gold: 6 }, 10, [g({ smuggler: 4 })]);
 bc(18, 'trade', { navigator: 1, dockhand: 1, smuggler: 1, gold: 4 }, 9, [g({ smuggler: 4 })]);
 bc(45, 'works', { dockhand: 3, scholar: 1 }, 4, [g({ dockhand: 1, scholar: 1 })]);
-// Module commissions, from the card list. Ids: "m" or "v" + the card number. `spent` pays extra for each adventurer of a kind spent on the card.
+// Module quests, from the card list. Ids: "m" or "v" + the card number. `spent` pays extra for each adventurer of a kind spent on the card.
 const mc = (mod, no, trade, cost, renown, reward = [], perk = null, spent = null) => { COMMISSIONS[mod[0] + no] = { no, name: `${mod === 'market' ? 'Brackwater' : 'Vaults'} commission ${no}`, trade, cost, reward, perk, renown, mod, ...(spent ? { spent } : {}) }; };
 const bw = (...a) => mc('market', ...a), dv = (...a) => mc('vaults', ...a);
 const spotPerk = (spot, give) => ({ spot, maybe: [g(give), ['mark', 1]] });
@@ -186,7 +186,7 @@ dv(8, 'trade', { dockhand: 2, smuggler: 4, scholar: 2, gold: 10 }, 13, [['buildR
 dv(16, 'salvage', { navigator: 1, dockhand: 1, smuggler: 1, scholar: 1 }, 12, [['maybe', [g({ renown: 10 })], { smuggler: 4 }]]);
 dv(20, 'works', { navigator: 3, smuggler: 3 }, 8, [g({ dockhand: 6 })]);
 
-// Summons: obligatory commissions handed out by schemes. They block every other commission until done.
+// Summons: obligatory quests handed out by intrigue cards. They block every other quest until done.
 const summons = (no, cost, renown) => { COMMISSIONS['s' + no] = { no, name: `Summons ${no}`, trade: null, cost, reward: [], perk: null, renown, mod: null, summons: true }; };
 summons(45, { dockhand: 2, scholar: 1 }, 2);
 summons(46, { dockhand: 1, smuggler: 1, scholar: 1 }, 2);
@@ -203,7 +203,7 @@ msum('vaults', 23, { smuggler: 2, scholar: 1 }, 0, [['draw', 1]]);
 msum('vaults', 24, { navigator: 1, dockhand: 2 }, 0, [['draw', 1]]);
 msum('vaults', 25, { navigator: 1, scholar: 1 }, 0, [['draw', 1]]);
 
-// ---------- Sites players can build. Flexible adventurers come mostly from here and from schemes ----------
+// ---------- Sites players can build. Flexible adventurers come mostly from here and from intrigue cards ----------
 export const SITES = {};
 const s = (name, cost, ops, toll, mod = null) => { SITES[(mod ? mod[0] : 'b') + Object.keys(SITES).length] = { name, cost, ops, toll, mod }; };
 // Base sites. `pile` is put on the site when it is built and again at the start of every round; its visitor takes it all.
@@ -259,12 +259,12 @@ s('Brackwater site 11', 8, [g({ dockhand: 3, smuggler: 3 }), ['mark', 1]], { doc
 // Gains a marker from the track when built and at the start of every round.
 s('Brackwater site 3', 3, [['collect']], { renown: 2 }, 'market');
 
-// ---------- Schemes (one copy of each). Every one changes the game state ----------
+// ---------- Intrigue cards (one copy of each). Every one changes the game state ----------
 export const SCHEMES = {};
 // Luck and chaos: serious mode leaves these out. The card list has none at the moment; serious mode still turns pranks off.
 export const SILLY = [];
-const k = (name, ops, mod = null) => { const id = (mod ? mod[0] : 'b') + Object.keys(SCHEMES).length; if (SCHEMES[id]) throw new Error('Duplicate scheme id ' + id); SCHEMES[id] = { name, ops, mod }; };
-// Base schemes, from the card list. One id per copy: "b" + the card number. A range in the card list ("Scheme 1-2") means copies of one scheme,
+const k = (name, ops, mod = null) => { const id = (mod ? mod[0] : 'b') + Object.keys(SCHEMES).length; if (SCHEMES[id]) throw new Error('Duplicate intrigue card id ' + id); SCHEMES[id] = { name, ops, mod }; };
+// Base intrigue cards, from the card list. One id per copy: "b" + the card number. A range in the card list ("Scheme 1-2") means copies of one intrigue card,
 // each named by its own number ("Scheme 1", "Scheme 2"). Pass the name without the number.
 const bk = (name, nos, ops) => { for (const no of nos) SCHEMES['b' + no] = { no, name: `${name} ${no}`, ops, mod: null }; };
 const rng = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
@@ -293,9 +293,9 @@ bk('Scheme', rng(38, 39), [['seekAny']]);
 bk('Scheme', rng(40, 41), [g({ gold: 4 }), ['gift', { gold: 2 }]]);
 bk('Scheme', [42], [g({ navigator: 1 }), ['offer', { navigator: 1 }, { renown: 5 }]]);
 bk('Scheme', rng(43, 44), [g({ gold: 4 }), ['offer', { gold: 4 }, { renown: 4 }]]);
-// Summons cards sit in the scheme deck; playing one serves that summons to a rival.
+// Summons cards sit in the intrigue card deck; playing one serves that summons to a rival.
 for (const no of rng(45, 50)) bk('Summons', [no], [['summon', 's' + no]]);
-// Module schemes, from the card list. Ids: "m" or "v" + the card number. `harm` marks effects Vaults scheme 14 protects against.
+// Module intrigue cards, from the card list. Ids: "m" or "v" + the card number. `harm` marks effects Vaults scheme 14 protects against.
 const mk = (mod, name, nos, ops) => { for (const no of nos) SCHEMES[mod[0] + no] = { no, name: `${name} ${no}`, ops, mod }; };
 const bs = (name, nos, ops) => mk('market', name, nos, ops), vs = (name, nos, ops) => mk('vaults', name, nos, ops);
 const deal = (mine, theirs) => [g(mine), ['mark', 1], ['othersMaybe', [g(theirs), ['mark', 1]]]];
@@ -340,7 +340,7 @@ vs('Vaults scheme', [19], [g({ gold: 5 }), ['stash', { gold: 2 }, 2]]);
 vs('Vaults scheme', rng(20, 21), [['drawPlay', 2]]);
 vs('Vaults scheme', [22], [['giveFor', { scholar: 1 }, { renown: 8 }]]);
 vs('Vaults summons', [25], [['summon', 'vs25']]);
-// Effects that harm a rival who has not agreed to it. Vaults scheme 14 makes its player immune to these from rivals' schemes, and to summons.
+// Effects that harm a rival who has not agreed to it. Vaults scheme 14 makes its player immune to these from rivals' intrigue cards, and to summons.
 export const HARMFUL = ['tax', 'stealOne', 'stealMix', 'mug', 'spy', 'summon', 'passSummons', 'seize', 'markRich', 'raze', 'shove'];
 // Pranks: a lobby option. They change what somebody sees, never what is legal.
 k('Dizzy Spell', [['prank', 'spin'], ['any', 1]]);
@@ -385,11 +385,11 @@ export const PATRONS = {
   v2: vp('Vaults patron 2', '', ['vcom', 4], ['vsite', 4]),
   v3: vp('Vaults patron 3', '', ['big', 5]),
 };
-export const RULE_TEXT = { works: 'Works {com}', salvage: 'Salvage {com}', trade: 'Trade {com}', lore: 'Lore {com}', shadow: 'Shadow {com}', sites: 'site you own',
+export const RULE_TEXT = { works: 'Piety {com}', salvage: 'Warfare {com}', trade: 'Commerce {com}', lore: 'Arcana {com}', shadow: 'Skullduggery {com}', sites: 'site you own',
   cleared: '{marker} you discarded or sent out of the game', held: '{marker} you hold at the end', mcom: 'Brackwater Market {com} you completed', msite: 'Brackwater Market site you own',
   schemes: '{scheme} you played', mvisit: 'crew you sent to a Brackwater Market location',
   vcom: 'Drowned Vaults {com} you completed', vsite: 'Drowned Vaults site you own', stashed: 'adventurer, {gold} pile or {marker} you left on a location',
-  bestTrade: '{com} of one trade you completed, chosen at the end (the best one counts)', done: '{com} you completed (not summons)', big: '{com} you completed worth at least {10 renown}' };
+  bestTrade: '{com} of one type you completed, chosen at the end (the best one counts)', done: '{com} you completed (not summons)', big: '{com} you completed worth at least {10 renown}' };
 // Adventurers of each kind. The caravan tokens of the modules (4 per kind, worth 5 each) add 20 more of each.
 export const SUPPLY = 25, CARAVANS = 20;
 
@@ -417,7 +417,7 @@ export function describe(ops) {
     pile: () => 'Take everything piled on this site', plant: () => 'Put {1 marker} of yours on a location for whoever goes there next',
     handOver: () => 'Return {1 any}; the owner gains it', 
     collect: () => 'Take every {marker} on this site. For each one, you may take back one of your crews placed this round to use again',
-    per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', built: 'site in play', done: '{com} you have completed', kinds: 'different trade you have completed' }[a]}`,
+    per: () => `Gain ${list(b)} for each ${{ sites: 'site you own', built: 'site in play', done: '{com} you have completed', kinds: 'different type you have completed' }[a]}`,
     under: () => `Gain {${b} any}, or {${a} any} if nobody has less renown than you`, retrieve: () => a ? `Take back up to ${a} crews you placed this round (not in the harbour)` : 'Take back a crew you placed this round (not one in the harbour)',
     levy: () => `Each rival loses up to {${a} gold}`, stealScheme: () => 'Take a random {scheme} from a rival',
     summon: () => `Give a rival the summons "${COMMISSIONS[a].name}" (${list(COMMISSIONS[a].cost)}). They must complete it before any other {com}`,
@@ -430,9 +430,9 @@ export function describe(ops) {
     raze: () => a === 'any' ? 'Discard any site with no crew on it, paying its cost to its owner if that is not you, then build a site from the row for free' : 'Discard a site you own that has no crew on it, then build a site from the row for free',
     offer: () => `Each rival may, once, give you ${list(a)} to gain ${list(b)}`,
     rowSite: () => 'Place 1 of your unplaced crews on a site in the row and use it as if you owned it',
-    seekAny: () => 'Choose a trade. Reveal {com} from the deck until one of that trade; keep it and discard the rest',
+    seekAny: () => 'Choose a quest type. Reveal {com} from the deck until one of that type; keep it and discard the rest',
     seek: () => `Reveal {com} until a ${TRADES[a]} one; keep it and discard the rest`,
-    othersPay: () => `Each rival returns {${a} any} to the supply`, comAll: () => 'Take every {com} on offer at the Commission Hall',
+    othersPay: () => `Each rival returns {${a} any} to the supply`, comAll: () => 'Take every {com} on offer at the Quest Hall',
     drawPlay: () => `Draw {${a} scheme}, one at a time; you may play each as you draw it`,
     maybe: () => `You may ${b ? `pay ${list(b)} to ` : ''}${describe(a).replace(/\.$/, '').replace(/\. (.)/g, (m, x) => ` and ${x.toLowerCase()}`).replace(/^./, x => x.toLowerCase())}`,
     buildRow: () => 'Build every site on offer for free', morePlay: () => `You may play up to {${a} scheme}`,
@@ -442,8 +442,8 @@ export function describe(ops) {
     passSummons: () => 'Give one of your uncompleted summons to a rival holding at least {1 marker}', seize: () => 'Take ownership of a site a rival owns',
     ifLeast: () => `Gain ${list(a)} if every rival holds more {marker} than you`, boxTrack: () => `Send {${a} marker} from the track out of the game`,
     giveFor: () => `Give a rival ${list(a)} of yours and gain ${list(b)}`, stealMix: () => `Choose a rival and take ${a.map(list).join(', or ')} from them`,
-    mug: () => `Choose a rival: take {1 any} and {${a} gold} from them, then give them this scheme`, othersDraw: () => `Each rival draws {${a} scheme}`,
-    shove: () => "Move a rival's crew to an unoccupied location; they may use it", immune: () => 'Reveal your patron and discard your summons. For the rest of the game, rivals\' harmful schemes and summons cannot affect you',
+    mug: () => `Choose a rival: take {1 any} and {${a} gold} from them, then give them this intrigue card`, othersDraw: () => `Each rival draws {${a} scheme}`,
+    shove: () => "Move a rival's crew to an unoccupied location; they may use it", immune: () => 'Reveal your patron and discard your summons. For the rest of the game, rivals\' harmful intrigue cards and summons cannot affect you',
     comTop: () => 'Take the top {1 com} of the deck', buildTop: () => 'Build the top site of the stack for free', gift: () => `A rival of your choice gains ${list(a)}`,
     duel: () => `Roll a die against a rival. The winner takes up to {${a} gold} from the loser. Ties do nothing`,
   })[op]()).join('. ') + (ops.length ? '.' : '');
@@ -456,11 +456,11 @@ export function describePerk(p) {
   if (p.bell) return `Standing: whenever anyone places at the ${SPOTS.bell.name}, you and that player each gain ${list(p.bell)}.`;
   if (p.harbour) return `Standing: when you place a crew at Whisper Harbour, you may play up to {${p.harbour} scheme} more; if you do, take {1 marker}.`;
   if (p.took) return `Standing: when you take a ${TRADES[p.took]} {com}, gain ${list(p.give)}.`;
-  if (p.rowFinish) return 'Standing: you may complete {com} on offer at the Commission Hall as if you held them.';
+  if (p.rowFinish) return 'Standing: you may complete {com} on offer at the Quest Hall as if you held them.';
   if (p.ownToll) return "Standing: when you place a crew on a site you own, you also gain its owner's share.";
   if (p.rowPlace) return 'Standing: once per round, you may place a crew on a site on offer and use it as if you owned it.';
   if (p.refund) return 'Standing: when you complete another {com}, you may take back {1 any} you spent on it.';
-  if (p.playDraw) return 'Standing: after an action that lets you play schemes, draw {1 scheme}; you may play it at once.';
+  if (p.playDraw) return 'Standing: after an action that lets you play intrigue cards, draw {1 scheme}; you may play it at once.';
   if (p.on === 'clear' && p.maybe) return `Standing: ${turn}when you return markers to the track, you may return {1 marker} more.`;
   if (p.ops) return `Standing: when you build a site, ${describe(p.ops).replace(/\.$/, '').replace(/^./, x => x.toLowerCase())}.`;
   if (p.join) return 'Standing: once per round, you may place a crew on a location that holds a rival\'s crew.';
@@ -468,7 +468,7 @@ export function describePerk(p) {
   const when = p.done ? `you complete another ${TRADES[p.done]} {com}` : { build: 'you build a site', scheme: 'you play {1 scheme}', stash: 'you put something on a location', mark: 'you take {1 marker}' }[p.on] || `you gain {1 ${p.on}} or more`;
   return `Standing: ${turn}when ${when}, ${p.give.draw && Object.keys(p.give).length === 1 ? `draw {${p.give.draw} scheme}` : `gain ${list(p.give)}`}.`;
 }
-// Everything a commission does beyond its cost: rewards, standing perk, and extras for what was spent.
+// Everything a quest does beyond its cost: rewards, standing perk, and extras for what was spent.
 export const comText = c => [describe(c.reward), describePerk(c.perk), ...Object.entries(c.spent || {}).map(([x, v]) => `${v.draw ? `Draw {${v.draw} scheme}` : `Gain ${list(v)}`} for each {${x}} spent on it.`)].filter(Boolean).join(' ');
 export const describeToll = t => Array.isArray(t) ? describe(t).replace(/\.$/, '') : list(t);
 export const describePatron = p => p.rules.map(([r, v]) => `{${v} renown} per ${RULE_TEXT[r]}`).join('. ') + '.';

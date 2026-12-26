@@ -236,7 +236,7 @@ test('the Drowned Vaults: 30 commissions, 25 schemes, 12 sites, and its three lo
   assert.equal(n(COMMISSIONS, 'vaults'), 30); assert.equal(n(SCHEMES, 'vaults'), 25); assert.equal(n(SITES, 'vaults'), 12);
   assert.deepEqual(SPOTS.salvors.ops, [['draw', 2]]); assert.deepEqual(SPOTS.bellDive.ops, [['com', 1], ['play']]);
   let S = newGame(['A', 'B'], { vaults: true }, 5); const me = actor(S); S.players[me].hand = [];
-  assert.match(whyNot(S, me, 'bellDive'), /schemes/);
+  assert.match(whyNot(S, me, 'bellDive'), /intrigue cards/);
   S = act(S, me, { spot: 'wreck' }); assert.equal(S.pending.type, 'choose'); S = act(S, me, { option: 1 });
   assert.equal(S.players[me].res.dockhand, 1); assert.equal(S.players[me].res.smuggler, 1);
 });

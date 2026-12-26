@@ -107,11 +107,11 @@ function opsBlock(S, pi, ops) {
     if (op === 'pay') { if (gold < a.gold) return `Needs ${a.gold} gold`; gold -= a.gold; }
     if (op === 'payAny' && goodsOf(p) < a) return `Needs ${a} adventurers`;
     if (op === 'handOver' && !goodsOf(p)) return 'Needs 1 adventurer to return';
-    if (op === 'play' && p.hand.length < plays) return plays > 1 ? `You need ${plays} schemes` : 'You have no schemes';
+    if (op === 'play' && p.hand.length < plays) return plays > 1 ? `You need ${plays} intrigue cards` : 'You have no intrigue cards';
     if (op === 'build' && !canBuild(S, pi, gold, a)) return sitesOf(S, pi) >= MAX_SITES ? `You already own ${MAX_SITES} sites` : 'You cannot afford any site';
     if (op === 'seed' && goodsOf(p) < a) return `Needs ${a} adventurers`;
     if (op === 'clearCost' && p.markers < a) return `Needs ${a} marker${a > 1 ? 's' : ''} to return`;
-    if (op === 'dropCom' && !p.coms.some(i => !COMMISSIONS[i].summons)) return 'You hold no commission to discard';
+    if (op === 'dropCom' && !p.coms.some(i => !COMMISSIONS[i].summons)) return 'You hold no quest to discard';
     if (op === 'copy' && !copyable(S).length) return 'Nothing to copy yet';
   }
   return null;
@@ -160,7 +160,7 @@ function perks(S, pi, event) {
 const perkKey = (S, kind) => kind === 'turn' ? 't' + (S.turnNo || 0) : S.round;
 const usedPerk = (S, p, id, kind = 'round') => (p.once || {})[id] === perkKey(S, kind);
 const usePerk = (S, p, id, kind = 'round') => { (p.once ||= {})[id] = perkKey(S, kind); };
-// Taking a commission of a trade can pay out through a perk.
+// Taking a quest of a trade can pay out through a perk.
 function tookCom(S, pi, id) {
   for (const d of S.players[pi].done) { const k = COMMISSIONS[d].perk; if (k?.took && k.took === COMMISSIONS[id].trade) { gain(S, pi, k.give, true); log(S, pi, `gains ${list(k.give)} from "${COMMISSIONS[d].name}"`); } }
 }
@@ -172,7 +172,7 @@ export function rowPlaces(S, pi) {
   if (id === undefined || p.crew <= 0 || S.pilotDue || S.pending) return [];
   return S.siteRow.map((_, i) => i).filter(i => !opsBlock(S, pi, SITES[S.siteRow[i]].ops));
 }
-// The completed commission whose once-per-round perk lets pi place on a location an opponent holds, if it is unused this round.
+// The completed quest whose once-per-round perk lets pi place on a location an opponent holds, if it is unused this round.
 const joinPerk = (S, pi) => { const p = S.players[pi]; return p.done.find(i => COMMISSIONS[i].perk?.join && !usedPerk(S, p, i)) ?? null; };
 // Adventurers are limited: those held by players, left on locations or piled on sites are not in the supply.
 export const supplyCap = S => SUPPLY + (expansion(S.opts) ? CARAVANS : 0);
@@ -200,11 +200,11 @@ function draw(S, pi, n) {
     if (!S.schemeDeck.length) break;
     S.players[pi].hand.push(S.schemeDeck.pop());
   }
-  if (got) log(S, pi, `draws ${got} scheme${got > 1 ? 's' : ''}`);
+  if (got) log(S, pi, `draws ${got} intrigue card${got > 1 ? 's' : ''}`);
 }
 const ask = (S, p, type, extra = {}) => { S.pending = { p, type, ...extra }; };
 const rivals = (S, pi, f) => S.players.map((_, i) => i).filter(i => i !== pi && f(S.players[i]));
-// Rivals a harmful scheme or a summons can reach: Vaults scheme 14 protects its player for the rest of the game.
+// Rivals a harmful intrigue card or a summons can reach: Vaults scheme 14 protects its player for the rest of the game.
 const victims = (S, pi, f = () => true) => rivals(S, pi, x => !x.immune && f(x));
 function refresh(S) { S.comDeck = shuffle(S, [...S.comDeck, ...S.comRow]); S.comRow = S.comDeck.splice(0, ROWS.com); }
 
@@ -257,7 +257,7 @@ function exec(S, pi, [op, a, b, c, d]) {
     }
     case 'draft': {
       const cards = S.comDeck.splice(-Math.min(S.players.length, S.comDeck.length)).reverse();
-      if (cards.length) { log(S, pi, `draws ${cards.length} commission${cards.length > 1 ? 's' : ''} to pass around`); ask(S, pi, 'draft', { cards }); } else log(S, pi, 'finds the commission deck empty'); break;
+      if (cards.length) { log(S, pi, `draws ${cards.length} quest${cards.length > 1 ? 's' : ''} to pass around`); ask(S, pi, 'draft', { cards }); } else log(S, pi, 'finds the quest deck empty'); break;
     }
     case 'othersAny': for (const i of rivals(S, pi, () => true).reverse()) push(S, i, [['anyQuiet', a]], true); break;
     case 'anyQuiet': { const av = supplyLeft(S); if (GOODS.some(x => av[x] > 0)) ask(S, pi, 'any', { n: a, quiet: true }); break; }
@@ -280,7 +280,7 @@ function exec(S, pi, [op, a, b, c, d]) {
     case 'seekAny': ask(S, pi, 'choose', { options: Object.keys(TRADES).map(t => [['seek', t]]) }); break;
     case 'seek': {
       let got = null, n = 0; while (S.comDeck.length) { const id = S.comDeck.pop(); if (COMMISSIONS[id].trade === a) { got = id; break; } S.comDiscard.push(id); n++; }
-      if (got) { p.coms.push(got); tookCom(S, pi, got); } log(S, pi, `reveals ${n + (got ? 1 : 0)} commission${n + (got ? 1 : 0) === 1 ? '' : 's'}${got ? ` and keeps "${COMMISSIONS[got].name}"` : ` without finding a ${TRADES[a]} one`}`); break;
+      if (got) { p.coms.push(got); tookCom(S, pi, got); } log(S, pi, `reveals ${n + (got ? 1 : 0)} quest${n + (got ? 1 : 0) === 1 ? '' : 's'}${got ? ` and keeps "${COMMISSIONS[got].name}"` : ` without finding a ${TRADES[a]} one`}`); break;
     }
     case 'maybe': {
       const [ops, cost, perk, kind] = [a, b, c, d];
@@ -292,7 +292,7 @@ function exec(S, pi, [op, a, b, c, d]) {
     case 'othersPay': for (const i of rivals(S, pi, x => goodsOf(x) > 0).reverse()) push(S, i, [['payAny', a]], true); break;
     case 'comAll': {
       const got = S.comRow.splice(0); p.coms.push(...got); while (S.comRow.length < ROWS.com && S.comDeck.length) S.comRow.push(S.comDeck.pop());
-      if (got.length) log(S, pi, `takes every commission on offer (${got.length})`); for (const id of got) tookCom(S, pi, id); break;
+      if (got.length) log(S, pi, `takes every quest on offer (${got.length})`); for (const id of got) tookCom(S, pi, id); break;
     }
     case 'buildRow': push(S, pi, S.siteRow.map(id => ['buildRowOne', id]), true); break;
     case 'buildRowOne': if (S.siteRow.includes(a) && freePlots(S).length && sitesOf(S, pi) < MAX_SITES) ask(S, pi, 'buildTop', { site: a, from: 'row', targets: freePlots(S) }); break;
@@ -322,9 +322,9 @@ function exec(S, pi, [op, a, b, c, d]) {
     }
     case 'immune': {
       p.immune = true; p.revealed = true; const due = p.coms.filter(i => COMMISSIONS[i].summons); p.coms = p.coms.filter(i => !COMMISSIONS[i].summons);
-      log(S, pi, `reveals their patron, ${PATRONS[p.patron].name}${due.length ? `, discards ${due.length} summons` : ''}, and can no longer be harmed by rivals' schemes or summons`); break;
+      log(S, pi, `reveals their patron, ${PATRONS[p.patron].name}${due.length ? `, discards ${due.length} summons` : ''}, and can no longer be harmed by rivals' intrigue cards or summons`); break;
     }
-    case 'comTop': if (S.comDeck.length) { const id = S.comDeck.pop(); p.coms.push(id); log(S, pi, `takes the commission "${COMMISSIONS[id].name}" from the deck`); tookCom(S, pi, id); } else log(S, pi, 'finds the commission deck empty'); break;
+    case 'comTop': if (S.comDeck.length) { const id = S.comDeck.pop(); p.coms.push(id); log(S, pi, `takes the quest "${COMMISSIONS[id].name}" from the deck`); tookCom(S, pi, id); } else log(S, pi, 'finds the quest deck empty'); break;
     case 'buildTop': {
       if (!S.siteDeck.length) { log(S, pi, 'finds the site stack empty'); break; }
       if (sitesOf(S, pi) >= MAX_SITES || !freePlots(S).length) { log(S, pi, 'cannot build'); break; }
@@ -350,14 +350,14 @@ function exec(S, pi, [op, a, b, c, d]) {
     }
     case 'under': ask(S, pi, 'any', { n: S.players.some(x => x.res.renown < p.res.renown) ? b : a }); break;
     case 'retrieve': { const t = retrievable(S, pi); if (t.length) ask(S, pi, 'retrieve', a ? { targets: t, left: a, optional: true } : { targets: t }); break; }
-    case 'refresh': refresh(S); log(S, pi, 'replaces the commissions on offer'); break;
+    case 'refresh': refresh(S); log(S, pi, 'replaces the quests on offer'); break;
     case 'levy': for (const i of rivals(S, pi, () => true)) S.players[i].res.gold -= Math.min(a, S.players[i].res.gold); log(S, pi, `makes each rival lose up to {${a} gold}`); break;
     case 'stealScheme': { const t = rivals(S, pi, x => x.hand.length > 0); if (t.length) ask(S, pi, 'stealScheme', { targets: t }); break; }
     case 'summon': { const t = victims(S, pi, x => !COMMISSIONS[a].needMark || x.markers > 0); if (t.length) ask(S, pi, 'summon', { card: a, targets: t }); else log(S, pi, 'finds nobody to serve the summons'); break; }
     case 'prank': ask(S, pi, 'prank', { prank: a, turns: b ?? null, targets: rivals(S, pi, () => true) }); break;
     case 'prankAll': for (const i of rivals(S, pi, () => true)) addPrank(S, pi, i, a, b); log(S, pi, 'plays a prank on every rival'); break;
     case 'gull': { const i = rnd(S, S.players.length), x = takeGood(S, S.players[i]); log(S, null, `A gull swoops at ${S.players[i].name} and ${x ? `leaves with {1 ${x}}` : 'finds nobody worth carrying off'}.`); break; }
-    case 'passHands': { const h = S.players.map(x => x.hand); S.players.forEach((x, i) => { x.hand = h[(i + h.length - 1) % h.length]; }); log(S, pi, 'makes everyone pass their schemes to the next player'); break; }
+    case 'passHands': { const h = S.players.map(x => x.hand); S.players.forEach((x, i) => { x.hand = h[(i + h.length - 1) % h.length]; }); log(S, pi, 'makes everyone pass their intrigue cards to the next player'); break; }
     case 'random': { const got = {}; for (let i = 0; i < a; i++) { const x = GOODS[rnd(S, 4)]; got[x] = (got[x] || 0) + 1; } log(S, pi, `opens a crate and gains ${list(gain(S, pi, got))}`); break; }
     case 'duel': ask(S, pi, 'duel', { n: a, targets: rivals(S, pi, () => true) }); break;
     default: throw new Error('Unknown effect ' + op);
@@ -434,12 +434,12 @@ function resolve(S, pi, m) {
     }
     case 'com': {
       const id = fromRow(S.comRow, m.index); p.coms.push(id); if (S.comDeck.length) S.comRow.push(S.comDeck.pop());
-      S.pending = null; log(S, pi, `takes the commission "${COMMISSIONS[id].name}"`); tookCom(S, pi, id); if (q.left > 1) push(S, pi, [['com', q.left - 1, q.quick]], true); else if (q.quick) push(S, pi, [['quick', id, q.quick]], true); break;
+      S.pending = null; log(S, pi, `takes the quest "${COMMISSIONS[id].name}"`); tookCom(S, pi, id); if (q.left > 1) push(S, pi, [['com', q.left - 1, q.quick]], true); else if (q.quick) push(S, pi, [['quick', id, q.quick]], true); break;
     }
     case 'play': {
-      const i = p.hand.indexOf(m.card); need(i >= 0, 'That scheme is not in your hand'); if (q.only) need(m.card === q.only, 'Only the scheme just drawn'); p.hand.splice(i, 1); S.schemeDiscard.push(m.card); p.stats.schemes++;
+      const i = p.hand.indexOf(m.card); need(i >= 0, 'That intrigue card is not in your hand'); if (q.only) need(m.card === q.only, 'Only the intrigue card just drawn'); p.hand.splice(i, 1); S.schemeDiscard.push(m.card); p.stats.schemes++;
       if (q.more && !q.marked) { takeMarks(S, pi, 1); const c = S.queue.find(x => x.p === pi && x.op[0] === 'morePlay'); if (c) c.op[2] = true; }
-      S.pending = null; log(S, pi, `plays the scheme "${SCHEMES[m.card].name}"`); perks(S, pi, 'scheme'); push(S, pi, SCHEMES[m.card].ops, true); break;
+      S.pending = null; log(S, pi, `plays the intrigue card "${SCHEMES[m.card].name}"`); perks(S, pi, 'scheme'); push(S, pi, SCHEMES[m.card].ops, true); break;
     }
     case 'build': {
       need(Number.isInteger(m.index) && S.siteRow[m.index] !== undefined, 'Choose a site'); need(own(PLOTS, m.plot) && !S.plots[m.plot], 'Choose an empty building space');
@@ -467,13 +467,13 @@ function resolve(S, pi, m) {
     }
     case 'choose': { need(Number.isInteger(m.option) && q.options[m.option], 'Choose one of the options'); S.pending = null; push(S, pi, q.options[m.option], true); break; }
     case 'discard': {
-      const i = p.hand.indexOf(m.card); need(i >= 0, 'That scheme is not in your hand'); p.hand.splice(i, 1); S.schemeDiscard.push(m.card); log(S, pi, 'discards a scheme');
+      const i = p.hand.indexOf(m.card); need(i >= 0, 'That intrigue card is not in your hand'); p.hand.splice(i, 1); S.schemeDiscard.push(m.card); log(S, pi, 'discards an intrigue card');
       S.pending = q.left > 1 && p.hand.length ? { ...q, left: q.left - 1 } : null; break;
     }
     case 'dropCom': {
-      need(q.targets.includes(m.card) && p.coms.includes(m.card), 'Choose one of your commissions'); S.pending = null; p.coms.splice(p.coms.indexOf(m.card), 1);
+      need(q.targets.includes(m.card) && p.coms.includes(m.card), 'Choose one of your quests'); S.pending = null; p.coms.splice(p.coms.indexOf(m.card), 1);
       if (!COMMISSIONS[m.card].summons) S.comDiscard.push(m.card); // a discarded summons leaves the game
-      log(S, pi, `discards the commission "${COMMISSIONS[m.card].name}"`); if (q.renown) { gain(S, pi, { renown: q.renown }, true); log(S, pi, `gains {${q.renown} renown}`); } break;
+      log(S, pi, `discards the quest "${COMMISSIONS[m.card].name}"`); if (q.renown) { gain(S, pi, { renown: q.renown }, true); log(S, pi, `gains {${q.renown} renown}`); } break;
     }
     case 'seed': {
       need(GOODS.includes(m.good) && p.res[m.good] > 0, 'Choose one of your adventurers'); need(q.targets.includes(m.spot) && !q.used.includes(m.spot), 'Choose a different location');
@@ -494,7 +494,7 @@ function resolve(S, pi, m) {
       const r = S.recallQ.findIndex(x => x.p === pi && x.spot === m.spot); if (r >= 0) S.recallQ.splice(r, 1); // called back from the harbour: no reassignment
       log(S, pi, `calls back a crew from ${spotInfo(S, m.spot).name}`); break;
     }
-    case 'stealScheme': { need(q.targets.includes(m.target), 'Choose a rival'); const v = S.players[m.target]; S.pending = null; p.hand.push(v.hand.splice(rnd(S, v.hand.length), 1)[0]); log(S, pi, `takes a scheme from ${v.name}`); break; }
+    case 'stealScheme': { need(q.targets.includes(m.target), 'Choose a rival'); const v = S.players[m.target]; S.pending = null; p.hand.push(v.hand.splice(rnd(S, v.hand.length), 1)[0]); log(S, pi, `takes an intrigue card from ${v.name}`); break; }
     case 'summon': need(q.targets.includes(m.target), 'Choose a rival'); S.pending = null; S.players[m.target].coms.push(q.card); log(S, pi, `serves ${S.players[m.target].name} the summons "${COMMISSIONS[q.card].name}"`); break;
     case 'prank': need(q.targets.includes(m.target), 'Choose a rival'); S.pending = null; addPrank(S, pi, m.target, q.prank, q.turns); log(S, pi, `plays a prank on ${S.players[m.target].name}`); break;
     case 'duel': {
@@ -511,7 +511,7 @@ function resolve(S, pi, m) {
       if (q.left > 1) push(S, pi, [['place', q.left - 1]], true); placeCrew(S, pi, m.spot, true); break;
     }
     case 'draft': {
-      need(q.cards.includes(m.card), 'Choose one of the commissions'); const rest = q.cards.filter(i => i !== m.card); p.coms.push(m.card); log(S, pi, `keeps the commission "${COMMISSIONS[m.card].name}"`); tookCom(S, pi, m.card);
+      need(q.cards.includes(m.card), 'Choose one of the quests'); const rest = q.cards.filter(i => i !== m.card); p.coms.push(m.card); log(S, pi, `keeps the quest "${COMMISSIONS[m.card].name}"`); tookCom(S, pi, m.card);
       S.pending = rest.length ? { p: (pi + 1) % S.players.length, type: 'draft', cards: rest } : null; break;
     }
     case 'stealOne': {
@@ -547,7 +547,7 @@ function resolve(S, pi, m) {
     case 'mug': {
       need(q.options.some(([i, x]) => i === m.target && x === (m.good ?? null)), 'Choose a rival and an adventurer they hold'); const v = S.players[m.target], n = Math.min(q.n, v.res.gold); S.pending = null;
       if (m.good) { v.res[m.good]--; p.res[m.good]++; } v.res.gold -= n; p.res.gold += n; log(S, pi, `takes ${m.good ? `{1 ${m.good}} and ` : ''}{${n} gold} from ${v.name}`);
-      const d = S.schemeDiscard.lastIndexOf(q.card); if (d >= 0) { S.schemeDiscard.splice(d, 1); v.hand.push(q.card); log(S, pi, `gives ${v.name} the scheme`); } break;
+      const d = S.schemeDiscard.lastIndexOf(q.card); if (d >= 0) { S.schemeDiscard.splice(d, 1); v.hand.push(q.card); log(S, pi, `gives ${v.name} the intrigue card`); } break;
     }
     case 'shove': {
       need(q.targets.includes(m.spot), "Choose a location with a rival's crew"); const who = S.occ[m.spot].find(x => x !== pi && !S.players[x].immune);
@@ -577,11 +577,11 @@ function resolve(S, pi, m) {
       S.pending = null; usePerk(S, p, q.perk); p.res[m.good]--; p.res[q.to]++; log(S, pi, `exchanges {1 ${m.good}} for {1 ${q.to}}`); break;
     }
     case 'finish': {
-      const id = m.card, held = p.coms.includes(id); need(held || S.comRow.includes(id) && hasPerk(p, k => k.rowFinish), 'You do not hold that commission'); if (q.only) need(id === q.only, 'Only the commission just taken'); const x = COMMISSIONS[id]; need(canPay(p, x.cost), 'You cannot pay for that yet'); need(canComplete(S, pi).includes(id), 'Complete your summons first');
+      const id = m.card, held = p.coms.includes(id); need(held || S.comRow.includes(id) && hasPerk(p, k => k.rowFinish), 'You do not hold that quest'); if (q.only) need(id === q.only, 'Only the quest just taken'); const x = COMMISSIONS[id]; need(canPay(p, x.cost), 'You cannot pay for that yet'); need(canComplete(S, pi).includes(id), 'Complete your summons first');
       S.spent = {}; for (const y in x.cost) if (y !== 'any') { p.res[y] -= x.cost[y]; if (GOODS.includes(y)) S.spent[y] = x.cost[y]; } S.pending = null; p.res.renown += x.renown;
       if (held) p.coms.splice(p.coms.indexOf(id), 1); else { S.comRow.splice(S.comRow.indexOf(id), 1); if (S.comDeck.length) S.comRow.push(S.comDeck.pop()); } // completed straight from the row
       if (q.bonus) p.res.renown += q.bonus; log(S, pi, `completes "${x.name}" for {${x.renown + (q.bonus || 0)} renown}`);
-      if (x.summons) { push(S, pi, x.reward, true); break; } // gone for good, and never counts as a completed commission
+      if (x.summons) { push(S, pi, x.reward, true); break; } // gone for good, and never counts as a completed quest
       for (const d of p.done) { const k = COMMISSIONS[d].perk; if (k?.done === x.trade) gain(S, pi, k.give, true); }
       const refund = hasPerk(p, k => k.refund); p.done.push(id);
       push(S, pi, [...(x.cost.any ? [['comPay', x.cost.any, id]] : []), ...(x.spent ? [['spentBonus', id]] : []), ...(refund ? [['refund']] : []), ...x.reward], true); break;
