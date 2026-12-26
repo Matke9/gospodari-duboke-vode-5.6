@@ -37,14 +37,14 @@
   --res-gem:#B5124F;     --res-gem-light:#E2578A;   --res-gem-dark:#7A0A34;
   --res-marker:#2F6FD0;  --res-marker-light:#6C9DE6; --res-marker-dark:#1D4A91;
 
-  /* quest type colours (keys are the saved trade ids): works = Piety white, salvage = Warfare orange, trade = Commerce gold,
-     lore = Arcana purple, shadow = Skullduggery black.
+  /* quest type colours (keys are the saved trade ids): works = Warfare orange, salvage = Skullduggery black, trade = Commerce gold,
+     lore = Arcana purple, shadow = Piety white. Each type takes the colour of the adventurer it mostly costs.
      swatch = the resource colour, text = a shade of it dark enough to read on parchment */
-  --trade-works:var(--res-white);    --trade-works-text:#5E5A50;
-  --trade-salvage:var(--res-orange); --trade-salvage-text:var(--res-orange-right);
+  --trade-works:var(--res-orange);   --trade-works-text:var(--res-orange-right);
+  --trade-salvage:var(--res-black);  --trade-salvage-text:var(--res-black);
   --trade-trade:var(--res-coin);     --trade-trade-text:#7A5E10;
   --trade-lore:var(--res-purple);    --trade-lore-text:var(--res-purple);
-  --trade-shadow:var(--res-black);   --trade-shadow-text:var(--res-black);
+  --trade-shadow:var(--res-white);   --trade-shadow-text:#5E5A50;
 
   /* fonts */
   --font-display:"Alegreya SC",Georgia,serif; /* bold: location, region, plaque titles, HUD names */

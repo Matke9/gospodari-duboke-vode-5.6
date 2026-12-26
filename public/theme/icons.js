@@ -19,8 +19,8 @@ const question = `
 export const ICONS = {
   orange: { label: 'dockhand (orange cube)', body: cube('orange') },
   black: { label: 'smuggler (black cube)', body: cube('black') },
-  purple: { label: 'navigator (purple cube)', body: cube('purple') },
-  white: { label: 'scholar (white cube)', body: cube('white') },
+  purple: { label: 'scholar (purple cube)', body: cube('purple') },
+  white: { label: 'navigator (white cube)', body: cube('white') },
   any: { label: 'adventurer of your choice', body: cube('white', question) },
   coin: { label: 'gold', body: `
     <circle cx="12" cy="12" r="9.6" ${f('--res-coin-dark')}/>
