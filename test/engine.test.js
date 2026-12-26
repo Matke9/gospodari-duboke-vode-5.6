@@ -64,11 +64,11 @@ test('the three hall spots are separate choices', () => {
 test('the first-player spot draws without gold, the harbour plays without drawing', () => {
   let S = newGame(['A', 'B'], {}, 5); const me = actor(S), h = S.players[me].hand.length, gold = S.players[me].res.gold;
   S = act(S, me, { spot: 'bell' }); assert.equal(S.players[me].hand.length, h + 1); assert.equal(S.players[me].res.gold, gold); assert.equal(S.nextFirst, me);
-  const o = actor(S); S.players[o].hand.unshift(scheme('Scheme 1-2')); const h2 = S.players[o].hand.length;
-  S = act(S, o, { spot: 'q1' }); S = act(S, o, { card: scheme('Scheme 1-2') }); assert.equal(S.players[o].hand.length, h2 - 1);
+  const o = actor(S); S.players[o].hand.unshift(scheme('Scheme 1')); const h2 = S.players[o].hand.length;
+  S = act(S, o, { spot: 'q1' }); S = act(S, o, { card: scheme('Scheme 1') }); assert.equal(S.players[o].hand.length, h2 - 1);
 });
 test('harbour crews are reassigned once every crew is down; buildings that play schemes are not', () => {
-  let S = newGame(['A', 'B'], {}, 5); const me = actor(S); for (const p of S.players) { p.crew = 1; p.hand = [scheme('Scheme 1-2'), ...p.hand]; }
+  let S = newGame(['A', 'B'], {}, 5); const me = actor(S); for (const p of S.players) { p.crew = 1; p.hand = [scheme('Scheme 1'), ...p.hand]; }
   const skip = () => { while (S.pending) S = act(S, actor(S), { skip: true }); };
   S = act(S, me, { spot: 'q1' }); S = act(S, me, { card: S.players[me].hand[0] }); skip(); S = act(S, 1 - me, { spot: 'counting' }); skip();
   assert.equal(S.round, 1); assert.equal(actor(S), me); assert.deepEqual(S.occ.q1, []); assert.match(whyNot(S, me, 'q1'), /harbour/);
@@ -197,8 +197,8 @@ test('the Harbour Pilot goes out before anyone else next round; from the harbour
   S.plots.t1 = { site: office, owner: (me + 1) % 3 }; S = act(S, me, { spot: 't1' }); assert.equal(S.pilot.next, me);
   while (S.round < 2) { const ms = moves(S, rng(4)).filter(x => x.spot !== 't1'); S = act(S, actor(S), ms.find(x => x.skip) || ms[0]); }
   assert.equal(actor(S), me); assert.ok(S.pilotDue); assert.equal(whyNot(S, me, 'q1'), null);
-  S.players[me].hand.unshift(scheme('Scheme 1-2')); const crew = S.players[me].crew;
-  S = act(S, me, { spot: 'q1' }); S = act(S, me, { card: scheme('Scheme 1-2') }); while (S.pending) S = act(S, actor(S), { skip: true });
+  S.players[me].hand.unshift(scheme('Scheme 1')); const crew = S.players[me].crew;
+  S = act(S, me, { spot: 'q1' }); S = act(S, me, { card: scheme('Scheme 1') }); while (S.pending) S = act(S, actor(S), { skip: true });
   assert.equal(S.players[me].crew, crew); assert.equal(S.pilot.spot, 'q1'); assert.equal(S.recallQ.length, 0); assert.equal(actor(S), S.first); assert.ok(!S.pilotDue);
   // engaging it again calls it off its location, which opens up
   const o = actor(S); S = act(S, o, { spot: 't1' }); assert.equal(S.pilot.next, o); assert.deepEqual(S.occ.q1, []); assert.equal(S.pilot.spot, null);
@@ -384,17 +384,17 @@ test('card-list effects: take from the commission deck, a free site from the sta
 });
 test('card-list schemes: tax, offers, draft, harbour return, discard for renown, seek a trade', () => {
   const play = (S, pi, name) => { const id = scheme(name); S.players[pi].hand.unshift(id); S = act(S, pi, { spot: 'q1' }); return act(S, pi, { card: id }); };
-  // Scheme 1-2: a rival with no dockhand pays out
+  // Scheme 1: a rival with no dockhand pays out
   let S = newGame(['A', 'B', 'C'], {}, 5), me = actor(S), [r1, r2] = [1, 2].map(d => (me + d) % 3);
   S.players[r1].res.dockhand = 2; S.players[r2].res.dockhand = 0; const d = S.players[me].res.dockhand;
-  S = play(S, me, 'Scheme 1-2'); assert.equal(S.players[r1].res.dockhand, 1); assert.equal(S.players[me].res.dockhand, d + 1);
-  // Scheme 43-44: each rival may pay 4 gold for 4 renown
+  S = play(S, me, 'Scheme 1'); assert.equal(S.players[r1].res.dockhand, 1); assert.equal(S.players[me].res.dockhand, d + 1);
+  // Scheme 43: each rival may pay 4 gold for 4 renown
   S = newGame(['A', 'B'], {}, 5); me = actor(S); let r = 1 - me; S.players[r].res.gold = 9; const g = S.players[me].res.gold;
-  S = play(S, me, 'Scheme 43-44'); assert.equal(S.pending.type, 'offer'); assert.equal(S.pending.p, r); S = act(S, r, { option: 0 });
+  S = play(S, me, 'Scheme 43'); assert.equal(S.pending.type, 'offer'); assert.equal(S.pending.p, r); S = act(S, r, { option: 0 });
   assert.equal(S.players[r].res.gold, 5); assert.equal(S.players[r].res.renown, 4); assert.equal(S.players[me].res.gold, g + 8);
-  // Scheme 14-16: one commission each, passed to the left
+  // Scheme 14: one commission each, passed to the left
   S = newGame(['A', 'B', 'C'], {}, 5); me = actor(S); const before = S.players.map(p => p.coms.length);
-  S = play(S, me, 'Scheme 14-16'); assert.equal(S.pending.cards.length, 3);
+  S = play(S, me, 'Scheme 14'); assert.equal(S.pending.cards.length, 3);
   for (let k = 0; k < 3; k++) { assert.equal(S.pending.p, (me + k) % 3); S = act(S, S.pending.p, { card: S.pending.cards[0] }); }
   assert.deepEqual(S.players.map(p => p.coms.length), before.map(n => n + 1));
   // Scheme 13: back from the harbour, then two crews at once
@@ -407,12 +407,12 @@ test('card-list schemes: tax, offers, draft, harbour return, discard for renown,
   S = newGame(['A', 'B'], {}, 5); me = actor(S); r = 1 - me; S.players[me].coms = ['s45']; const rc = S.players[r].coms[0], disc = S.comDiscard.length;
   S = play(S, me, 'Scheme 21'); S = act(S, me, { card: 's45' }); assert.equal(S.players[me].res.renown, 6); assert.equal(S.comDiscard.length, disc);
   assert.equal(S.pending.p, r); S = act(S, r, { card: rc }); assert.equal(S.players[r].res.renown, 3); assert.ok(S.comDiscard.includes(rc));
-  // Scheme 38-39: reveal until the chosen trade
-  S = newGame(['A', 'B'], {}, 5); me = actor(S); S = play(S, me, 'Scheme 38-39'); const lore = Object.keys(TRADES_ORDER()).indexOf('lore');
+  // Scheme 38: reveal until the chosen trade
+  S = newGame(['A', 'B'], {}, 5); me = actor(S); S = play(S, me, 'Scheme 38'); const lore = Object.keys(TRADES_ORDER()).indexOf('lore');
   S = act(S, me, { option: lore }); assert.equal(COMMISSIONS[S.players[me].coms.at(-1)].trade, 'lore');
-  // Scheme 9-10: pick the adventurer
+  // Scheme 9: pick the adventurer
   S = newGame(['A', 'B'], {}, 5); me = actor(S); r = 1 - me; Object.assign(S.players[r].res, { dockhand: 3, scholar: 1 });
-  S = play(S, me, 'Scheme 9-10'); S = act(S, me, { target: r, good: 'scholar' }); assert.equal(S.players[r].res.scholar, 0); assert.equal(S.players[me].res.scholar, 1);
+  S = play(S, me, 'Scheme 9'); S = act(S, me, { target: r, good: 'scholar' }); assert.equal(S.players[r].res.scholar, 0); assert.equal(S.players[me].res.scholar, 1);
 });
 import { TRADES } from '../shared/data.js';
 function TRADES_ORDER() { return TRADES; }
@@ -446,7 +446,7 @@ test('module perks: location bonuses, taking a trade, the Bell Tower, extra play
   const trade = Object.keys(COMMISSIONS).find(i => COMMISSIONS[i].trade === 'trade' && !COMMISSIONS[i].summons); S.comRow[0] = trade; const g = S.players[me].res.gold;
   S = act(S, me, { spot: 'stair' }); S = act(S, me, { index: 0 }); assert.equal(S.players[me].res.gold, g + 4);
   // Brackwater commission 22: up to 2 more schemes at the harbour, and a marker for it
-  S = newGame(['A', 'B'], { market: true }, 5); me = actor(S); S.players[me].done = ['m22']; S.players[me].hand = [scheme('Scheme 1-2'), 'b31', 'b32'];
+  S = newGame(['A', 'B'], { market: true }, 5); me = actor(S); S.players[me].done = ['m22']; S.players[me].hand = [scheme('Scheme 1'), 'b31', 'b32'];
   S = act(S, me, { spot: 'q1' }); S = act(S, me, { card: S.players[me].hand.find(i => SCHEMES[i].ops[0][0] === 'tax') || S.players[me].hand[0] });
   while (S.pending && S.pending.type !== 'play') S = act(S, actor(S), moves(S).find(x => x.skip) || moves(S)[0]);
   assert.ok(S.pending?.optional); const m0 = S.players[me].markers; S = act(S, me, { card: S.players[me].hand[0] }); assert.equal(S.players[me].markers, m0 + 1);
@@ -463,7 +463,7 @@ test('module schemes: shared deals, markers for the rich, immunity, a scheme han
   let S = newGame(['A', 'B'], { market: true }, 5), me = actor(S), r = 1 - me; const g = S.players[r].res.gold;
   S = play(S, me, 'm7'); assert.equal(S.players[me].markers, 1); assert.equal(S.pending.type, 'maybe'); assert.equal(S.pending.p, r);
   S = act(S, r, { option: 0 }); assert.equal(S.players[r].res.gold, g + 4); assert.equal(S.players[r].markers, 1);
-  // Brackwater scheme 3-4: a rival with more markers takes another; Vaults scheme 14 stops it
+  // Brackwater scheme 3: a rival with more markers takes another; Vaults scheme 14 stops it
   S = newGame(['A', 'B'], { market: true, vaults: true }, 5); me = actor(S); r = 1 - me; S.players[r].markers = 2;
   S = play(S, me, 'm3'); assert.equal(S.players[r].markers, 3);
   S = newGame(['A', 'B'], { market: true, vaults: true }, 5); me = actor(S); r = 1 - me; S.players[r].markers = 2; S.players[r].immune = true;
