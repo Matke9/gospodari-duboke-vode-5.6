@@ -204,7 +204,7 @@ function draw(S, pi, n) {
 }
 const ask = (S, p, type, extra = {}) => { S.pending = { p, type, ...extra }; };
 const rivals = (S, pi, f) => S.players.map((_, i) => i).filter(i => i !== pi && f(S.players[i]));
-// Rivals a harmful intrigue card or a summons can reach: Vaults scheme 14 protects its player for the rest of the game.
+// Rivals a harmful intrigue card or a summons can reach: Above Reproach (v14) protects its player for the rest of the game.
 const victims = (S, pi, f = () => true) => rivals(S, pi, x => !x.immune && f(x));
 function refresh(S) { S.comDeck = shuffle(S, [...S.comDeck, ...S.comRow]); S.comRow = S.comDeck.splice(0, ROWS.com); }
 

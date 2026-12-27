@@ -233,39 +233,39 @@ s('Tide Mill', 4, [['any', 2]], [['any', 1]]);
 s("Copyists' Loft", 8, [['copy']], { renown: 2 });
 s('Pilotage Office', 4, [['pilot']], { renown: 2 });
 // Vaults sites. A toll can also be a list of effects for the owner.
-s('Vaults site 1', 5, [g({ gold: 5 }), ['play']], { gold: 2 }, 'vaults');
-s('Vaults site 2', 7, [g({ dockhand: 4 }), ['stash', { dockhand: 1 }, 2]], { dockhand: 2 }, 'vaults');
-s('Vaults site 3', 5, [['draw', 3]], [['draw', 1]], 'vaults');
-s('Vaults site 4', 4, [g({ dockhand: 1, smuggler: 1 }), ['play']], [['choose', [[g({ dockhand: 1 })], [g({ smuggler: 1 })]]]], 'vaults');
-s('Vaults site 5', 6, [['seed', 3, 10]], { renown: 2 }, 'vaults');
-s('Vaults site 6', 7, [g({ gold: 8 }), ['stash', { gold: 2 }, 2]], { gold: 4 }, 'vaults');
-s('Vaults site 10', 7, [g({ scholar: 2 }), ['stash', { scholar: 1 }]], { scholar: 1 }, 'vaults');
-s('Vaults site 7', 7, [g({ navigator: 2 }), ['stash', { navigator: 1 }]], { navigator: 1 }, 'vaults');
-s('Vaults site 8', 7, [g({ smuggler: 4 }), ['stash', { smuggler: 1 }, 2]], { smuggler: 2 }, 'vaults');
-s('Vaults site 12', 3, [g({ gold: 4 }), ['draw', 2], ['discard', 2]], [['draw', 1]], 'vaults');
-s('Vaults site 9', 3, [['any', 1], ['play']], { renown: 2 }, 'vaults');
-s('Vaults site 11', 6, [['dropCom'], g({ dockhand: 1, smuggler: 1 }), ['any', 1]], [['any', 1]], 'vaults');
-s('Brackwater site 1', 7, [g({ smuggler: 3, gold: 5 }), ['mark', 1]], { gold: 3 }, 'market');
-s('Brackwater site 7', 6, [g({ gold: 5 }), ['any', 1], ['mark', 1], ['com', 1]], { renown: 3 }, 'market');
-s('Brackwater site 2', 6, [['plant']], { renown: 2 }, 'market');
-s('Brackwater site 8', 4, [['handOver'], g({ scholar: 3 }), ['mark', 1]], [], 'market');
-s('Brackwater site 9', 8, [g({ dockhand: 1, smuggler: 1, navigator: 1, scholar: 1 }), ['mark', 1]], [['any', 1]], 'market');
-s('Brackwater site 10', 5, [['clearCost', 1], ['draw', 1]], [['draw', 1]], 'market');
-s('Brackwater site 4', 9, [['box', 2]], { renown: 3 }, 'market');
-s('Brackwater site 5', 8, [['clearCost', 1], g({ navigator: 1 })], { navigator: 1 }, 'market');
-s('Brackwater site 6', 6, [g({ dockhand: 3, navigator: 1 }), ['mark', 1]], { gold: 3 }, 'market');
-s('Brackwater site 12', 4, [['clearCost', 1], g({ gold: 1 })], { gold: 2 }, 'market');
-s('Brackwater site 11', 8, [g({ dockhand: 3, smuggler: 3 }), ['mark', 1]], { dockhand: 1, smuggler: 1 }, 'market');
+s("Smugglers' Cistern", 5, [g({ gold: 5 }), ['play']], { gold: 2 }, 'vaults');
+s('Pump House', 7, [g({ dockhand: 4 }), ['stash', { dockhand: 1 }, 2]], { dockhand: 2 }, 'vaults');
+s('Echo Gallery', 5, [['draw', 3]], [['draw', 1]], 'vaults');
+s("Sluice Keeper's Lodge", 4, [g({ dockhand: 1, smuggler: 1 }), ['play']], [['choose', [[g({ dockhand: 1 })], [g({ smuggler: 1 })]]]], 'vaults');
+s('Tide Shrine', 6, [['seed', 3, 10]], { renown: 2 }, 'vaults');
+s('Bullion Vault', 7, [g({ gold: 8 }), ['stash', { gold: 2 }, 2]], { gold: 4 }, 'vaults');
+s('Silt Archive', 7, [g({ scholar: 2 }), ['stash', { scholar: 1 }]], { scholar: 1 }, 'vaults');
+s('Beacon Well', 7, [g({ navigator: 2 }), ['stash', { navigator: 1 }]], { navigator: 1 }, 'vaults');
+s('Rat Run', 7, [g({ smuggler: 4 }), ['stash', { smuggler: 1 }, 2]], { smuggler: 2 }, 'vaults');
+s('Barnacle Crypt', 3, [g({ gold: 4 }), ['draw', 2], ['discard', 2]], [['draw', 1]], 'vaults');
+s('Whispering Arch', 3, [['any', 1], ['play']], { renown: 2 }, 'vaults');
+s('Lost and Found Pool', 6, [['dropCom'], g({ dockhand: 1, smuggler: 1 }), ['any', 1]], [['any', 1]], 'vaults');
+s('Rum Cellar', 7, [g({ smuggler: 3, gold: 5 }), ['mark', 1]], { gold: 3 }, 'market');
+s('Auction Barge', 6, [g({ gold: 5 }), ['any', 1], ['mark', 1], ['com', 1]], { renown: 3 }, 'market');
+s('Gossip Pump', 6, [['plant']], { renown: 2 }, 'market');
+s('Forbidden Bookstall', 4, [['handOver'], g({ scholar: 3 }), ['mark', 1]], [], 'market');
+s('Hiring Hall', 8, [g({ dockhand: 1, smuggler: 1, navigator: 1, scholar: 1 }), ['mark', 1]], [['any', 1]], 'market');
+s('Confessional Booth', 5, [['clearCost', 1], ['draw', 1]], [['draw', 1]], 'market');
+s('Bleach Works', 9, [['box', 2]], { renown: 3 }, 'market');
+s("Seamen's Mission", 8, [['clearCost', 1], g({ navigator: 1 })], { navigator: 1 }, 'market');
+s('Fight Pit', 6, [g({ dockhand: 3, navigator: 1 }), ['mark', 1]], { gold: 3 }, 'market');
+s('Pawn Barge', 4, [['clearCost', 1], g({ gold: 1 })], { gold: 2 }, 'market');
+s('Mercenary Wharf', 8, [g({ dockhand: 3, smuggler: 3 }), ['mark', 1]], { dockhand: 1, smuggler: 1 }, 'market');
 // Gains a marker from the track when built and at the start of every round.
-s('Brackwater site 3', 3, [['collect']], { renown: 2 }, 'market');
+s('Ledger House', 3, [['collect']], { renown: 2 }, 'market');
 
 // ---------- Intrigue cards (one copy of each). Every one changes the game state ----------
 export const SCHEMES = {};
 // Luck and chaos: serious mode leaves these out. The card list has none at the moment; serious mode still turns pranks off.
 export const SILLY = [];
 const k = (name, ops, mod = null) => { const id = (mod ? mod[0] : 'b') + Object.keys(SCHEMES).length; if (SCHEMES[id]) throw new Error('Duplicate intrigue card id ' + id); SCHEMES[id] = { name, ops, mod }; };
-// Base intrigue cards, from the card list. One id per copy: "b" + the card number. A range in the card list ("Scheme 1-2") means copies of one intrigue card,
-// each named by its own number ("Scheme 1", "Scheme 2"). Pass the name without the number.
+// Base intrigue cards, from the card list. One id per copy: "b" + the card number. A range in the card list ("Scheme 1-2") means copies of one intrigue card.
+// The placeholder names given here are replaced by the names in INTRIGUE_NAMES below; copies share a name.
 const bk = (name, nos, ops) => { for (const no of nos) SCHEMES['b' + no] = { no, name: `${name} ${no}`, ops, mod: null }; };
 const rng = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 bk('Scheme', [13], [['harbourBack', 2]]);
@@ -295,7 +295,7 @@ bk('Scheme', [42], [g({ navigator: 1 }), ['offer', { navigator: 1 }, { renown: 5
 bk('Scheme', rng(43, 44), [g({ gold: 4 }), ['offer', { gold: 4 }, { renown: 4 }]]);
 // Summons cards sit in the intrigue card deck; playing one serves that summons to a rival.
 for (const no of rng(45, 50)) bk('Summons', [no], [['summon', 's' + no]]);
-// Module intrigue cards, from the card list. Ids: "m" or "v" + the card number. `harm` marks effects Vaults scheme 14 protects against.
+// Module intrigue cards, from the card list. Ids: "m" or "v" + the card number. `harm` marks effects Above Reproach (v14) protects against.
 const mk = (mod, name, nos, ops) => { for (const no of nos) SCHEMES[mod[0] + no] = { no, name: `${name} ${no}`, ops, mod }; };
 const bs = (name, nos, ops) => mk('market', name, nos, ops), vs = (name, nos, ops) => mk('vaults', name, nos, ops);
 const deal = (mine, theirs) => [g(mine), ['mark', 1], ['othersMaybe', [g(theirs), ['mark', 1]]]];
@@ -340,7 +340,7 @@ vs('Vaults scheme', [19], [g({ gold: 5 }), ['stash', { gold: 2 }, 2]]);
 vs('Vaults scheme', rng(20, 21), [['drawPlay', 2]]);
 vs('Vaults scheme', [22], [['giveFor', { scholar: 1 }, { renown: 8 }]]);
 vs('Vaults summons', [25], [['summon', 'vs25']]);
-// Effects that harm a rival who has not agreed to it. Vaults scheme 14 makes its player immune to these from rivals' intrigue cards, and to summons.
+// Effects that harm a rival who has not agreed to it. Above Reproach (v14) makes its player immune to these from rivals' intrigue cards, and to summons.
 export const HARMFUL = ['tax', 'stealOne', 'stealMix', 'mug', 'spy', 'summon', 'passSummons', 'seize', 'markRich', 'raze', 'shove'];
 // Pranks: a lobby option. They change what somebody sees, never what is legal.
 k('Dizzy Spell', [['prank', 'spin'], ['any', 1]]);
@@ -396,6 +396,89 @@ export const SUPPLY = 25, CARAVANS = 20;
 // The track: 1 marker on space 1, then 3 on each space from 2 to 9. Each marker costs the number of the
 // emptied space farthest along, so 1 + floor((T - 1) / 3) where T is every marker off the track, at most 9.
 export const markRate = total => total ? Math.min(9, 1 + Math.floor((total - 1) / 3)) : 0;
+
+// ---------- Card names. Ids, effects and saved games do not depend on these ----------
+const QUEST_NAMES = {
+  // Base: Arcana
+  b1: 'Decode the Tide Tables', b2: 'Chart the Sunken Streets', b3: 'Write the Grand Almanac of Tides', b4: 'Index the Salt-Stained Folios',
+  b5: 'Open the Night Classes', b6: 'Hold a Lamplit Seminar', b7: 'Sell Star Charts to Captains', b8: "Translate the Tidewriter's Diary",
+  b9: 'Teach the Gulls to Count', b46: 'Endow a Reading Chair', b47: 'Master the Art of Being Overlooked', b48: 'Join the Lamp Academy Senate',
+  // Base: Commerce
+  b10: 'Buy a Seat on the Tide Council', b11: 'Corner the Salt Market', b12: 'Speculate on Sunken Cargo', b13: 'Win a Warehouse at Cards',
+  b14: 'Buy Land Before the Tide Does', b15: 'Sponsor the Lamp Academy Prize', b16: 'Split a Dowry with a Rival House', b17: 'Insure the Spice Fleet',
+  b18: 'Hire Deckhands on Credit', b49: "Open a Moneylender's Booth", b50: 'Charter a Merchant Company', b51: 'Sell Shares in New Piers',
+  // Base: Piety
+  b19: 'Bless the Fishing Fleet', b20: 'Raise the Great Lighthouse', b21: 'Lead the Lantern Procession', b22: 'Ring the Drowned Bells',
+  b23: "Hear the Sailors' Confessions", b24: 'Feed the Flooded Wards', b25: 'Keep the Tide Vigil', b26: 'Ordain New Harbour Pilots',
+  b27: 'Wall Up the Whirlpool Shrine', b52: 'Light the Votive Buoys', b53: 'Gather the Pilgrims of the Tide', b54: 'Consecrate the High-Water Mark',
+  // Base: Skullduggery
+  b28: 'Run Rum Under the Bridges', b29: 'Collect Protection Along the Quay', b30: 'Own Every Fence in Floodmark', b31: 'Bribe the Lockkeeper',
+  b32: 'Slip a Cargo Past Customs', b33: 'Pick the Counting House Locks', b34: 'Loot the Sunken Customs House', b35: 'Rob the Regatta Purse',
+  b36: "Poach a Rival's Crew", b55: 'Keep a Ledger of Small Favours', b56: 'Run the Night Market', b57: 'Pay Off the Rumourmongers',
+  // Base: Warfare
+  b37: 'Break the Picket Line', b38: 'Hold the Great Sea Wall', b39: 'Drive the Wreckers from the Shoals', b40: "Win the Bargemen's Brawl",
+  b41: 'Clear the Rat Bridges', b42: "Escort the Pilots' Barge", b43: 'Storm the Tollhouse', b44: 'Beat Back the Spring Tide',
+  b45: 'Drill the Harbour Militia', b58: 'Sign On With the Stevedores', b59: 'Stand Watch on the Floodgates', b60: 'Give the Bosun a Bigger Hat',
+  // Brackwater Market
+  m1: 'Brew Forbidden Ink', m2: 'Study the Black Market Grimoires', m3: 'Purify the Lamp Oil', m4: 'Burn the Blackmail Letters',
+  m21: 'Tutor Students After Dark', m22: 'Read Fortunes on the Wharf',
+  m5: 'Fund the Flood Relief', m6: 'Launder the Harbour Fees', m7: 'Bankroll the Spring Fair', m8: 'Square Accounts with the Watch',
+  m23: 'Sell Haunted Houses', m24: 'Skim the Counting House',
+  m9: 'Hold a Cleansing Tide Service', m10: 'Brave the Maelstrom Chapel', m11: 'Preach to the Brackwater Crowd', m12: "Rebuild the Mariners' Chapel",
+  m25: 'Take Tithes at the Pilot House', m26: 'Offer Penance at Low Tide',
+  m13: "Sink the Inspector's Boat", m14: 'Smuggle Out a Witness', m15: 'Ransom the Customs Clerks', m16: 'Forge the Harbour Deeds',
+  m27: 'Bribe the Eel Stairs Lookouts', m28: 'Trade in Secrets',
+  m17: 'Sink Rival Barges', m18: "Burn the Smugglers' Hulks", m19: 'Press-Gang the Taverns', m20: 'Purge the Crooked Watch',
+  m29: "Stage Prize Fights at Dockers' Gate", m30: 'Sound the Muster Bell',
+  // Drowned Vaults
+  v1: 'Unseal the Vault of Whispers', v2: 'Map the Lowest Vaults', v3: 'Wake the Drowned Scholars', v4: 'Read the Walls of the Flooded Crypt',
+  v21: 'Keep a Vault Archive', v22: "Learn the Divers' Cant",
+  v5: 'Buy the Salvage Rights', v6: 'Auction the Drowned Treasury', v7: 'Sell Pearls from the Deep', v8: 'Buy Out the Surveyors',
+  v23: 'Lease the Unbuilt Lots', v24: 'Hold the Diving Bell Concession',
+  v9: 'Lead the Deep Pilgrimage', v10: 'Relight the Sunken Lighthouse', v11: 'Carry the Saint Below', v12: 'Bless the Vault Divers',
+  v25: 'Answer the Notice Board Prayers', v26: 'Ordain the Vault Keepers',
+  v13: 'Empty the Deepest Strongroom', v14: "Strip the Admiral's Wreck", v15: 'Smuggle Through the Flooded Tunnels', v16: 'Sell Vault Maps Twice',
+  v27: 'Run the Tunnel Network', v28: 'Skim Your Own Tolls',
+  v17: 'Hold the Vault Gate Against the Tide', v18: 'Pull the Divers Up in Time', v19: 'Fight the Thing in the Sump', v20: 'Drain the Upper Galleries',
+  v29: 'Command the Pump Gangs', v30: 'Salvage Your Own Gear',
+  // Summons
+  s45: 'Pump Duty', s46: 'Sandbag the Square', s47: 'Host the Visiting Bishop of Tides', s48: "Pilot the Mayor's Yacht", s49: 'Testify at the Harbour Court', s50: 'Clean the Gull Roosts',
+  ms23: 'Pay the Water Tax', ms24: 'Face the Audit', ms25: 'Return the Stolen Bell',
+  vs23: 'Mend the Diving Suits', vs24: 'Haul a Drowned Cart', vs25: 'Chart a Collapsed Tunnel',
+};
+// Intrigue cards: copies share a name. Summons cards take the name of the summons they serve.
+const INTRIGUE_NAMES = {
+  b: { 13: 'Second Wind', 1: 'Dock Strike', 2: 'Dock Strike', 3: 'Exam Scandal', 4: 'Exam Scandal', 5: 'Customs Raid', 6: 'Customs Raid',
+    14: 'Round of Rumours', 15: 'Round of Rumours', 16: 'Round of Rumours', 7: 'Borrowed Badge', 8: 'Borrowed Badge', 17: 'Open Hiring', 18: 'Open Hiring',
+    19: 'Old Debts', 20: 'Old Debts', 21: 'Clean Slate', 22: 'Dockside Rally', 23: 'Dockside Rally', 24: 'Night Shift', 25: 'Night Shift',
+    9: 'Pickpocket', 10: 'Pickpocket', 26: "Pilots' Blessing", 27: "Pilots' Blessing", 28: 'Lecture Tour', 29: 'Lecture Tour', 11: 'Fogbound', 12: 'Fogbound',
+    30: 'Tear Down and Rebuild', 31: 'Called Home', 32: 'Called Home', 33: 'Fence Wanted', 34: 'Many Hands', 35: 'Shared Notes',
+    36: 'Trial Run', 37: 'Trial Run', 38: 'Notice Board Search', 39: 'Notice Board Search', 40: 'Charity Dinner', 41: 'Charity Dinner',
+    42: 'Lantern Vigil', 43: 'Harbour Levy', 44: 'Harbour Levy' },
+  m: { 1: 'Read the Ledgers', 7: 'Dirty Money', 8: 'Hush Fund', 9: 'Spread the Silt', 10: 'Spread the Silt', 11: 'Hired Knives', 12: 'Tainted Tithes',
+    2: 'Wear Their Coat', 3: 'Point Fingers', 4: 'Point Fingers', 5: 'Not My Summons', 6: 'Hostile Takeover', 13: 'Clean Hands', 14: 'Chain Gang',
+    15: 'Hired Brains', 16: 'Down the Drain', 17: 'Down the Drain', 18: 'Wash Up', 19: 'Wash Up', 20: 'Wash Up', 21: 'Quiet Word', 22: 'Quiet Word' },
+  v: { 7: 'Lend a Pilot', 8: 'Bargain Plot', 1: 'Shake Down', 2: 'Shake Down', 3: 'Condemned', 9: 'Open Purse', 10: 'Lend a Crew', 4: 'Turncoat',
+    11: 'Gossip Network', 12: 'Gossip Network', 5: 'Move Along', 13: 'Loan of Muscle', 14: 'Above Reproach', 15: 'Safe Houses', 6: 'Jump the Queue',
+    16: 'Guiding Light', 17: 'Work Crews', 18: 'Field Notes', 19: 'Scatter Coins', 20: 'Lucky Streak', 21: 'Lucky Streak', 22: 'Lend a Tutor' },
+};
+const SUMMONS_OF = { b: n => 's' + n, m: n => 'ms' + n, v: n => 'vs' + n };
+const PATRON_NAMES = {
+  p1: ['Captain Rusk Haldane', 'Wants the docks loud and the tunnels quiet'], p2: ['Dame Orla Penhallow', 'Pays for muscle by the pound'],
+  p3: ['Brother Anselm of the Wall', 'Holds a cudgel in one hand and a lantern in the other'], p4: ['Marshal Ivo Fenwick', 'Plans every fight by lamplight'],
+  p5: ['Mister Grell', 'Owns half the market and none of the paperwork'], p6: ['Mother Sallow', 'Hears every confession and sells a few'],
+  p7: ['The Inkwright', 'Forges anything with a seal on it'], p8: ['Abbess Coralie Wynd', 'Counts the collection twice'],
+  p9: ['Professor Tobias Merrow', 'Funds only the research that pays'], p10: ['The Lamplighter', "Keeps the city's lights and its secrets"],
+  p11: ['Surveyor-General Hesk', 'Builds faster than the city sinks'],
+  m1: ['The Broker in Grey', 'Backs whatever wins'], m2: ['Madam Brine', 'Runs the Brackwater stalls'], m3: ['Old Silas Mudd', 'Collects what others are ashamed of'],
+  v1: ['Admiral Wenna Clay', 'Rewards any job well done'], v2: ['Keeper of the Deep Door', 'Never leaves the Vaults'], v3: ['Lady Ysolde Marr', 'Only hears about large ventures'],
+};
+for (const [id, n] of Object.entries(QUEST_NAMES)) COMMISSIONS[id].name = n;
+for (const [id, c] of Object.entries(SCHEMES)) {
+  const set = INTRIGUE_NAMES[id[0]]; if (!set || isPrank(c)) continue;
+  c.name = c.ops[0][0] === 'summon' ? COMMISSIONS[c.ops[0][1]].name : set[c.no];
+}
+for (const [id, [name, line]] of Object.entries(PATRON_NAMES)) Object.assign(PATRONS[id], { name, line });
 
 // ---------- Card text. {3 dockhand} is turned into an icon by the client ----------
 export const list = o => Object.entries(o).map(([key, n]) => key === 'draw' ? `{${n} scheme}` : `{${n} ${key}}`).join(' ');
