@@ -15,12 +15,12 @@ export const BOX = {
   markerTrack: [160, 130, 230, 610],
   comCards: [540, 104, 1236, 200],
   comHall: [728, 276, 860, 176], // brief: height 150; raised to 176 so its three locations fit inside; y 276 so its pointed ends overlap the cards
-  plots: [1930, 110, 480, 670], // brief: 10 spaces; the game has 12 board spaces, so two columns of six
+  plots: [1925, 40, 615, 745], // brief: 10 spaces; the game has 12 board spaces, so two columns of six; enlarged to the world's right edge so built sites stay readable at the fitted zoom
   market: [150, 800, 620, 530],
   vaults: [1790, 800, 620, 530],
   harbour: [940, 1000, 680, 200], // brief: x 970, width 620; widened so "Middle Berth" fits
   roundTrack: [850, 1230, 856, 84],
-  overflow: [150, 1340, 2260, 92], // sites built beyond the walls, once all 12 spaces are taken
+  overflow: [150, 1362, 2260, 116], // sites built beyond the walls, once all 12 spaces are taken; as tall as the board spaces so built sites stay readable
 };
 
 // Locations that stand alone on the map.
@@ -72,9 +72,9 @@ const PLOT_COLS = [['t1', 't2', 'w1', 'w2', 's1', 's2'], ['t3', 't4', 'e1', 'e2'
   const [x, y, w, h] = BOX.plots, cw = (w - PLOT_GAP) / 2, ch = (h - PLOT_GAP * 5) / 6;
   PLOT_COLS.forEach((col, c) => col.forEach((id, r) => { LOC[id] = [Math.round(x + c * (cw + PLOT_GAP)), Math.round(y + r * (ch + PLOT_GAP)), Math.floor(cw), Math.floor(ch)]; }));
 }
-// Spaces beyond the walls (o1 to o24): rows of nine along the bottom edge, continuing below the world if ever needed.
+// Spaces beyond the walls (o1 to o24): rows of seven along the bottom edge, continuing below the world if ever needed.
 {
-  const [x, y, w, h] = BOX.overflow, n = 9, cw = (w - PLOT_GAP * (n - 1)) / n;
+  const [x, y, w, h] = BOX.overflow, n = 7, cw = (w - PLOT_GAP * (n - 1)) / n;
   for (let i = 0; i < 24; i++) LOC['o' + (i + 1)] = [Math.round(x + (i % n) * (cw + PLOT_GAP)), y + Math.floor(i / n) * (h + PLOT_GAP), Math.floor(cw), h];
 }
 
