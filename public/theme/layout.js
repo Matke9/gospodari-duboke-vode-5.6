@@ -72,6 +72,27 @@ const PLOT_COLS = [['t1', 't2', 'w1', 'w2', 's1', 's2'], ['t3', 't4', 'e1', 'e2'
   const [x, y, w, h] = BOX.plots, cw = (w - PLOT_GAP) / 2, ch = (h - PLOT_GAP * 5) / 6;
   PLOT_COLS.forEach((col, c) => col.forEach((id, r) => { LOC[id] = [Math.round(x + c * (cw + PLOT_GAP)), Math.round(y + r * (ch + PLOT_GAP)), Math.floor(cw), Math.floor(ch)]; }));
 }
+// While few sites are built, the board spaces inside BOX.plots are laid out afresh so built sites get large plaques:
+// one wide column, then two columns of tall plaques; the empty spaces shrink to compact outlines in rows below them.
+// Once the plaques would come out smaller than the fixed grid above, the fixed grid is used (plotBoxes returns null).
+export const PLOT_FIT = { gap: PLOT_GAP, wideMin: 140, wideMax: 180, tallMax: 200, emptyH: 60, emptyCols: 4 };
+export function plotBoxes(built, empty) {
+  const [x, y, w, h] = BOX.plots, { gap, wideMin, wideMax, tallMax, emptyH, emptyCols } = PLOT_FIT, b = built.length;
+  if (!b) return null;
+  const all = b + empty.length;
+  const rowH = (n, cols) => { const r = Math.ceil(n / cols), room = h - Math.ceil((all - n) / emptyCols) * (emptyH + gap); return (room - gap * (r - 1)) / r; };
+  const colsFor = n => rowH(n, 1) >= wideMin ? 1 : 2, cols = colsFor(b);
+  let ch = cols === 1 ? wideMax : tallMax;
+  for (let n = 1; n <= b; n++) if (colsFor(n) === cols) ch = Math.min(ch, rowH(n, cols)); // plaques never grow as more sites are built
+  ch = Math.floor(ch); if (ch < LOC.t1[3]) return null;
+  const out = {}, cw = (w - gap * (cols - 1)) / cols, rows = Math.ceil(b / cols), ew = (w - gap * (emptyCols - 1)) / emptyCols, ey = y + rows * (ch + gap);
+  built.forEach((id, i) => { out[id] = [Math.round(x + (i % cols) * (cw + gap)), y + Math.floor(i / cols) * (ch + gap), Math.floor(cw), ch]; });
+  empty.forEach((id, i) => { out[id] = [Math.round(x + (i % emptyCols) * (ew + gap)), ey + Math.floor(i / emptyCols) * (emptyH + gap), Math.floor(ew), emptyH]; });
+  return out;
+}
+// Built-site plaque: socket width as a part of the height (capped); title bar height for a two-line name (part of the height, capped)
+// and for a one-line name, which a name gets when its letters (charW each at the fitted zoom) fit beside the owner badge (namePad).
+export const SITE = { sock: .62, sockMax: 108, title: .52, titleMax: 64, titleOne: 44, charW: 17, namePad: 48, fitMin: .6, fitStep: .1 }; // fit: how far fitSites in app.js may shrink an effect's icons
 // Spaces beyond the walls (o1 to o24): rows of seven along the bottom edge, continuing below the world if ever needed.
 {
   const [x, y, w, h] = BOX.overflow, n = 7, cw = (w - PLOT_GAP * (n - 1)) / n;

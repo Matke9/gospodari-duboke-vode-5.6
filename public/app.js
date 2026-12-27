@@ -1,5 +1,5 @@
 import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, comText, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
-import { WORLD, ART, INSET_ART, BOX, LOC, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, SEND_GAP, COM_GAP, ZOOM } from '/theme/layout.js';
+import { WORLD, ART, INSET_ART, BOX, LOC, plotBoxes, SITE, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, SEND_GAP, COM_GAP, ZOOM } from '/theme/layout.js';
 import { plate, hexTile, icon as themeIcon } from '/theme/icons.js';
 import { rowPlaces, spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT, supplyLeft, supplyCap } from '/shared/engine.js';
 
@@ -126,7 +126,11 @@ function lobby() {
 // ---------- map ----------
 const cam = { x: 0, y: 0, k: 1, fitted: true };
 const shownPlots = () => { const free = Object.keys(PLOTS).filter(i => !G.plots[i]), full = !free.some(i => !PLOTS[i].extra); return Object.keys(PLOTS).filter(i => !PLOTS[i].extra || G.plots[i] || (full && i === free[0])); };
-const worldH = () => Math.max(WORLD.h, ...shownPlots().map(i => LOC[i][1] + LOC[i][3] + 20));
+// Board spaces take larger boxes while few sites are built (plotBoxes in layout.js); boxOf gives where anything stands now.
+let plotAt = null;
+const boxOf = id => plotAt?.[id] || LOC[id];
+const layPlots = () => { const board = Object.keys(PLOTS).filter(i => !PLOTS[i].extra); plotAt = plotBoxes(board.filter(i => G.plots[i]), board.filter(i => !G.plots[i])); };
+const worldH = () => Math.max(WORLD.h, ...shownPlots().map(i => boxOf(i)[1] + boxOf(i)[3] + 20));
 const at = ([x, y, w, h]) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
 // The part of the window the board may use: between the left column and the open panel, below the top bar, above the intrigue cards row.
 function area() {
@@ -142,7 +146,7 @@ function applyCam(ease) {
   cam.x = a <= A.w ? A.l + (A.w - a) / 2 : Math.min(A.l, Math.max(A.l + A.w - a, cam.x)); cam.y = b <= A.h ? A.t + (A.h - b) / 2 : Math.min(A.t, Math.max(A.t + A.h - b, cam.y));
   for (const e of [w, $('.maplayer')]) { e.classList.toggle('ease', !!ease); e.style.transform = `translate(${cam.x}px,${cam.y}px) scale(${cam.k})`; }
   // Text sizes depend on --k, so it is updated once zooming pauses, not on every frame; the transform alone moves the board meanwhile.
-  clearTimeout(kTimer); const setK = () => { w.style.setProperty('--k', cam.k); w.classList.toggle('cramped', cam.k < .5); }; if (!w.style.getPropertyValue('--k')) setK(); else kTimer = setTimeout(setK, 140);
+  clearTimeout(kTimer); const setK = () => { w.style.setProperty('--k', cam.k); w.classList.toggle('cramped', cam.k < .5); fitSites(); }; if (!w.style.getPropertyValue('--k')) setK(); else kTimer = setTimeout(setK, 140);
   // A track partly out of view gets its compact copy at the window edge.
   const out = ([x, y, bw, bh]) => cam.x + x * cam.k < A.l - 2 || cam.y + y * cam.k < A.t - 2 || cam.x + (x + bw) * cam.k > A.l + A.w + 2 || cam.y + (y + bh) * cam.k > A.t + A.h + 2;
   const tb = $('.table'); tb.classList.toggle('pen-out', !!G?.opts.market && out(BOX.markerTrack)); tb.classList.toggle('rounds-out', out([BOX.roundTrack[0], BOX.roundTrack[1] - 12, BOX.roundTrack[2], BOX.roundTrack[3] + 44]));
@@ -251,27 +255,39 @@ const SHORT = { play: 'Play', first: 'First next round', build: 'Build a site', 
 const rewardStrip = ops => ops.map(o => { const i = opIcons(o); return `<span class="rw">${i ?? (o[0] === 'play' ? `<span class="rt">Play</span>${ticon('scheme')}` : `<span class="rt">${SHORT[o[0]] ?? rich(describe([o]).replace(/\.$/, ''))}</span>`)}</span>`; }).join('');
 // Card text with icons spelled out, for accessible names.
 const plain = t => t.replace(/\{(?:(\d+) )?(\w+)\}/g, (m, n, k) => `${n ? n + ' ' : ''}${LABEL[k] || k}`);
-const LOC_SOCKET = .74, LOC_TITLE = .52, LOC_TITLE_BARE = .36, LOC_TITLE_SITE = .57; // bare: a space drawn on a group plaque, with no plates of its own // socket width and title-bar height, as parts of the plaque height
+const LOC_SOCKET = .74, LOC_TITLE = .52, LOC_TITLE_BARE = .36; // bare: a space drawn on a group plaque, with no plates of its own // socket width and title-bar height, as parts of the plaque height
 function locPlaque(id, s, box, st) {
-  const [, , w, hh] = box, sw = st.berth ? w : Math.round(hh * LOC_SOCKET), th = Math.round(hh * (st.bare ? LOC_TITLE_BARE : s.owner !== undefined ? LOC_TITLE_SITE : LOC_TITLE)), rx = sw - 8, name = spotName(id, s), full = describe(s.ops);
+  const [, , w, hh] = box, site = s.owner !== undefined, name = spotName(id, s), full = describe(s.ops);
+  const sw = st.berth ? w : Math.round(site ? Math.min(hh * SITE.sock, SITE.sockMax) : hh * LOC_SOCKET), rx = sw - 8;
+  const one = site && name.replace(/&#\d+;/g, "'").length * SITE.charW <= w - rx - SITE.namePad; // a site name that fits on one line
+  const th = site ? (one ? SITE.titleOne : Math.min(Math.round(hh * SITE.title), SITE.titleMax)) : Math.round(hh * (st.bare ? LOC_TITLE_BARE : LOC_TITLE));
   const who = st.occ.map(i => G.players[i].name), seat = st.occ.length ? room.seats[st.occ[0]] : null;
   const label = `${name.replace(/&#\d+;/g, "'")}. ${st.shut ? 'Closed this round. ' : ''}${plain(full)}${who.length ? ` Occupied by ${who.join(' and ')}.` : ''}${s.owner !== undefined ? ` Owner: ${G.players[s.owner].name}.` : ''}`;
   const num = st.berth ? `<span class="num">${['I', 'II', 'III'][+id.slice(1) - 1]}</span>` : '';
-  const site = s.owner !== undefined, kind = site ? 'stone' : 'parchment', oseat = site ? room.seats[s.owner] : null;
+  const kind = site ? 'stone' : 'parchment', oseat = site ? room.seats[s.owner] : null;
   const bars = st.bare ? ['', ''] : [plate(w - rx, th, { kind, cut: [0, 16, 0, 0] }), plate(w - rx - 10, hh - th - 4, { kind, cut: [0, 0, 8, 0], lower: .22 })];
-  return `<button class="node loc ${site ? 'site' : ''} ${st.bare ? 'bare' : ''} ${st.berth ? 'berth' : ''} ${st.small} ${s.module ? 'mod' : ''} ${st.shut ? 'shut' : ''} ${st.can ? 'can' : st.no ? 'no' : ''} ${st.sel ? 'sel' : ''} ${st.occ.length ? 'full' : ''}" style="${at(box)};--sw:${sw}px;--th:${th}px;--rx:${rx}px" data-a="spot" data-id="${id}" aria-label="${esc(label)}">`
+  return `<button class="node loc ${site ? `site ${one ? 'one' : ''}` : ''} ${st.bare ? 'bare' : ''} ${st.berth ? 'berth' : ''} ${st.small} ${s.module ? 'mod' : ''} ${st.shut ? 'shut' : ''} ${st.can ? 'can' : st.no ? 'no' : ''} ${st.sel ? 'sel' : ''} ${st.occ.length ? 'full' : ''}" style="${at(box)};--sw:${sw}px;--th:${th}px;--rx:${rx}px" data-a="spot" data-id="${id}" aria-label="${esc(label)}">`
     + (st.berth ? '' : `<span class="ttlbar">${bars[0]}<span class="n">${name}</span></span>`
     + `<span class="strip">${bars[1]}<span class="rws">${st.shut ? '<span class="rw"><span class="rt">Closed this round</span></span>' : rewardStrip(s.ops)}</span></span>`)
     + `<span class="sock">${plate(sw, hh, { kind: 'gold', cut: 8 })}${plate(sw - 12, hh - 12, { kind: 'slate', cut: 5 })}${seat ? `<span class="pawn">${piece(st.occ[0])}</span>` : themeIcon('pawn', { title: 'Empty', cls: 'pawn empty' })}${st.occ.slice(1).map(i => `<span class="more">${piece(i)}</span>`).join('')}${num}</span>`
-    + (site ? `<span class="ownstrip" style="--oc:${COLORS[oseat.color]}" title="Owner: ${esc(G.players[s.owner].name)}">${piece(s.owner)}</span>` : '')
+    + (site ? `<span class="ownbadge" style="--oc:${COLORS[oseat.color]}" title="Owner: ${esc(G.players[s.owner].name)}">${piece(s.owner)}</span>` : '')
     + `<span class="tags">${stashTag(id)}</span>`
     + `<span class="tip" role="tooltip"><b>${name}</b> ${rich(full)}</span></button>`;
 }
+// A built site's effect must fit its plaque: its icons shrink in steps down to SITE.fitMin, then its text keeps to one line (full text in the tooltip).
+function fitSites() {
+  for (const r of document.querySelectorAll('.loc.site .rws')) {
+    const over = () => r.scrollHeight > r.clientHeight + 1 || r.scrollWidth > r.clientWidth + 1; let f = 1;
+    r.classList.remove('tight'); r.style.setProperty('--fit', f);
+    while (over() && f > SITE.fitMin) r.style.setProperty('--fit', f = Math.round((f - SITE.fitStep) * 100) / 100);
+    if (over()) r.classList.add('tight');
+  }
+}
 function nodes() {
   const q = pend(); let h = '';
-  const show = new Set(shownPlots());
+  const show = new Set(shownPlots()); layPlots();
   for (const [id, base] of [...Object.entries(SPOTS), ...Object.entries(PLOTS).filter(([i]) => show.has(i))]) {
-    const s = spotInfo(G, id), box = LOC[id], pos = at(box), small = box[3] < 110 ? 'small' : '';
+    const s = spotInfo(G, id), box = boxOf(id), pos = at(box), small = box[3] < 110 ? 'small' : '';
     if (!s) { if (base.module) continue; const can = q?.type === 'buildTop' ? q.targets.includes(id) : q?.type === 'build' && site !== null && buildCost(G, G.siteRow[site], q.off) <= G.players[G.me].res.gold;
       const what = base.extra ? 'Empty building space beyond the walls' : 'Empty building space';
       h += `<button class="node plot ${small} ${can ? 'can' : ''}" style="${pos}" data-a="plot" data-id="${id}" aria-label="${what}"><span class="tip" role="tooltip">${what}</span></button>`; continue; }
@@ -280,7 +296,7 @@ function nodes() {
   }
   h = offerRow() + plaques() + h + roundTrack() + penaltyTrack();
   $('.world').style.width = WORLD.w + 'px'; $('.world').style.height = worldH() + 'px';
-  if (sel && placing() && !whyNot(G, G.me, sel) && LOC[sel]) { const [x, y, , hh] = LOC[sel]; h += `<button class="btn go sendit" style="left:${x}px;top:${y + hh + SEND_GAP}px" data-a="place">${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`; } // as before the restyle: the send button sits under the chosen location
+  if (sel && placing() && !whyNot(G, G.me, sel) && boxOf(sel)) { const [x, y, , hh] = boxOf(sel); h += `<button class="btn go sendit" style="left:${x}px;top:${y + hh + SEND_GAP}px" data-a="place">${G.pilotDue ? 'Send the pilot' : 'Send crew'}</button>`; } // as before the restyle: the send button sits under the chosen location
   return h;
 }
 
@@ -444,7 +460,7 @@ function render() {
   }
   $('.bar').innerHTML = `<h1>Floodmark</h1><span class="st">Round <b>${G.round}</b>/${G.rounds}</span>${G.round < EXTRA_CREW_ROUND && G.step !== 'over' ? `<span class="st">Extra crew from round ${EXTRA_CREW_ROUND}</span>` : ''}`;
   $('.hudr').innerHTML = `<span class="clock" aria-label="Time left this turn" hidden></span><button class="brass" data-a="drawer" aria-controls="panel" aria-expanded="${drawerOpen}">${drawerOpen ? 'Hide panel' : 'Show panel'}</button><button class="brass" data-a="sound" aria-pressed="${soundOn}" title="Chime when it is your turn">${soundOn ? 'Sound on' : 'Sound off'}</button><button class="brass" data-a="rules">Rules</button><button class="brass" data-a="leave">Leave</button>`; tick();
-  $('.world').innerHTML = nodes(); $('.edgetrk').innerHTML = edgeTracks();
+  $('.world').innerHTML = nodes(); fitSites(); $('.edgetrk').innerHTML = edgeTracks();
   $('.lsites').innerHTML = `<h3>Sites to build</h3>${pend()?.type === 'build' && myTurn() ? `<p class="hint">${site === null ? 'Click a site, then an empty building space on the map.' : 'Now click an empty building space on the map.'}</p>` : ''}${siteRow()}`;
   $('.now').className = 'now' + (myTurn() ? ' me' : ''); $('.now').innerHTML = prompt() + prankNote();
   $('.table').className = ['table', drawerOpen ? 'open' : '', ['play', 'discard'].includes(pend()?.type) ? 'handup' : '', ...['grey', 'flip', 'fog', 'wobble', 'scrawl'].filter(t => pranked(G.me, t))].join(' ');
