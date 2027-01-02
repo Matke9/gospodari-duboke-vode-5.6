@@ -1,7 +1,9 @@
 import { GOODS, HOUSES, TIMERS, TRADES, MODULES, SPOTS, PLOTS, ROWS, COMMISSIONS, SITES, SCHEMES, PATRONS, PATRON_PER_COM, PATRON_PER_SITE, NICKNAMES, TRACK, EMPTY_TRACK, expansion, markRate, describe, describePerk, comText, describePatron, describeToll, list, MAX_SITES } from '/shared/data.js';
-import { WORLD, ART, INSET_ART, BOX, LOC, plotBoxes, SITE, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, SEND_GAP, COM_GAP, ZOOM } from '/theme/layout.js';
+import { WORLD, ART, INSET_ART, BOX, LOC, plotBoxes, SITE, HALL, HARBOUR, MARKER_TRACK, MARKER_TILES, ROUND_TRACK, SEND_GAP, COM_GAP, ZOOM, COACH } from '/theme/layout.js';
 import { plate, hexTile, icon as themeIcon } from '/theme/icons.js';
 import { rowPlaces, spotInfo, whyNot, buildCost, siteRenown, scorePlayer, actor, canComplete, inHarbour, markTotal, trackLeft, CREW, EXTRA_CREW_ROUND, BOTH_OUT, supplyLeft, supplyCap } from '/shared/engine.js';
+import { LEVELS } from '/shared/bot.js';
+import { startTutorial } from '/coach.js';
 
 const $ = s => document.querySelector(s), app = $('#app'), dlg = $('#dlg');
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -80,18 +82,38 @@ function turnSignal() {
   clearInterval(blinkTimer); let n = 0;
   if (document.hidden) blinkTimer = setInterval(() => { if (!document.hidden || !G || !myTurn()) { clearInterval(blinkTimer); if (G) document.title = `${myTurn() ? 'Your turn: ' : ''}${G.players[G.me].name}, Floodmark`; return; } document.title = n++ % 2 ? `Your turn: ${G.players[G.me].name}, Floodmark` : '>>> YOUR TURN <<<'; }, 1000);
 }
-function send(o) { if (ws?.readyState === 1) ws.send(JSON.stringify(o)); else toast('Reconnecting. Try again in a moment'); }
+let tut = null; // the running tutorial: it plays in this browser and takes the server's place
+function send(o) { if (tut) { tut.send(o); return; } if (ws?.readyState === 1) ws.send(JSON.stringify(o)); else toast('Reconnecting. Try again in a moment'); }
 const move = m => send({ t: 'move', move: m });
+// Back to the seat named in the address if this browser holds it, otherwise the start screen.
+function arrive() { const code = new URLSearchParams(location.search).get('room')?.toUpperCase(), token = code && store.get('seat.' + code); if (token) send({ t: 'resume', code, token }); else if (!room) door(); }
+function receive(m) { // the state of the room, from the server or from the tutorial
+  const fresh = !G && m.game, was = G?.log.filter(l => l.chat).length ?? null; room = m; G = m.game; ends = m.left === null ? null : Date.now() + m.left; if (!G) { if (resultsShown) { resultsShown = false; dlg.close(); } askKey = ''; } if (fresh) { opened = false; resultsShown = false; } render(); const said = G?.log.filter(l => l.chat) || [], c = said.at(-1); if (was !== null && said.length > was && c.p !== G.me && ![...document.querySelectorAll('.feed')].some(x => x.offsetParent)) toast(`${G.players[c.p].name}: ${c.chat}`);
+}
+// Gets the screen ready for a tutorial step. On a narrow window the panel opens or closes as the step needs, and the board zooms in on the place it is about.
+function aim({ panel, box }) {
+  const narrow = innerWidth < COACH.narrow; tab = 'mine'; if (panel !== null) drawerOpen = panel || !narrow; render(); fit();
+  if (!box || cam.k >= COACH.minZoom) return; const A = area(), [x, y, w, h] = box; cam.k = Math.min(COACH.zoom, .9 * A.w / w, .9 * A.h / h); cam.fitted = false; cam.x = A.l + A.w / 2 - (x + w / 2) * cam.k; cam.y = A.t + A.h / 2 - (y + h / 2) * cam.k; applyCam();
+}
+function tutor() {
+  if (tut) return; if (dlg.open) dlg.close(); room = G = null; drawerOpen = true; tab = 'mine'; before = null; wasMine = false; app.innerHTML = '';
+  // The tutorial calls back while it starts, before `tut` is set; nothing it does then needs `tut`.
+  tut = startTutorial({ name: store.get('name'), show: receive, toast, rich, picked: () => ({ spot: sel, site }), aim, done: endTutorial });
+}
+function endTutorial() {
+  if (!tut) return; tut.stop(); tut = null; store.set('tutorial', true); if (dlg.open) dlg.close(); room = G = null; before = null; resultsShown = false; opened = false; askKey = '';
+  if (new URLSearchParams(location.search).has('tutorial')) history.replaceState(null, '', '/'); door(); if (ws?.readyState === 1) arrive();
+}
 function connect() {
   ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
-  ws.onopen = () => { retry = 0; const code = new URLSearchParams(location.search).get('room')?.toUpperCase(), token = code && store.get('seat.' + code); if (token) send({ t: 'resume', code, token }); else if (!room) door(); };
-  ws.onclose = () => { if (room) toast('Connection lost. Reconnecting'); setTimeout(connect, Math.min(8000, 600 * 2 ** retry++)); };
+  ws.onopen = () => { retry = 0; if (!tut) arrive(); };
+  ws.onclose = () => { if (room && !tut) toast('Connection lost. Reconnecting'); setTimeout(connect, Math.min(8000, 600 * 2 ** retry++)); };
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
     if (m.t === 'error') toast(m.msg);
     if (m.t === 'joined') { store.set('seat.' + m.code, m.token); history.replaceState(null, '', '?room=' + m.code); }
     if (m.t === 'gone') { store.set('seat.' + m.code, null); room = G = null; door(); toast('That seat is no longer available'); }
-    if (m.t === 'room') { const fresh = !G && m.game, was = G?.log.filter(l => l.chat).length ?? null; room = m; G = m.game; ends = m.left === null ? null : Date.now() + m.left; if (!G) { if (resultsShown) { resultsShown = false; dlg.close(); } askKey = ''; } if (fresh) { opened = false; resultsShown = false; } render(); const said = G?.log.filter(l => l.chat) || [], c = said.at(-1); if (was !== null && said.length > was && c.p !== G.me && ![...document.querySelectorAll('.feed')].some(x => x.offsetParent)) toast(`${G.players[c.p].name}: ${c.chat}`); }
+    if (m.t === 'room') receive(m);
   };
 }
 
@@ -108,18 +130,19 @@ function door() {
   frame(`<form id="enter"><h2>Take a seat</h2><label class="f" style="margin:14px 0">Your name<input type="text" name="name" maxlength="18" required value="${name}" autocomplete="nickname"></label>
   <label class="f">Room code<input type="text" name="code" maxlength="4" value="${esc(code)}" autocapitalize="characters" autocomplete="off"></label>
   <div class="row" style="margin-top:12px"><button class="btn go" value="join">Join room</button></div>
-  <p class="muted" style="margin:22px 0 8px">No code yet? Create a room, then pick the options with everyone in the lobby.</p><button class="btn" value="create">Create a new room</button></form><p><button class="btn" data-a="rules">How to play</button></p>`);
+  <p class="muted" style="margin:22px 0 8px">No code yet? Create a room, then invite players or add bots, and pick the options in the lobby.</p><button class="btn" value="create">Create a new room</button></form><div class="newhere"><b>${store.get('tutorial') ? 'Learn the game' : 'New to Floodmark?'}</b><p class="muted">The tutorial takes you through your first round, one step at a time. No room needed.</p><div class="row"><button class="btn ${store.get('tutorial') ? '' : 'go'}" data-a="tutorial">Play the tutorial</button><button class="btn" data-a="rules">How to play</button></div></div>`);
 }
 const clockText = s => s < 60 ? `${s} seconds` : s % 60 ? `${Math.floor(s / 60)} min ${s % 60} s` : `${s / 60} minute${s > 60 ? 's' : ''}`;
+const levelOpts = on => Object.entries(LEVELS).map(([k, l]) => `<option value="${k}" ${k === on ? 'selected' : ''}>${l.name}</option>`).join('');
 function lobby() {
   document.title = 'Floodmark: room ' + room.code; const host = room.me === room.host, n = room.seats.length, max = room.opts.sixth ? 6 : 5, mine = room.seats[room.me].color;
-  const act = document.activeElement, keep = act?.name && act.closest('#opts') ? `#opts [name=${act.name}]` : act?.dataset?.a === 'color' ? `[data-a=color][data-i="${act.dataset.i}"]` : null, y = $('.lobby')?.scrollTop || 0;
+  const act = document.activeElement, keep = act?.name && act.closest('#opts') ? `#opts [name=${act.name}]` : act?.dataset?.bot ? `[data-bot="${act.dataset.bot}"]` : act?.dataset?.a === 'color' ? `[data-a=color][data-i="${act.dataset.i}"]` : null, y = $('.lobby')?.scrollTop || 0;
   app.innerHTML = `<div class="lobby"><header class="lhead"><h1>Floodmark</h1><div><span>Room code</span><b class="code">${room.code}</b></div><button class="btn" data-a="invite">Copy invite link</button><button class="btn" data-a="rules">How to play</button><button class="btn" data-a="leave">Leave room</button></header>
-  <div class="lgrid"><section><h2>Players <span class="muted">${n} of ${max}</span></h2>${room.seats.map((s, i) => `<div class="seat">${piece(i)}<b>${esc(s.name)}${i === room.me ? ' (you)' : ''}</b><span class="muted">House ${HOUSES[s.color]}${i === room.host ? ', host' : ''}${s.online ? '' : ', offline'}</span>${host && i !== room.me ? `<button class="btn" data-a="remove" data-i="${i}" aria-label="Remove ${esc(s.name)}">Remove</button>` : ''}</div>`).join('')}${n < max ? '<div class="seat muted">Waiting for more players</div>' : ''}
+  <div class="lgrid"><section><h2>Players <span class="muted">${n} of ${max}</span></h2>${room.seats.map((s, i) => `<div class="seat">${piece(i)}<b>${esc(s.name)}${i === room.me ? ' (you)' : ''}</b><span class="muted">House ${HOUSES[s.color]}${i === room.host ? ', host' : ''}${s.bot ? `, ${host ? 'bot' : LEVELS[s.bot].name.toLowerCase() + ' bot'}` : s.online ? '' : ', offline'}</span>${s.bot && host ? `<select data-bot="${i}" name="bot${i}" aria-label="Difficulty of ${esc(s.name)}">${levelOpts(s.bot)}</select>` : ''}${host && i !== room.me ? `<button class="btn" data-a="remove" data-i="${i}" aria-label="Remove ${esc(s.name)}">Remove</button>` : ''}</div>`).join('')}${n < max ? '<div class="seat muted">Waiting for more players</div>' : ''}${host && n < max ? `<div class="addbot"><h3>Add a bot</h3><div class="row">${Object.entries(LEVELS).map(([k, l]) => `<button class="btn" data-a="bot" data-k="${k}">${l.name}</button>`).join('')}</div><ul>${Object.values(LEVELS).map(l => `<li><b>${l.name}:</b> ${l.text}</li>`).join('')}</ul></div>` : ''}
   <h2 style="margin-top:26px">Your piece</h2><div class="swatches">${HOUSES.map((h, c) => { const by = room.seats.findIndex(s => s.color === c); return `<button class="sw ${c === mine ? 'on' : ''}" data-a="color" data-i="${c}" aria-pressed="${c === mine}" ${by >= 0 && c !== mine ? 'disabled' : ''}>${mark(c, COLOR_NAMES[c])}<b>${h}</b><small>${c === mine ? 'Yours' : by >= 0 ? esc(room.seats[by].name) : COLOR_NAMES[c]}</small></button>`; }).join('')}</div></section>
   <section><form id="opts"><h2>Options</h2>${host ? '' : '<p class="muted">Only the host can change these.</p>'}${optRows(room.opts, !host)}${optRow('serious', 'Serious mode', 'Leaves out the four intrigue cards that run on luck or chaos.', room.opts.serious, !host)}${optRow('pranks', 'Pranks', 'Adds ten intrigue cards that mess with what rivals see, such as geese, fog and spinning pieces. Not with serious mode.', room.opts.pranks, !host || room.opts.serious)}
   <label class="opt"><div style="flex:1"><b>Turn timer</b><span>When time runs out, the turn is finished automatically.</span></div><select name="timer" ${host ? '' : 'disabled'}>${TIMERS.map(s => `<option value="${s}" ${s === room.opts.timer ? 'selected' : ''}>${s ? clockText(s) : 'Off'}</option>`).join('')}</select></label></form></section></div>
-  <footer class="lfoot">${host ? `<button class="btn go" data-a="start" ${n < 2 ? 'disabled' : ''}>Start game</button>${n < 2 ? '<span>Needs at least two players</span>' : ''}` : '<span>Waiting for the host to start the game</span>'}</footer></div>`;
+  <footer class="lfoot">${host ? `<button class="btn go" data-a="start" ${n < 2 ? 'disabled' : ''}>Start game</button>${n < 2 ? '<span>Needs at least two players. Add a bot to play alone.</span>' : ''}` : '<span>Waiting for the host to start the game</span>'}</footer></div>`;
   $('.lobby').scrollTop = y; if (keep) $(keep)?.focus();
 }
 
@@ -326,7 +349,7 @@ function prompt() {
     case 'swap': { const g = total(give), l = g - total(mix); return `<h2>Swap up to ${adv(q.n)}</h2><b>Give</b>${stepper('give', give, me.res, q.n - g)}<b>Receive</b>${stepper('mix', mix, null, l)}<div class="row"><button class="btn go" data-a="ok" ${g && !l ? '' : 'disabled'}>Swap</button><button class="btn" data-a="skip">Skip</button></div>`; }
     case 'com': return `<h2>Take a quest${q.left > 1 ? ` (${q.left} to take)` : ''}</h2>${G.comRow.map((id, i) => comCard(id, `data-a="index" data-i="${i}"`)).join('')}`;
     case 'play': return `<h2>Play an intrigue card${q.optional ? '?' : ''}</h2><p>${q.only ? `You may play ${esc(SCHEMES[q.only].name)}, just drawn, from the bar at the bottom.` : 'Choose one from the bar at the bottom.'}${q.more && !q.marked ? ` Playing one takes ${icon('marker', 1)}.` : ''}</p>${skip}`;
-    case 'finish': return `<h2>Complete ${q.only ? 'it now' : 'a commission'}?</h2>${q.bonus ? `<p>Completing it now gains ${icon('renown', q.bonus)} more.</p>` : ''}${(q.only ? [q.only] : canComplete(G, G.me)).map(id => comCard(id, `data-a="card" data-id="${id}"`, true)).join('')}${skip}`;
+    case 'finish': return `<h2>Complete ${q.only ? 'it now' : 'a quest'}?</h2>${q.bonus ? `<p>Completing it now gains ${icon('renown', q.bonus)} more.</p>` : ''}${(q.only ? [q.only] : canComplete(G, G.me)).map(id => comCard(id, `data-a="card" data-id="${id}"`, true)).join('')}${skip}`;
     case 'build': return `<h2>${site === null ? 'Choose a site to build' : 'Now pick an empty building space on the map'}</h2>${q.off ? `<p>${q.off === 'free' ? 'Free of charge.' : `${icon('gold', q.off)} off.`}</p>` : ''}${site === null ? '<p class="wide">Pick one from the sites on the left.</p>' : ''}<div class="narrow">${siteRow()}</div>${skip}`;
     case 'steal': case 'giveMark': case 'stealScheme': case 'summon': case 'prank': case 'duel': case 'gift': case 'spy': case 'giveFor': return `<h2>${({ summon: () => 'Who gets the summons?', prank: () => 'Choose your victim', duel: () => 'Choose an opponent', gift: () => `Who gains ${rich(list(q.what))}?`, spy: () => `Whose patron do you look at? You take up to ${icon('gold', q.n)}.`, giveFor: () => `Who gets ${rich(list(q.give))}? You gain ${rich(list(q.get))}.` }[q.type] || (() => 'Choose a rival'))()}</h2>${q.type === 'summon' ? comCard(q.card) : ''}<div class="row">${q.targets.map(i => `<button class="btn" data-a="target" data-i="${i}">${nm(i)}</button>`).join('')}</div>`;
     case 'buildTop': return `<h2>Pick an empty building space on the map</h2><p>You build this site for free.</p><div class="narrow">${siteCard(q.site)}</div>`;
@@ -376,7 +399,7 @@ function body() {
       + `<h3>Your patron (${me.revealed ? 'revealed' : 'secret'})</h3><div class="cd ksch patron"><b>${esc(pa.name)}</b>${pa.line ? ` <span class="muted">${esc(pa.line)}</span>` : ''}<br>${patronText(pa)}<br><small>If the game ended now you would score ${sc.total}: ${sc.renown} victory points, ${sc.patron} from your patron, ${sc.adventurers} for adventurers, ${sc.gold} for gold${G.opts.market ? `, ${sc.markers || 0} for ${me.markers} marker${me.markers === 1 ? '' : 's'} held` : ''}.</small></div>`
       + `<h3>Completed</h3>${me.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
   if (/^p\d+$/.test(tab)) { const i = +tab.slice(1), p = G.players[i];
-    return `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${nm(i)}</b><span class="muted">House ${HOUSES[room.seats[i].color]}${room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} intrigue card${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed${p.mate ? ', has the First Mate' : ''}${G.pilot?.next === i ? ', has engaged the Harbour Pilot' : ''}.</p></div>`
+    return `<div class="pl ${actor(G) === i ? 'on' : ''}"><div class="h">${piece(i)}<b>${nm(i)}</b><span class="muted">House ${HOUSES[room.seats[i].color]}${room.seats[i].bot ? `, ${LEVELS[room.seats[i].bot].name.toLowerCase()} bot` : room.seats[i].online ? '' : ', offline'}</span></div>${resRow(p)}<p>${p.crew} crew left, ${p.handCount} intrigue card${p.handCount === 1 ? '' : 's'}, ${p.done.length} completed${p.mate ? ', has the First Mate' : ''}${G.pilot?.next === i ? ', has engaged the Harbour Pilot' : ''}.</p></div>`
       + `${p.patron ? `<h3>Patron (${p.revealed ? 'revealed' : 'seen'})</h3><div class="cd ksch patron"><b>${esc(PATRONS[p.patron].name)}</b><br>${patronText(PATRONS[p.patron])}</div>` : ''}<h3>Quests in hand</h3>${p.coms.map(id => comCard(id)).join('') || '<p class="muted">None.</p>'}<h3>Completed</h3>${p.done.map(id => comCard(id)).join('') || '<p class="muted">Nothing yet.</p>'}`; }
   if (tab === 'offers') return `<h3>Quests on offer</h3>${G.comRow.map(id => comCard(id)).join('')}`;
   if (tab === 'sites') return `<h3>Sites to build</h3>${siteRow()}`;
@@ -411,7 +434,8 @@ function rules() {
   <h3>Both modules</h3><p>Playing with both always uses the long game, and ${BOTH_OUT.schemes} base intrigue cards, ${BOTH_OUT.coms} base quests and ${BOTH_OUT.sites} base sites are left out at random.</p>
   <h3>${MODULES.market.name}</h3><p>A separate board of rich deals that hand you markers. The track holds ${TRACK}. At the end each marker you hold costs the victory points shown by the track: 1 while up to 3 are off it, 2 with 4 to 6, 3 with 7 to 9, and so on up to 9. Markers held, sent out of the game and waiting on ${Object.values(SITES).find(x => x.ops.some(o => o[0] === 'collect')).name} all count. Returning a marker to the track lowers the cost for everyone; sending one out of the game does not. When the track is empty, each marker you should take costs ${icon('renown', EMPTY_TRACK)} at once instead. ${SITES[Object.keys(SITES).find(i => SITES[i].collect || SITES[i].ops.some(o => o[0] === 'collect'))].name} gains a marker from the track when built and at the start of each round; its visitor takes them all and, for each, may call one of their crews placed this round back to their pool.</p>
   <h3>Room options</h3><p>Serious mode leaves out the intrigue cards that run on luck or chaos. Pranks add intrigue cards that change how the game looks to a rival, never the rules. With a turn timer, a turn that runs out is finished automatically with simple legal choices.</p>
-  <h3>Icons</h3><p class="row">${Object.keys(SHAPES).map(k => `<span>${icon(k)} ${LABEL[k] || k}</span>`).join('')}</p><div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button></div>`;
+  <h3>Bots</h3><p>In the lobby the host can give free seats to bots and set each one's difficulty. They follow the same rules and see only what a player in their seat would see.</p>${Object.values(LEVELS).map(l => `<p><b>${l.name}.</b> ${l.text}</p>`).join('')}
+  <h3>Icons</h3><p class="row">${Object.keys(SHAPES).map(k => `<span>${icon(k)} ${LABEL[k] || k}</span>`).join('')}</p><div class="row" style="margin-top:16px"><button class="btn go" data-a="close">Close</button>${tut ? '' : room ? '<a class="btn" href="/?tutorial" target="_blank" rel="noopener">Tutorial in a new tab</a>' : '<button class="btn" data-a="tutorial">Play the tutorial</button>'}</div>`;
   tagWords(dlg);
   if (!dlg.open) dlg.showModal();
 }
@@ -481,9 +505,10 @@ function render() {
 
 // ---------- input ----------
 const actions = {
+  tutorial: tutor, tutnext: () => tut.next(), tutplay: () => tut.playOn(), tutend: endTutorial, bot: d => send({ t: 'bot', level: d.k }),
   rules, results, close: () => dlg.close(), start: () => send({ t: 'start' }), cover: () => send({ t: 'cover' }), lobby: () => send({ t: 'lobby' }), color: d => send({ t: 'color', color: +d.i }), remove: d => send({ t: 'remove', seat: +d.i }),
   // Leaving only disconnects this browser: the seat stays, shown offline, and the room code or the invite link takes you back to it.
-  leave: () => { dlg.innerHTML = `<h2>Leave room ${room.code}?</h2><p>Your seat is kept. To come back, enter the room code ${room.code} on the start screen or open the invite link.${G && G.step !== 'over' ? ' Until then you show as offline, and the host can play simple steps for you when it is your turn.' : ''}</p><div class="row" style="margin-top:16px"><button class="btn go" data-a="leaveok">Leave</button><button class="btn" data-a="close">Stay</button></div>`; if (!dlg.open) dlg.showModal(); },
+  leave: () => { if (tut) { endTutorial(); return; } dlg.innerHTML = `<h2>Leave room ${room.code}?</h2><p>Your seat is kept. To come back, enter the room code ${room.code} on the start screen or open the invite link.${G && G.step !== 'over' ? ' Until then you show as offline, and the host can play simple steps for you when it is your turn.' : ''}</p><div class="row" style="margin-top:16px"><button class="btn go" data-a="leaveok">Leave</button><button class="btn" data-a="close">Stay</button></div>`; if (!dlg.open) dlg.showModal(); },
   leaveok: () => { leftCode = room.code; dlg.close(); room = G = null; ends = null; resultsShown = false; opened = false; askKey = ''; history.replaceState(null, '', '/'); ws.close(); door(); },
   invite: async () => { const u = location.origin + '/?room=' + room.code; try { await navigator.clipboard.writeText(u); toast('Invite link copied'); } catch { toast(u); } },
   sound: () => { soundOn = !soundOn; store.set('sound', soundOn); if (soundOn) chime(); render(); },
@@ -506,5 +531,6 @@ const actions = {
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) { e.preventDefault(); actions[b.dataset.a](b.dataset); } });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target; if (f.matches('.chat')) { const t = f.elements.text; if (t.value.trim()) { send({ t: 'chat', text: t.value }); if (ws?.readyState === 1) t.value = ''; } return; }
   const name = f.elements.name.value; store.set('name', name); if (e.submitter?.value !== 'create') { const code = f.elements.code.value.trim().toUpperCase(), token = store.get('seat.' + code); if (!code) { toast('Enter a room code, or create a new room'); return; } send(token ? { t: 'resume', code, token } : { t: 'join', code, name }); } else send({ t: 'create', name }); });
-document.addEventListener('change', e => { const f = e.target.closest('#opts'); if (f) send({ t: 'options', opts: readOpts(f) }); });
+document.addEventListener('change', e => { const b = e.target.closest('[data-bot]'); if (b) { send({ t: 'bot', seat: +b.dataset.bot, level: b.value }); return; } const f = e.target.closest('#opts'); if (f) send({ t: 'options', opts: readOpts(f) }); });
+if (new URLSearchParams(location.search).has('tutorial')) tutor();
 connect();

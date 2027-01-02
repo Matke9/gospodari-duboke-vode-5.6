@@ -116,3 +116,8 @@ export const COM_GAP = 10;
 // "View sites" tab hanging under the Surveyors' Office plaque, right-aligned.
 export const SEND_GAP = 14; // the Send crew button sits this far under the chosen location
 export const ZOOM = { max: 2.2, step: 1.35 };
+
+// The tutorial's card: kept this far from what it points at and from the window edge, pad: space inside the ring, top: where it waits with nothing
+// to point at (screen pixels). rivalMs: pause before each step of the rival.
+// Below window width `narrow` the side panel gives way to the board; a board shown smaller than minZoom is zoomed in, up to `zoom`, on what the step is about.
+export const COACH = { gap: 14, pad: 6, top: 80, rivalMs: 1100, narrow: 820, minZoom: 0.35, zoom: 0.6 };

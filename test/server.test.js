@@ -5,12 +5,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import WebSocket from 'ws';
+import { actor, moves } from '../shared/engine.js';
 
 const PORT = 38417, dir = mkdtempSync(join(tmpdir(), 'floodmark-')); let proc;
 async function boot() { proc = spawn('node', ['server/index.js'], { env: { ...process.env, PORT, DATA_DIR: dir, TURN_SECOND_MS: 10 }, stdio: ['ignore', 'pipe', 'inherit'] }); await new Promise(r => proc.stdout.once('data', r)); }
 const halt = () => new Promise(r => { proc.once('exit', r); proc.kill('SIGTERM'); });
-async function client() {
-  const ws = new WebSocket(`ws://localhost:${PORT}/ws`), box = [], waits = []; await new Promise(r => ws.once('open', r));
+async function client(port = PORT) {
+  const ws = new WebSocket(`ws://localhost:${port}/ws`), box = [], waits = []; await new Promise(r => ws.once('open', r));
   ws.on('message', d => { const m = JSON.parse(d); const i = waits.findIndex(w => w.f(m)); if (i >= 0) waits.splice(i, 1)[0].r(m); else box.push(m); });
   return { ws, send: o => ws.send(JSON.stringify(o)), wait: f => { const i = box.findIndex(f); if (i >= 0) return Promise.resolve(box.splice(i, 1)[0]); return new Promise((r, j) => { waits.push({ f, r }); setTimeout(() => j(new Error('timeout')), 4000).unref(); }); } };
 }
@@ -42,4 +43,25 @@ test('create, join, play, restart the server and resume', async t => {
   d.send({ t: 'start' }); const g = await e.wait(x => x.game); assert.ok(g.left > 0 && g.left <= 300);
   await e.wait(x => x.game?.turnNo >= 3 && x.game.log.some(l => l.text === 'ran out of time'));
   d.send({ t: 'lobby' }); assert.match((await d.wait(is('error'))).msg, /still running/); d.ws.close(); e.ws.close();
+});
+test('bots: the host adds them, sets their difficulty, and they play by themselves', async t => {
+  const port = PORT + 1, home = mkdtempSync(join(tmpdir(), 'floodmark-')), srv = spawn('node', ['server/index.js'], { env: { ...process.env, PORT: port, DATA_DIR: home, BOT_MS: 5 }, stdio: ['ignore', 'pipe', 'inherit'] });
+  t.after(async () => { await new Promise(r => { srv.once('exit', r); srv.kill('SIGTERM'); }); rmSync(home, { recursive: true }); }); await new Promise(r => srv.stdout.once('data', r));
+  const a = await client(port), b = await client(port), is = x => m => m.t === x;
+  a.send({ t: 'create', name: 'Ana' }); const { code } = await a.wait(is('joined'));
+  a.send({ t: 'bot', level: 'cheating' }); assert.match((await a.wait(is('error'))).msg, /difficulty/);
+  a.send({ t: 'bot', level: 'easy' }); await a.wait(x => x.seats?.[1]?.bot === 'easy' && x.seats[1].online);
+  a.send({ t: 'bot', seat: 1, level: 'hard' }); await a.wait(x => x.seats?.[1]?.bot === 'hard');
+  a.send({ t: 'bot', seat: 0, level: 'hard' }); assert.match((await a.wait(is('error'))).msg, /not a bot/);
+  b.send({ t: 'resume', code }); await b.wait(is('gone')); // nobody can sit in for a bot
+  b.send({ t: 'join', name: 'Bo', code }); await b.wait(is('joined')); b.send({ t: 'bot', level: 'easy' }); assert.match((await b.wait(is('error'))).msg, /host/);
+  a.send({ t: 'remove', seat: 2 }); await b.wait(is('gone')); for (let i = 0; i < 3; i++) a.send({ t: 'bot', level: 'medium' }); await a.wait(x => x.seats?.length === 5);
+  a.send({ t: 'bot', level: 'easy' }); assert.match((await a.wait(is('error'))).msg, /full/); a.send({ t: 'remove', seat: 4 }); await a.wait(x => x.seats?.length === 4 && !x.game);
+  a.send({ t: 'start' });
+  // Ana answers with the first legal move; the bots do the rest until the second round.
+  for (let m = await a.wait(x => x.game); m.game.round < 2; m = await a.wait(x => x.game)) {
+    if (!m.seats[actor(m.game)].bot) { const all = moves(m.game); a.send({ t: 'move', move: all.find(x => x.skip) || all[0] }); }
+    assert.ok(!JSON.stringify(m).includes('token'));
+  }
+  a.ws.close(); b.ws.close();
 });

@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { WebSocketServer } from 'ws';
 import { newGame, say, act, view, actor, moves, RuleError, RULES, timeout } from '../shared/engine.js';
 import { expansion, HOUSES, TIMERS } from '../shared/data.js';
+import { choose, LEVELS, BOT_NAMES } from '../shared/bot.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DATA = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || join(ROOT, 'data');
@@ -49,7 +50,7 @@ function load(code) {
 }
 const save = r => q.put.run(r.room.code, JSON.stringify(r.room), Date.now());
 const fail = (ok, msg) => { if (!ok) throw new RuleError(msg); };
-const online = r => r.room.seats.map(s => [...r.sockets].some(w => w.token === s.token));
+const online = r => r.room.seats.map(s => !!s.bot || [...r.sockets].some(w => w.token === s.token));
 // ---------- turn timer: a fresh allowance whenever a new turn starts ----------
 const SECOND = Number(process.env.TURN_SECOND_MS) || 1000; // shortened by the tests
 function arm(r) {
@@ -62,33 +63,48 @@ function arm(r) {
     broadcast(r);
   }, ms);
 }
+// ---------- bots: one move at a time, with a pause so people can follow; they stop while nobody is connected ----------
+const simple = g => { const all = moves(g); return act(g, actor(g), all.find(x => x.skip) || all[0]); }; // one plain legal step
+const BOT_MS = Number(process.env.BOT_MS ?? 1100);
+function drive(r) {
+  const due = () => { const g = r.room.game, who = g && actor(g); return g && who !== null && r.sockets.size ? r.room.seats[who]?.bot : null; };
+  if (r.bot || !due()) return;
+  r.bot = setTimeout(() => {
+    r.bot = null; const level = due(); if (!level) return; const g = r.room.game;
+    try { r.room.game = act(g, actor(g), choose(g, level)); }
+    catch (e) { console.error(e); r.room.game = simple(g); } // never leave the table waiting for a bot
+    save(r); broadcast(r);
+  }, r.room.game.pending ? BOT_MS * 0.6 : BOT_MS);
+}
 function broadcast(r) {
-  arm(r);
+  arm(r); drive(r);
   const up = online(r);
   for (const w of r.sockets) {
     const me = r.room.seats.findIndex(s => s.token === w.token);
-    send(w, { t: 'room', code: r.room.code, me, host: r.room.host, opts: r.room.opts, seats: r.room.seats.map((s, i) => ({ name: s.name, color: s.color, online: up[i] })), left: r.turnNo ? Math.max(0, r.ends - Date.now()) : null, game: r.room.game ? view(r.room.game, me) : null });
+    send(w, { t: 'room', code: r.room.code, me, host: r.room.host, opts: r.room.opts, seats: r.room.seats.map((s, i) => ({ name: s.name, color: s.color, online: up[i], bot: s.bot || null })), left: r.turnNo ? Math.max(0, r.ends - Date.now()) : null, game: r.room.game ? view(r.room.game, me) : null });
   }
 }
 const send = (w, o) => { if (w.readyState === 1) w.send(JSON.stringify(o)); };
 const cleanName = n => { const s = String(n ?? '').replace(/[\p{C}<>{}]/gu, '').trim().slice(0, 18); fail(s, 'Enter a name'); return s; };
 // The sixth seat and the long game come with the expansion, so they switch off without a module.
 const cleanOpts = o => { const x = Object.fromEntries(['vaults', 'market', 'sixth', 'long', 'serious', 'pranks'].map(k => [k, o?.[k] === true])); if (x.serious) x.pranks = false; if (x.vaults && x.market) x.long = true; x.timer = TIMERS.includes(o?.timer) ? o.timer : 0; if (!expansion(x)) x.sixth = x.long = false; return x; };
+const freeColor = s => HOUSES.findIndex((_, i) => !s.some(x => x.color === i));
+const newToken = () => randomBytes(18).toString('base64url');
 function enter(w, r, token) { leave(w); w.token = token; w.r = r; r.sockets.add(w); send(w, { t: 'joined', code: r.room.code, token }); broadcast(r); }
-function leave(w) { const r = w.r; if (!r) return; r.sockets.delete(w); w.r = null; if (r.sockets.size) broadcast(r); else { clearTimeout(r.clock); live.delete(r.room.code); } } // the clock stops while nobody is connected
+function leave(w) { const r = w.r; if (!r) return; r.sockets.delete(w); w.r = null; if (r.sockets.size) broadcast(r); else { clearTimeout(r.clock); clearTimeout(r.bot); r.bot = null; live.delete(r.room.code); } } // the clock stops while nobody is connected
 
 const handlers = {
   create(w, m) {
     const name = cleanName(m.name); purge(); fail(q.count.get().n < MAX_ROOMS, 'The server is full. Try again later');
     let code; do code = Array.from({ length: 4 }, () => 'ABCDEFGHJKLMNPRSTUVWXYZ'[randomInt(23)]).join(''); while (load(code));
-    const token = randomBytes(18).toString('base64url'), r = { room: { code, host: 0, opts: cleanOpts(m.opts), seats: [{ name, token, color: 0 }], game: null }, sockets: new Set() };
+    const token = newToken(), r = { room: { code, host: 0, opts: cleanOpts(m.opts), seats: [{ name, token, color: 0 }], game: null }, sockets: new Set() };
     live.set(code, r); save(r); enter(w, r, token);
   },
   join(w, m) {
     const r = load(String(m.code ?? '').trim().toUpperCase()); fail(r, 'No room with that code');
     const name = cleanName(m.name), s = r.room.seats; fail(!r.room.game, 'That game has already started');
     fail(s.length < (r.room.opts.sixth ? 6 : 5), 'That room is full'); fail(!s.some(x => x.name.toLowerCase() === name.toLowerCase()), 'That name is taken in this room');
-    const token = randomBytes(18).toString('base64url'); s.push({ name, token, color: HOUSES.findIndex((_, i) => !s.some(x => x.color === i)) }); save(r); enter(w, r, token);
+    const token = newToken(); s.push({ name, token, color: freeColor(s) }); save(r); enter(w, r, token);
   },
   resume(w, m) { const r = load(m.code); if (!r || !r.room.seats.some(s => s.token === m.token)) { send(w, { t: 'gone', code: m.code }); return; } enter(w, r, m.token); },
   options(w, m, r, me) { fail(me === r.room.host, 'Only the host can do that'); fail(!r.room.game, 'The game has started'); const o = cleanOpts(m.opts); fail(o.sixth || r.room.seats.length < 6, 'Six players are seated: keep a module and the sixth seat on'); r.room.opts = o; },
@@ -97,6 +113,13 @@ const handlers = {
     fail(!r.room.seats.some((s, i) => i !== me && s.color === m.color), 'Somebody already has that piece'); r.room.seats[me].color = m.color;
   },
   lobby(w, m, r, me) { fail(me === r.room.host, 'Only the host can do that'); fail(r.room.game?.step === 'over', 'The game is still running'); r.room.game = null; },
+  // A bot takes a seat like anybody else. Its token is never sent out, so nobody can sit in for it.
+  bot(w, m, r, me) {
+    const s = r.room.seats; fail(me === r.room.host, 'Only the host can do that'); fail(!r.room.game, 'The game has started'); fail(Object.hasOwn(LEVELS, m.level), 'No such difficulty');
+    if (m.seat !== undefined) { fail(Number.isInteger(m.seat) && s[m.seat]?.bot, 'That is not a bot'); s[m.seat].bot = m.level; return; }
+    fail(s.length < (r.room.opts.sixth ? 6 : 5), 'The room is full');
+    s.push({ name: BOT_NAMES.find(n => !s.some(x => x.name.toLowerCase() === n.toLowerCase())), token: newToken(), color: freeColor(s), bot: m.level });
+  },
   remove(w, m, r, me) {
     fail(!r.room.game, 'The game has started'); fail(me === r.room.host && Number.isInteger(m.seat) && m.seat !== me && r.room.seats[m.seat], 'You cannot remove that player');
     const [s] = r.room.seats.splice(m.seat, 1); if (m.seat < r.room.host) r.room.host--;
@@ -111,7 +134,7 @@ const handlers = {
   // The host can play one simple step for somebody who has disconnected, so the table is never stuck.
   cover(w, m, r, me) {
     fail(me === r.room.host, 'Only the host can do that'); const g = r.room.game, who = g && actor(g); fail(g && who !== null, 'Nothing to cover'); fail(!online(r)[who], 'That player is connected');
-    const all = moves(g); r.room.game = act(g, who, all.find(x => x.skip) || all[0]);
+    r.room.game = simple(g);
   },
 };
 
